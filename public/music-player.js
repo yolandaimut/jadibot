@@ -133,7 +133,7 @@
     document.head.appendChild(styleEl);
   }
 
-  // --- bangun dom floating mini-player & full drawer musik di dalam body ---
+  // --- bangun dom floating mini-player & full drawer layar penuh rapat ke atas ---
   function injectMusicDomContainers() {
     if (document.getElementById('xuMusicDrawerOverlay')) return;
     const isChatPage = window.XU_CORE_PAGE_CONTEXT?.page === 'chat' || Boolean(document.getElementById('communityMessagesContainer'));
@@ -180,12 +180,11 @@
         </button>
       </div>
 
-      <!-- --- full music player drawer layar penuh tanpa reload halaman --- -->
-      <div id="xuMusicDrawerOverlay" onclick="if (event.target === this) window.XuCoreMusic.close()" class="fixed inset-0 z-[75] hidden items-end sm:items-center justify-center bg-black/80 backdrop-blur-md sm:p-4">
-        <div class="w-full max-w-2xl h-[92dvh] sm:h-[86vh] rounded-t-3xl sm:rounded-3xl bg-[#070b14]/98 border-t sm:border border-slate-800/95 shadow-[0_24px_70px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden">
-          <!-- --- header drawer musik --- -->
-          <div class="shrink-0 px-4 sm:px-5 pt-3.5 pb-3 border-b border-slate-800/85 bg-slate-950/75 space-y-3">
-            <div class="w-10 h-1 rounded-full bg-slate-700 mx-auto sm:hidden"></div>
+      <!-- --- full music player layar penuh menempel rapat di tepi paling atas --- -->
+      <div id="xuMusicDrawerOverlay" onclick="if (event.target === this) window.XuCoreMusic.close()" class="fixed inset-0 z-[75] hidden items-start sm:items-center justify-center bg-[#070b14] sm:bg-black/80 sm:backdrop-blur-md sm:p-4">
+        <div class="w-full max-w-2xl h-[100dvh] sm:h-[86vh] rounded-none sm:rounded-3xl bg-[#070b14] border-0 sm:border sm:border-slate-800/95 shadow-[0_24px_70px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden">
+          <!-- --- header pemutar musik rapat ke tepi atas --- -->
+          <div class="shrink-0 px-4 sm:px-5 pt-[max(0.85rem,env(safe-area-inset-top))] pb-3 border-b border-slate-800/85 bg-slate-950/90 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-8 h-8 rounded-xl accent-soft-bg border accent-border accent-text flex items-center justify-center shrink-0">
@@ -229,11 +228,11 @@
               </div>
             </div>
 
-            <div id="xuMusicSearchBody" class="flex-1 min-h-0 overflow-y-auto p-3.5 sm:px-5 space-y-4"></div>
+            <div id="xuMusicSearchBody" class="flex-1 min-h-0 overflow-y-auto p-3.5 sm:px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4"></div>
           </div>
 
-          <!-- --- panel 2: now playing hd --- -->
-          <div id="xuMusicTabPlaying" class="hidden flex-1 min-h-0 overflow-y-auto p-5 flex-col items-center justify-center gap-5">
+          <!-- --- panel 2: now playing hd dengan padding aman bawah --- -->
+          <div id="xuMusicTabPlaying" class="hidden flex-1 min-h-0 overflow-y-auto px-5 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex-col items-center justify-center gap-5">
             <div class="relative w-56 h-56 sm:w-64 sm:h-64 rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 shadow-[0_20px_50px_rgba(0,0,0,0.75)] shrink-0">
               <img id="xuMusicFullCover" src="https://ui-avatars.com/api/?name=XC&background=0f172a&color=10b981&size=512" alt="Album Art" class="w-full h-full object-cover" />
               <div id="xuMusicLoadingSpinner" class="hidden absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center">
@@ -288,7 +287,7 @@
                 <button id="xuMusicAiTranscribeBtn" type="button" onclick="window.XuCoreMusic.requestAiLyrics()" class="hidden px-2.5 py-1 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/40 text-violet-300 font-bold text-[11px] transition-colors">Generate Lirik AI</button>
               </div>
             </div>
-            <div id="xuMusicLyricsContainer" class="flex-1 min-h-0 overflow-y-auto px-5 py-6 space-y-4 text-center"></div>
+            <div id="xuMusicLyricsContainer" class="flex-1 min-h-0 overflow-y-auto px-5 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4 text-center"></div>
           </div>
 
           <!-- --- panel 4: antrean putar (queue) --- -->
@@ -297,7 +296,7 @@
               <span id="xuMusicQueueCountLabel" class="font-mono-code text-[11px] text-slate-300">0 lagu dalam antrean</span>
               <button type="button" onclick="window.XuCoreMusic.clearQueue()" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-[11px] font-bold">Kosongkan</button>
             </div>
-            <div id="xuMusicQueueList" class="flex-1 min-h-0 overflow-y-auto p-3.5 sm:px-5 space-y-2"></div>
+            <div id="xuMusicQueueList" class="flex-1 min-h-0 overflow-y-auto p-3.5 sm:px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-2"></div>
           </div>
         </div>
       </div>
