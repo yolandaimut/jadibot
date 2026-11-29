@@ -17,7 +17,7 @@ import { scheduleVaultExtrasSync } from './supabase-vault.js';
 
 const googleOAuthClient = new OAuth2Client(GOOGLE_CLIENT_ID);
 
-// Muat atau buat secret penanda sesi persisten di dalam volume
+// Muat atau buat secret penanda sesi persisten di dalam volume secara lazy setelah restore boot
 function resolvePersistentSessionSecret() {
   try {
     if (fs.existsSync(SESSION_SECRET_PATH)) {
@@ -35,7 +35,14 @@ function resolvePersistentSessionSecret() {
   }
 }
 
-let sessionSigningSecret = resolvePersistentSessionSecret();
+let sessionSigningSecret = '';
+
+function getSessionSigningSecret() {
+  if (!sessionSigningSecret) {
+    sessionSigningSecret = resolvePersistentSessionSecret();
+  }
+  return sessionSigningSecret;
+}
 
 // Muat ulang secret penanda sesi setelah auto-restore dari supabase private vault
 export function reloadPersistentSessionSecret() {
@@ -80,7 +87,7 @@ export function createSignedSessionToken(userPayload) {
 
   const encodedPayload = Buffer.from(JSON.stringify(sessionData), 'utf-8').toString('base64url');
   const signature = crypto
-    .createHmac('sha256', sessionSigningSecret)
+    .createHmac('sha256', getSessionSigningSecret())
     .update(encodedPayload)
     .digest('base64url');
 
@@ -96,7 +103,7 @@ export function verifySignedSessionToken(sessionToken) {
 
   const [encodedPayload, providedSignature] = tokenParts;
   const expectedSignature = crypto
-    .createHmac('sha256', sessionSigningSecret)
+    .createHmac('sha256', getSessionSigningSecret())
     .update(encodedPayload)
     .digest('base64url');
 
