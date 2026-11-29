@@ -135,6 +135,18 @@ import {
   deleteMediaFromSupabaseStorage
 } from './supabase-storage.js';
 import { runScheduledBackupNow } from './auto-backup.js';
+// --- impor layanan musik terpadu dan helper stream ---
+import { Readable } from 'stream';
+import {
+  extractYoutubeAudioStream,
+  getMusicAlbumOrPlaylist,
+  getMusicArtistProfile,
+  getMusicLyrics,
+  getMusicSuggestions,
+  searchMusicCatalog,
+  translateMusicLines,
+  translateMusicText
+} from './music-service.js';
 
 let systemMetricsInterval = null;
 let trafficVelocityInterval = null;
@@ -1341,6 +1353,160 @@ export function registerHttpRoutes(app) {
       return response.status(200).json({ isSuccess: true, mediaType, url: uploaded.url });
     } catch (err) {
       return response.status(400).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // --- proteksi ketat /music-player.js setara /app-core.js ---
+  app.get('/music-player.js', (request, response) => {
+    const userAgent = String(request.headers['user-agent'] || '').trim();
+    const secFetchDest = String(request.headers['sec-fetch-dest'] || '').toLowerCase();
+    const secFetchSite = String(request.headers['sec-fetch-site'] || '').toLowerCase();
+    const refererHeader = String(request.headers.referer || '').toLowerCase();
+    const automatedUaRegex = /(axios|curl|wget|node-fetch|undici|got\/|python|requests|httpx|aiohttp|postman|insomnia|httpie|scrapy|okhttp|go-http-client|java\/|libwww|headless|puppeteer|playwright|phantomjs)/i;
+
+    const isAutomatedClient = !userAgent || automatedUaRegex.test(userAgent) || !userAgent.includes('Mozilla/');
+    const isValidScriptRequest = secFetchDest === 'script' && secFetchSite === 'same-origin';
+    const isAllowedReferer = refererHeader.includes('/dashboard') || refererHeader.includes('/chat');
+    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
+
+    if (isAutomatedClient || !isValidScriptRequest || !isAllowedReferer || !sessionUser) {
+      return response.status(403).type('text/plain').send('403 Forbidden');
+    }
+
+    response.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    response.setHeader('Pragma', 'no-cache');
+    response.setHeader('Expires', '0');
+    return response.sendFile(path.join(PUBLIC_ROOT_DIR, 'music-player.js'));
+  });
+
+  // --- endpoint api musik terpadu xu core (pencarian, suggest, album, artist, play, proxy stream, lyrics, translate) ---
+  app.get('/api/music/search', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const result = await searchMusicCatalog(request.query?.query || request.query?.q, request.query?.type || 'all');
+      return response.status(200).json({ status: true, result });
+    } catch (err) {
+      return response.status(400).json({ status: false, message: err.message });
+    }
+  });
+
+  app.get('/api/music/suggest', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const suggestions = await getMusicSuggestions(request.query?.q || request.query?.query);
+      return response.status(200).json({ status: true, suggestions });
+    } catch (err) {
+      return response.status(500).json({ status: false, message: err.message });
+    }
+  });
+
+  app.get('/api/music/album', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const result = await getMusicAlbumOrPlaylist(request.query?.id);
+      return response.status(200).json({ status: true, result });
+    } catch (err) {
+      return response.status(400).json({ status: false, message: err.message });
+    }
+  });
+
+  app.get('/api/music/artist', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const result = await getMusicArtistProfile(request.query?.id);
+      return response.status(200).json({ status: true, result });
+    } catch (err) {
+      return response.status(400).json({ status: false, message: err.message });
+    }
+  });
+
+  app.post('/api/music/play', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const rawTarget = String(request.body?.query || request.body?.url || request.body?.id || '').trim();
+      if (!rawTarget) {
+        return response.status(400).json({ status: false, message: 'Parameter id atau query wajib diisi.' });
+      }
+      const audioData = await extractYoutubeAudioStream(rawTarget);
+      if (!audioData?.audio) {
+        return response.status(503).json({ status: false, message: 'Layanan ekstraksi audio sedang sibuk. Coba lagu lain.' });
+      }
+      return response.status(200).json({
+        status: true,
+        result: {
+          videoId: audioData.videoId,
+          title: audioData.title,
+          duration: audioData.duration,
+          streamUrl: `/api/music/stream?id=${encodeURIComponent(audioData.videoId)}`,
+          directAudioUrl: audioData.audio
+        }
+      });
+    } catch (err) {
+      return response.status(500).json({ status: false, message: err.message });
+    }
+  });
+
+  // --- proxy audio dengan dukungan header range http 206 agar durasi mulus digeser di semua browser ---
+  app.get('/api/music/stream', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const videoId = String(request.query?.id || '').trim();
+      const audioData = await extractYoutubeAudioStream(videoId);
+      if (!audioData?.audio) {
+        return response.status(404).end();
+      }
+
+      const upstreamHeaders = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36'
+      };
+      if (request.headers.range) {
+        upstreamHeaders.Range = request.headers.range;
+      }
+
+      const upstreamRes = await fetch(audioData.audio, { headers: upstreamHeaders });
+      if (!upstreamRes.ok && upstreamRes.status !== 206) {
+        return response.status(502).end();
+      }
+
+      response.status(upstreamRes.status);
+      response.setHeader('Content-Type', upstreamRes.headers.get('content-type') || 'audio/mpeg');
+      response.setHeader('Accept-Ranges', 'bytes');
+      const contentLen = upstreamRes.headers.get('content-length');
+      const contentRange = upstreamRes.headers.get('content-range');
+      if (contentLen) response.setHeader('Content-Length', contentLen);
+      if (contentRange) response.setHeader('Content-Range', contentRange);
+
+      if (upstreamRes.body) {
+        const nodeStream = Readable.fromWeb(upstreamRes.body);
+        nodeStream.on('error', () => response.end());
+        nodeStream.pipe(response);
+      } else {
+        response.end();
+      }
+    } catch {
+      if (!response.headersSent) response.status(500).end();
+    }
+  });
+
+  app.get('/api/music/lyrics', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const allowTranscribe = request.query?.transcribe === '1' || request.query?.transcribe === 'true';
+      const result = await getMusicLyrics(request.query?.id, {
+        title: request.query?.title || '',
+        artist: request.query?.artist || '',
+        allowTranscribe
+      });
+      return response.status(200).json({ status: true, result });
+    } catch (err) {
+      return response.status(400).json({ status: false, message: err.message });
+    }
+  });
+
+  app.post('/api/music/translate', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const targetLang = String(request.body?.targetLang || 'id').trim();
+      if (Array.isArray(request.body?.lines)) {
+        const lines = await translateMusicLines(request.body.lines, targetLang);
+        return response.status(200).json({ status: true, result: { lines } });
+      }
+      const translated = await translateMusicText(request.body?.text || '', targetLang);
+      return response.status(200).json({ status: true, result: { translated } });
+    } catch (err) {
+      return response.status(500).json({ status: false, message: err.message });
     }
   });
 
