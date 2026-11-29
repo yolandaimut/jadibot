@@ -7490,11 +7490,15 @@ function submitCommunityChatForm(event) {
   clearCommunityReplyTarget();
 }
 
-// --- buka pratinjau video/foto layar penuh tanpa menu titik tiga pada video player ---
+// --- buka pratinjau video/foto layar penuh serta jeda musik otomatis jika memutar video ---
 function openChatMediaLightbox(mediaType, mediaUrl, senderName = 'Member', senderAvatar = '', timeLabel = '') {
   const modal = getEl('chatMediaLightboxModal');
   const content = getEl('chatMediaLightboxContent');
   if (!modal || !content || !mediaUrl) return;
+
+  if (mediaType === 'video' && window.XuCoreMusic?.pauseForExternalMedia) {
+    window.XuCoreMusic.pauseForExternalMedia();
+  }
 
   activeLightboxMediaMeta = { type: mediaType, url: mediaUrl, senderName: senderName || 'Member' };
 
