@@ -1416,24 +1416,28 @@ export function registerHttpRoutes(app) {
     }
   });
 
+  // --- siapkan buffer audio via 4 lapis fallback dan kembalikan url stream lokal ---
   app.post('/api/music/play', requireAuthenticatedUserApi, async (request, response) => {
     try {
       const rawTarget = String(request.body?.query || request.body?.url || request.body?.id || '').trim();
       if (!rawTarget) {
         return response.status(400).json({ status: false, message: 'Parameter id atau query wajib diisi.' });
       }
+
       const audioData = await extractYoutubeAudioStream(rawTarget);
-      if (!audioData?.audio) {
-        return response.status(503).json({ status: false, message: 'Layanan ekstraksi audio sedang sibuk. Coba lagu lain.' });
+      if (!audioData?.buffer?.length) {
+        return response.status(503).json({ status: false, message: 'Semua layanan ekstraksi audio gagal. Coba lagu lain.' });
       }
+
       return response.status(200).json({
         status: true,
         result: {
           videoId: audioData.videoId,
-          title: audioData.title,
-          duration: audioData.duration,
-          streamUrl: `/api/music/stream?id=${encodeURIComponent(audioData.videoId)}`,
-          directAudioUrl: audioData.audio
+          title: audioData.title || '',
+          source: audioData.source,
+          mimeType: audioData.mimeType || 'audio/mpeg',
+          sizeBytes: audioData.buffer.length,
+          streamUrl: `/api/music/stream?id=${encodeURIComponent(audioData.videoId)}`
         }
       });
     } catch (err) {
@@ -1441,42 +1445,50 @@ export function registerHttpRoutes(app) {
     }
   });
 
-  // --- proxy audio dengan dukungan header range http 206 agar durasi mulus digeser di semua browser ---
+  // --- sajikan stream audio langsung dari buffer cache dengan dukungan range http 206 ---
   app.get('/api/music/stream', requireAuthenticatedUserApi, async (request, response) => {
     try {
       const videoId = String(request.query?.id || '').trim();
       const audioData = await extractYoutubeAudioStream(videoId);
-      if (!audioData?.audio) {
+      const audioBuffer = audioData?.buffer;
+      if (!audioBuffer || !audioBuffer.length) {
         return response.status(404).end();
       }
 
-      const upstreamHeaders = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36'
-      };
-      if (request.headers.range) {
-        upstreamHeaders.Range = request.headers.range;
-      }
+      const totalBytes = audioBuffer.length;
+      const mimeType = audioData.mimeType || 'audio/mpeg';
+      const rangeHeader = String(request.headers.range || '').trim();
 
-      const upstreamRes = await fetch(audioData.audio, { headers: upstreamHeaders });
-      if (!upstreamRes.ok && upstreamRes.status !== 206) {
-        return response.status(502).end();
-      }
-
-      response.status(upstreamRes.status);
-      response.setHeader('Content-Type', upstreamRes.headers.get('content-type') || 'audio/mpeg');
       response.setHeader('Accept-Ranges', 'bytes');
-      const contentLen = upstreamRes.headers.get('content-length');
-      const contentRange = upstreamRes.headers.get('content-range');
-      if (contentLen) response.setHeader('Content-Length', contentLen);
-      if (contentRange) response.setHeader('Content-Range', contentRange);
+      response.setHeader('Content-Type', mimeType);
+      response.setHeader('Cache-Control', 'private, max-age=1800');
 
-      if (upstreamRes.body) {
-        const nodeStream = Readable.fromWeb(upstreamRes.body);
-        nodeStream.on('error', () => response.end());
-        nodeStream.pipe(response);
-      } else {
-        response.end();
+      if (rangeHeader && rangeHeader.startsWith('bytes=')) {
+        const [rawStart, rawEnd] = rangeHeader.replace(/^bytes=/, '').split('-');
+        let startByte = rawStart ? parseInt(rawStart, 10) : 0;
+        let endByte = rawEnd ? parseInt(rawEnd, 10) : totalBytes - 1;
+
+        if (!rawStart && rawEnd) {
+          startByte = Math.max(0, totalBytes - endByte);
+          endByte = totalBytes - 1;
+        }
+        endByte = Math.min(endByte, totalBytes - 1);
+
+        if (Number.isNaN(startByte) || Number.isNaN(endByte) || startByte > endByte || startByte >= totalBytes) {
+          response.setHeader('Content-Range', `bytes */${totalBytes}`);
+          return response.status(416).end();
+        }
+
+        const chunk = audioBuffer.subarray(startByte, endByte + 1);
+        response.status(206);
+        response.setHeader('Content-Range', `bytes ${startByte}-${endByte}/${totalBytes}`);
+        response.setHeader('Content-Length', chunk.length);
+        return response.end(chunk);
       }
+
+      response.status(200);
+      response.setHeader('Content-Length', totalBytes);
+      return response.end(audioBuffer);
     } catch {
       if (!response.headersSent) response.status(500).end();
     }

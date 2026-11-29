@@ -1,13 +1,19 @@
-// --- layanan musik terpadu xu core: search, suggest, album, artist, stream, lyrics, translate ---
-import crypto from 'crypto';
+// --- layanan musik terpadu xu core: search, suggest, album, artist, 4-tier audio, lyrics, translate ---
+import ytDirect from 'yt-direct';
+import untube from 'untube';
+import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
+import fs from 'fs/promises';
+import path from 'path';
+import os from 'os';
 
 const YTMUSIC_API_KEY = process.env.YTMUSIC_API_KEY || 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';
 const ASSEMBLYAI_API_KEY = process.env.ASSEMBLYAI_API_KEY || 'b6d6101e7ded44a6921bc5a8146765a1';
-const SAVETUBE_AES_KEY = Buffer.from('C5D58EF67A7584E4A29F6C35BBC4EB12', 'hex');
-const SAVETUBE_CDNS = ['cdn405.savetube.vip', 'cdn403.savetube.vip', 'cdn401.savetube.vip'];
+const NEOXR_API_KEY = process.env.NEOXR_API_KEY || 'wQtNJY';
 
-const AUDIO_CACHE_TTL_MS = 90 * 60 * 1000;
+const AUDIO_CACHE_TTL_MS = 45 * 60 * 1000;
+const MAX_CACHED_AUDIO_TRACKS = 15;
 const audioStreamCache = new Map();
+const inFlightAudioExtractions = new Map();
 const translationTextCache = new Map();
 
 // --- helper gabungan teks runs youtube music ---
@@ -666,85 +672,205 @@ export async function getMusicArtistProfile(rawArtistId) {
   };
 }
 
-// --- ekstraktor audio youtube 128kbps paralel antar 3 cdn savetube dengan cache 90 menit ---
+// --- validasi header buffer mp3 (tag id3 atau sync frame mpeg) ---
+function isValidMp3Buffer(buf) {
+  if (!buf || buf.length < 3) return false;
+  const isId3 = buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33;
+  const isMpegSync = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
+  return isId3 || isMpegSync;
+}
+
+// --- deteksi mimetype audio dari magic bytes agar browser memutar semua format mulus ---
+function detectAudioMimeType(buf) {
+  if (!buf || buf.length < 12) return 'audio/mpeg';
+  if (isValidMp3Buffer(buf)) return 'audio/mpeg';
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return 'audio/webm';
+  if (buf.subarray(4, 8).toString('ascii') === 'ftyp') return 'audio/mp4';
+  if (buf.subarray(0, 4).toString('ascii') === 'OggS') return 'audio/ogg';
+  return 'audio/mpeg';
+}
+
+// --- simpan buffer audio ke cache memori dengan batas lru agar ram kontainer aman ---
+function storeAudioInCache(videoId, record) {
+  if (audioStreamCache.has(videoId)) {
+    audioStreamCache.delete(videoId);
+  }
+  audioStreamCache.set(videoId, {
+    data: record,
+    expireAt: Date.now() + AUDIO_CACHE_TTL_MS
+  });
+
+  while (audioStreamCache.size > MAX_CACHED_AUDIO_TRACKS) {
+    const oldestKey = audioStreamCache.keys().next().value;
+    if (!oldestKey) break;
+    audioStreamCache.delete(oldestKey);
+  }
+}
+
+// --- ekstraktor audio youtube 4 lapis: yt-direct -> untube -> azbry -> neoxr ---
 export async function extractYoutubeAudioStream(rawUrlOrId) {
   const videoId = extractYoutubeVideoId(rawUrlOrId);
   if (!videoId) return null;
 
   const cached = audioStreamCache.get(videoId);
-  if (cached && cached.expireAt > Date.now()) {
+  if (cached && cached.expireAt > Date.now() && cached.data?.buffer?.length) {
     return cached.data;
   }
 
-  const fullUrl = `https://www.youtube.com/watch?v=${videoId}`;
-  const raceController = new AbortController();
-
-  async function trySaveTubeCdn(cdnHost) {
-    const commonHeaders = {
-      'content-type': 'application/json',
-      origin: 'https://yt.savetube.me',
-      'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36'
-    };
-
-    const infoRes = await fetchJsonWithTimeout(
-      `https://${cdnHost}/v2/info`,
-      {
-        method: 'POST',
-        headers: commonHeaders,
-        body: JSON.stringify({ url: fullUrl }),
-        signal: raceController.signal
-      },
-      9500
-    );
-
-    const encryptedData = infoRes.data?.data;
-    if (!encryptedData) throw new Error(`No encrypted info from ${cdnHost}`);
-
-    const encryptedBuf = Buffer.from(encryptedData, 'base64');
-    const decipher = crypto.createDecipheriv('aes-128-cbc', SAVETUBE_AES_KEY, encryptedBuf.subarray(0, 16));
-    const decrypted = JSON.parse(Buffer.concat([decipher.update(encryptedBuf.subarray(16)), decipher.final()]).toString('utf8'));
-
-    const dlRes = await fetchJsonWithTimeout(
-      `https://${cdnHost}/download`,
-      {
-        method: 'POST',
-        headers: commonHeaders,
-        body: JSON.stringify({
-          id: videoId,
-          downloadType: 'audio',
-          quality: '128',
-          key: decrypted.key
-        }),
-        signal: raceController.signal
-      },
-      9500
-    );
-
-    const audioUrl = dlRes.data?.data?.downloadUrl || dlRes.data?.downloadUrl;
-    if (!audioUrl) throw new Error(`No audio URL from ${cdnHost}`);
-
-    const totalSec = Number(decrypted.duration || 0);
-    const durationLabel = totalSec > 0
-      ? `${Math.floor(totalSec / 60)}:${String(Math.floor(totalSec % 60)).padStart(2, '0')}`
-      : '';
-
-    return {
-      videoId,
-      title: decrypted.title || '',
-      durationSeconds: totalSec,
-      duration: durationLabel,
-      audio: audioUrl,
-      cdn: cdnHost
-    };
+  if (inFlightAudioExtractions.has(videoId)) {
+    return inFlightAudioExtractions.get(videoId);
   }
 
-  try {
-    const winner = await Promise.any(SAVETUBE_CDNS.map((cdnHost) => trySaveTubeCdn(cdnHost)));
-    raceController.abort();
-    audioStreamCache.set(videoId, { data: winner, expireAt: Date.now() + AUDIO_CACHE_TTL_MS });
-    return winner;
-  } catch {
+  const fullUrl = `https://www.youtube.com/watch?v=${videoId}`;
+
+  const extractionJob = (async () => {
+    const errors = [];
+
+    // --- lapis 1: yt-direct + ffmpeg installer ---
+    const tempMp3Path = path.join(os.tmpdir(), `xucore-music-${videoId}-${Date.now()}.mp3`);
+    try {
+      const directResult = await ytDirect(fullUrl, {
+        quality: 'audio',
+        format: 'mp3',
+        merge: { tool: 'ffmpeg', path: ffmpegInstaller.path }
+      });
+      await directResult.merge(tempMp3Path);
+      const mp3Buffer = await fs.readFile(tempMp3Path);
+      if (!mp3Buffer.length) throw new Error('File audio kosong');
+      if (!isValidMp3Buffer(mp3Buffer)) throw new Error('Bukan MP3 valid');
+
+      const record = {
+        videoId,
+        title: '',
+        buffer: mp3Buffer,
+        mimeType: 'audio/mpeg',
+        source: 'yt-direct'
+      };
+      storeAudioInCache(videoId, record);
+      return record;
+    } catch (err) {
+      errors.push(`yt-direct: ${err.message}`);
+    } finally {
+      await fs.unlink(tempMp3Path).catch(() => {});
+    }
+
+    // --- lapis 2: untube sequential highestaudio ---
+    try {
+      const streamIter = untube(videoId, { format: 'highestaudio', mode: 'sequential' });
+      const chunks = [];
+      for await (const chunk of streamIter) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      const rawBuffer = Buffer.concat(chunks);
+      if (!rawBuffer.length) throw new Error('File audio kosong');
+      const headText = rawBuffer.subarray(0, 100).toString('utf8').toLowerCase();
+      if (headText.includes('<!doctype') || headText.includes('<html')) {
+        throw new Error('Respons berupa HTML, bukan audio');
+      }
+
+      const record = {
+        videoId,
+        title: '',
+        buffer: rawBuffer,
+        mimeType: detectAudioMimeType(rawBuffer),
+        source: 'untube'
+      };
+      storeAudioInCache(videoId, record);
+      return record;
+    } catch (err) {
+      errors.push(`untube: ${err.message}`);
+    }
+
+    // --- lapis 3: api.azbry.com ytmp3 ---
+    try {
+      const azbryRes = await fetch(
+        `https://api.azbry.com/api/download/ytmp3?url=${encodeURIComponent(fullUrl)}`,
+        {
+          headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36' },
+          signal: AbortSignal.timeout(15000)
+        }
+      );
+      if (!azbryRes.ok) throw new Error(`HTTP ${azbryRes.status}`);
+      const azbryJson = await azbryRes.json();
+      if (!azbryJson?.status || !azbryJson?.result?.download) {
+        throw new Error('Format respons tidak valid');
+      }
+
+      const dlRes = await fetch(azbryJson.result.download, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36' },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(60000)
+      });
+      if (!dlRes.ok) throw new Error(`Gagal unduh (HTTP ${dlRes.status})`);
+
+      const mp3Buffer = Buffer.from(await dlRes.arrayBuffer());
+      if (!mp3Buffer.length) throw new Error('File audio kosong');
+      if (!isValidMp3Buffer(mp3Buffer)) throw new Error('Bukan MP3 valid');
+
+      const record = {
+        videoId,
+        title: azbryJson.result.title || '',
+        buffer: mp3Buffer,
+        mimeType: 'audio/mpeg',
+        source: 'azbry'
+      };
+      storeAudioInCache(videoId, record);
+      return record;
+    } catch (err) {
+      errors.push(`azbry: ${err.message}`);
+    }
+
+    // --- lapis 4: api.neoxr.eu youtube audio ---
+    try {
+      const neoxrRes = await fetch(
+        `https://api.neoxr.eu/api/youtube?url=${encodeURIComponent(fullUrl)}&type=audio&quality=128kbps&apikey=${encodeURIComponent(NEOXR_API_KEY)}`,
+        {
+          headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36' },
+          signal: AbortSignal.timeout(15000)
+        }
+      );
+      if (!neoxrRes.ok) throw new Error(`HTTP ${neoxrRes.status}`);
+      const neoxrJson = await neoxrRes.json();
+      if (!neoxrJson?.status || !neoxrJson?.data?.url) {
+        throw new Error('Format respons tidak valid');
+      }
+
+      const dlRes = await fetch(neoxrJson.data.url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36',
+          Referer: 'https://api.neoxr.eu/'
+        },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(60000)
+      });
+      if (!dlRes.ok) throw new Error(`Gagal unduh (HTTP ${dlRes.status})`);
+
+      const mp3Buffer = Buffer.from(await dlRes.arrayBuffer());
+      if (!mp3Buffer.length) throw new Error('File audio kosong');
+      if (!isValidMp3Buffer(mp3Buffer)) throw new Error('Bukan MP3 valid');
+
+      const record = {
+        videoId,
+        title: neoxrJson.title || '',
+        buffer: mp3Buffer,
+        mimeType: 'audio/mpeg',
+        source: 'neoxr'
+      };
+      storeAudioInCache(videoId, record);
+      return record;
+    } catch (err) {
+      errors.push(`neoxr: ${err.message}`);
+    }
+
+    console.error(`[MUSIC EXTRACT FAIL] ${videoId} -> ${errors.join(' | ')}`);
     return null;
+  })();
+
+  inFlightAudioExtractions.set(videoId, extractionJob);
+  try {
+    return await extractionJob;
+  } finally {
+    inFlightAudioExtractions.delete(videoId);
   }
 }
 
@@ -932,6 +1058,7 @@ function groupAssemblyAiWords(words) {
   return lines;
 }
 
+// --- transkripsi lirik on-demand dari subtitle youtube atau buffer audio assemblyai ---
 async function transcribeYoutubeLyricsOnDemand(videoId) {
   // --- tahap 1: coba ambil subtitle caption langsung dari youtube ---
   try {
@@ -957,19 +1084,15 @@ async function transcribeYoutubeLyricsOnDemand(videoId) {
     // --- lanjut ke transkripsi audio assemblyai ---
   }
 
-  // --- tahap 2: unduh audio ke buffer memori lalu kirim langsung ke assemblyai tanpa file sementara ---
+  // --- tahap 2: unggah buffer audio hasil ekstraktor langsung ke assemblyai ---
   if (!ASSEMBLYAI_API_KEY) return null;
   const audioInfo = await extractYoutubeAudioStream(videoId);
-  if (!audioInfo?.audio) return null;
-
-  const audioResp = await fetch(audioInfo.audio);
-  if (!audioResp.ok) return null;
-  const audioBuffer = Buffer.from(await audioResp.arrayBuffer());
+  if (!audioInfo?.buffer?.length) return null;
 
   const uploadResp = await fetch('https://api.assemblyai.com/v2/upload', {
     method: 'POST',
     headers: { Authorization: ASSEMBLYAI_API_KEY, 'Content-Type': 'application/octet-stream' },
-    body: new Uint8Array(audioBuffer)
+    body: new Uint8Array(audioInfo.buffer)
   });
   const uploadJson = await uploadResp.json().catch(() => ({}));
   if (!uploadJson.upload_url) return null;
