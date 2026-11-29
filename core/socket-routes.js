@@ -138,11 +138,13 @@ import { runScheduledBackupNow } from './auto-backup.js';
 // --- impor layanan musik terpadu dan helper stream ---
 import { Readable } from 'stream';
 import {
-  extractYoutubeAudioStream,
+  extractMusicVideoId,
   getMusicAlbumOrPlaylist,
   getMusicArtistProfile,
   getMusicLyrics,
   getMusicSuggestions,
+  invalidateMusicStreamCache,
+  resolveMusicAudioStream,
   searchMusicCatalog,
   translateMusicLines,
   translateMusicText
@@ -593,6 +595,29 @@ export function registerHttpRoutes(app) {
     response.setHeader('Pragma', 'no-cache');
     response.setHeader('Expires', '0');
     return response.sendFile(path.join(PUBLIC_ROOT_DIR, 'app-core.js'));
+  });
+
+  // --- proteksi ketat /music-player.js setara /app-core.js ---
+  app.get('/music-player.js', (request, response) => {
+    const userAgent = String(request.headers['user-agent'] || '').trim();
+    const secFetchDest = String(request.headers['sec-fetch-dest'] || '').toLowerCase();
+    const secFetchSite = String(request.headers['sec-fetch-site'] || '').toLowerCase();
+    const refererHeader = String(request.headers.referer || '').toLowerCase();
+    const automatedUaRegex = /(axios|curl|wget|node-fetch|undici|got\/|python|requests|httpx|aiohttp|postman|insomnia|httpie|scrapy|okhttp|go-http-client|java\/|libwww|headless|puppeteer|playwright|phantomjs)/i;
+
+    const isAutomatedClient = !userAgent || automatedUaRegex.test(userAgent) || !userAgent.includes('Mozilla/');
+    const isValidScriptRequest = secFetchDest === 'script' && secFetchSite === 'same-origin';
+    const isAllowedReferer = refererHeader.includes('/dashboard') || refererHeader.includes('/chat');
+    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
+
+    if (isAutomatedClient || !isValidScriptRequest || !isAllowedReferer || !sessionUser) {
+      return response.status(403).type('text/plain').send('403 Forbidden');
+    }
+
+    response.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    response.setHeader('Pragma', 'no-cache');
+    response.setHeader('Expires', '0');
+    return response.sendFile(path.join(PUBLIC_ROOT_DIR, 'music-player.js'));
   });
 
   app.use(express.static(PUBLIC_ROOT_DIR, { index: false }));
@@ -1356,29 +1381,6 @@ export function registerHttpRoutes(app) {
     }
   });
 
-  // --- proteksi ketat /music-player.js setara /app-core.js ---
-  app.get('/music-player.js', (request, response) => {
-    const userAgent = String(request.headers['user-agent'] || '').trim();
-    const secFetchDest = String(request.headers['sec-fetch-dest'] || '').toLowerCase();
-    const secFetchSite = String(request.headers['sec-fetch-site'] || '').toLowerCase();
-    const refererHeader = String(request.headers.referer || '').toLowerCase();
-    const automatedUaRegex = /(axios|curl|wget|node-fetch|undici|got\/|python|requests|httpx|aiohttp|postman|insomnia|httpie|scrapy|okhttp|go-http-client|java\/|libwww|headless|puppeteer|playwright|phantomjs)/i;
-
-    const isAutomatedClient = !userAgent || automatedUaRegex.test(userAgent) || !userAgent.includes('Mozilla/');
-    const isValidScriptRequest = secFetchDest === 'script' && secFetchSite === 'same-origin';
-    const isAllowedReferer = refererHeader.includes('/dashboard') || refererHeader.includes('/chat');
-    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
-
-    if (isAutomatedClient || !isValidScriptRequest || !isAllowedReferer || !sessionUser) {
-      return response.status(403).type('text/plain').send('403 Forbidden');
-    }
-
-    response.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-    response.setHeader('Pragma', 'no-cache');
-    response.setHeader('Expires', '0');
-    return response.sendFile(path.join(PUBLIC_ROOT_DIR, 'music-player.js'));
-  });
-
   // --- endpoint api musik terpadu xu core (pencarian, suggest, album, artist, play, proxy stream, lyrics, translate) ---
   app.get('/api/music/search', requireAuthenticatedUserApi, async (request, response) => {
     try {
@@ -1416,7 +1418,7 @@ export function registerHttpRoutes(app) {
     }
   });
 
-  // --- siapkan buffer audio via 4 lapis fallback dan kembalikan url stream lokal ---
+  // --- siapkan url audio via 3 lapis fallback (flvto -> azk -> api-faa) ---
   app.post('/api/music/play', requireAuthenticatedUserApi, async (request, response) => {
     try {
       const rawTarget = String(request.body?.query || request.body?.url || request.body?.id || '').trim();
@@ -1424,72 +1426,108 @@ export function registerHttpRoutes(app) {
         return response.status(400).json({ status: false, message: 'Parameter id atau query wajib diisi.' });
       }
 
-      const audioData = await extractYoutubeAudioStream(rawTarget);
-      if (!audioData?.buffer?.length) {
-        return response.status(503).json({ status: false, message: 'Semua layanan ekstraksi audio gagal. Coba lagu lain.' });
-      }
-
+      const audioMeta = await resolveMusicAudioStream(rawTarget);
       return response.status(200).json({
         status: true,
         result: {
-          videoId: audioData.videoId,
-          title: audioData.title || '',
-          source: audioData.source,
-          mimeType: audioData.mimeType || 'audio/mpeg',
-          sizeBytes: audioData.buffer.length,
-          streamUrl: `/api/music/stream?id=${encodeURIComponent(audioData.videoId)}`
+          videoId: audioMeta.videoId,
+          title: audioMeta.title || '',
+          source: audioMeta.source,
+          mimeType: audioMeta.mimeType || 'audio/mpeg',
+          sizeBytes: audioMeta.sizeBytes || 0,
+          streamUrl: `/api/music/stream?id=${encodeURIComponent(audioMeta.videoId)}`
         }
       });
     } catch (err) {
-      return response.status(500).json({ status: false, message: err.message });
+      return response.status(503).json({ status: false, message: err.message });
     }
   });
 
-  // --- sajikan stream audio langsung dari buffer cache dengan dukungan range http 206 ---
+  // --- proxy stream audio dengan dukungan range http 206, validasi content-type, dan fallback otomatis ---
   app.get('/api/music/stream', requireAuthenticatedUserApi, async (request, response) => {
+    const abortController = new AbortController();
+    response.on('close', () => {
+      if (!response.writableEnded) abortController.abort();
+    });
+
     try {
-      const videoId = String(request.query?.id || '').trim();
-      const audioData = await extractYoutubeAudioStream(videoId);
-      const audioBuffer = audioData?.buffer;
-      if (!audioBuffer || !audioBuffer.length) {
-        return response.status(404).end();
-      }
+      const videoId = extractMusicVideoId(request.query?.id);
+      if (!videoId) return response.status(400).end();
 
-      const totalBytes = audioBuffer.length;
-      const mimeType = audioData.mimeType || 'audio/mpeg';
       const rangeHeader = String(request.headers.range || '').trim();
+      const openUpstream = async (meta) => {
+        const headers = {
+          Accept: '*/*',
+          ...(meta.requestHeaders || {}),
+          ...(rangeHeader ? { Range: rangeHeader } : {})
+        };
+        return fetch(meta.downloadUrl, {
+          method: 'GET',
+          headers,
+          redirect: 'follow',
+          signal: abortController.signal
+        });
+      };
 
-      response.setHeader('Accept-Ranges', 'bytes');
-      response.setHeader('Content-Type', mimeType);
-      response.setHeader('Cache-Control', 'private, max-age=1800');
+      const triedSources = [];
+      let audioMeta = null;
+      let upstreamRes = null;
 
-      if (rangeHeader && rangeHeader.startsWith('bytes=')) {
-        const [rawStart, rawEnd] = rangeHeader.replace(/^bytes=/, '').split('-');
-        let startByte = rawStart ? parseInt(rawStart, 10) : 0;
-        let endByte = rawEnd ? parseInt(rawEnd, 10) : totalBytes - 1;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (abortController.signal.aborted) return;
 
-        if (!rawStart && rawEnd) {
-          startByte = Math.max(0, totalBytes - endByte);
-          endByte = totalBytes - 1;
+        try {
+          audioMeta = await resolveMusicAudioStream(videoId, {
+            forceRefresh: attempt > 0,
+            excludeSources: triedSources
+          });
+        } catch {
+          break;
         }
-        endByte = Math.min(endByte, totalBytes - 1);
 
-        if (Number.isNaN(startByte) || Number.isNaN(endByte) || startByte > endByte || startByte >= totalBytes) {
-          response.setHeader('Content-Range', `bytes */${totalBytes}`);
-          return response.status(416).end();
+        try {
+          const candidateRes = await openUpstream(audioMeta);
+          const candidateType = String(candidateRes.headers.get('content-type') || '').toLowerCase();
+          const isInvalidPayload = candidateType.includes('text/html') || candidateType.includes('application/json');
+
+          if ((candidateRes.ok || candidateRes.status === 206) && candidateRes.body && !isInvalidPayload) {
+            upstreamRes = candidateRes;
+            break;
+          }
+
+          candidateRes.body?.cancel?.().catch(() => {});
+        } catch (fetchErr) {
+          if (fetchErr?.name === 'AbortError' || abortController.signal.aborted) return;
         }
 
-        const chunk = audioBuffer.subarray(startByte, endByte + 1);
-        response.status(206);
-        response.setHeader('Content-Range', `bytes ${startByte}-${endByte}/${totalBytes}`);
-        response.setHeader('Content-Length', chunk.length);
-        return response.end(chunk);
+        triedSources.push(audioMeta.source);
+        invalidateMusicStreamCache(videoId);
       }
 
-      response.status(200);
-      response.setHeader('Content-Length', totalBytes);
-      return response.end(audioBuffer);
-    } catch {
+      if (!upstreamRes || !upstreamRes.body) {
+        if (!response.headersSent) return response.status(502).end();
+        return;
+      }
+
+      const contentType = upstreamRes.headers.get('content-type') || audioMeta.mimeType || 'audio/mpeg';
+      const contentLength = upstreamRes.headers.get('content-length');
+      const contentRange = upstreamRes.headers.get('content-range');
+
+      response.status(upstreamRes.status === 206 ? 206 : 200);
+      response.setHeader('Content-Type', contentType.includes('octet-stream') ? 'audio/mpeg' : contentType);
+      response.setHeader('Accept-Ranges', 'bytes');
+      response.setHeader('Cache-Control', 'private, max-age=1800');
+      if (contentLength) response.setHeader('Content-Length', contentLength);
+      if (contentRange) response.setHeader('Content-Range', contentRange);
+
+      const nodeStream = Readable.fromWeb(upstreamRes.body);
+      nodeStream.on('error', () => {
+        if (!response.headersSent) response.status(502).end();
+        else response.end();
+      });
+      return nodeStream.pipe(response);
+    } catch (err) {
+      if (err?.name === 'AbortError' || abortController.signal.aborted) return;
       if (!response.headersSent) response.status(500).end();
     }
   });

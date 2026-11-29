@@ -1,20 +1,26 @@
-// --- layanan musik terpadu xu core: search, suggest, album, artist, 4-tier audio, lyrics, translate ---
-import ytDirect from 'yt-direct';
-import untube from 'untube';
-import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
-import fs from 'fs/promises';
-import path from 'path';
-import os from 'os';
-
+// --- layanan musik terpadu xu core: search, suggest, album, artist, 3-tier stream, lyrics, translate ---
 const YTMUSIC_API_KEY = process.env.YTMUSIC_API_KEY || 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';
 const ASSEMBLYAI_API_KEY = process.env.ASSEMBLYAI_API_KEY || 'b6d6101e7ded44a6921bc5a8146765a1';
-const NEOXR_API_KEY = process.env.NEOXR_API_KEY || 'wQtNJY';
 
-const AUDIO_CACHE_TTL_MS = 45 * 60 * 1000;
-const MAX_CACHED_AUDIO_TRACKS = 15;
-const audioStreamCache = new Map();
-const inFlightAudioExtractions = new Map();
+const MUSIC_STREAM_CACHE_TTL_MS = 15 * 60 * 1000;
+const MUSIC_STREAM_CACHE_MAX = 100;
+const resolvedMusicStreamCache = new Map();
+const inFlightMusicResolutions = new Map();
 const translationTextCache = new Map();
+
+const MUSIC_BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
+const MUSIC_DEFAULT_HEADERS = {
+  'User-Agent': MUSIC_BROWSER_UA,
+  Accept: 'application/json, text/plain, */*',
+  'Accept-Language': 'en-US,en;q=0.9,id;q=0.8'
+};
+const MUSIC_AZK_HEADERS = {
+  ...MUSIC_DEFAULT_HEADERS,
+  Referer: 'https://azk.com.pl/',
+  Origin: 'https://azk.com.pl'
+};
+
+const waitMusicMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // --- helper gabungan teks runs youtube music ---
 function getRunsText(runs) {
@@ -61,20 +67,17 @@ function transformThumbnailsList(thumbs, videoId = '') {
   return thumbs.map((item) => ({ ...item, url: toHdThumbnailUrl(item?.url || '', videoId) }));
 }
 
-// --- ekstrak video id 11 karakter dari url youtube atau id langsung ---
+// --- helper ekstrak video id youtube 11 karakter (mendukung watch, shorts, live, embed, youtu.be) ---
+export function extractMusicVideoId(input) {
+  const raw = String(input || '').trim();
+  if (!raw) return null;
+  if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
+  const match = raw.match(/(?:youtube\.com\/(?:watch\?.*v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i);
+  return match?.[1] || null;
+}
+
 export function extractYoutubeVideoId(rawInput) {
-  const cleanStr = String(rawInput || '').trim();
-  if (!cleanStr) return '';
-  const patterns = [
-    /[?&]v=([a-zA-Z0-9_-]{11})/,
-    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
-    /shorts\/([a-zA-Z0-9_-]{11})/
-  ];
-  for (const regex of patterns) {
-    const matched = cleanStr.match(regex);
-    if (matched?.[1]) return matched[1];
-  }
-  return /^[a-zA-Z0-9_-]{11}$/.test(cleanStr) ? cleanStr : '';
+  return extractMusicVideoId(rawInput) || '';
 }
 
 // --- helper fetch json dengan timeout aman ---
@@ -672,205 +675,205 @@ export async function getMusicArtistProfile(rawArtistId) {
   };
 }
 
-// --- validasi header buffer mp3 (tag id3 atau sync frame mpeg) ---
-function isValidMp3Buffer(buf) {
-  if (!buf || buf.length < 3) return false;
-  const isId3 = buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33;
-  const isMpegSync = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
-  return isId3 || isMpegSync;
+// --- hapus entri cache stream berdasarkan video id ---
+export function invalidateMusicStreamCache(videoId) {
+  const cleanId = extractMusicVideoId(videoId);
+  if (cleanId) resolvedMusicStreamCache.delete(cleanId);
 }
 
-// --- deteksi mimetype audio dari magic bytes agar browser memutar semua format mulus ---
-function detectAudioMimeType(buf) {
-  if (!buf || buf.length < 12) return 'audio/mpeg';
-  if (isValidMp3Buffer(buf)) return 'audio/mpeg';
-  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return 'audio/webm';
-  if (buf.subarray(4, 8).toString('ascii') === 'ftyp') return 'audio/mp4';
-  if (buf.subarray(0, 4).toString('ascii') === 'OggS') return 'audio/ogg';
-  return 'audio/mpeg';
+// --- helper penambah parameter query aman (? atau &) ---
+function appendQueryPart(baseUrl, querySuffix) {
+  const separator = String(baseUrl || '').includes('?') ? '&' : '?';
+  return `${baseUrl}${separator}${querySuffix}`;
 }
 
-// --- simpan buffer audio ke cache memori dengan batas lru agar ram kontainer aman ---
-function storeAudioInCache(videoId, record) {
-  if (audioStreamCache.has(videoId)) {
-    audioStreamCache.delete(videoId);
-  }
-  audioStreamCache.set(videoId, {
-    data: record,
-    expireAt: Date.now() + AUDIO_CACHE_TTL_MS
+// --- helper fetch json dengan timeout ---
+async function fetchMusicJson(url, options = {}, timeoutMs = 20000) {
+  const res = await fetch(url, {
+    ...options,
+    signal: AbortSignal.timeout(timeoutMs)
   });
-
-  while (audioStreamCache.size > MAX_CACHED_AUDIO_TRACKS) {
-    const oldestKey = audioStreamCache.keys().next().value;
-    if (!oldestKey) break;
-    audioStreamCache.delete(oldestKey);
-  }
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+  return res.json();
 }
 
-// --- ekstraktor audio youtube 4 lapis: yt-direct -> untube -> azbry -> neoxr ---
-export async function extractYoutubeAudioStream(rawUrlOrId) {
-  const videoId = extractYoutubeVideoId(rawUrlOrId);
-  if (!videoId) return null;
+// --- fallback 1: flvto / mp3juices ---
+async function resolveAudioViaFlvto(videoId) {
+  const data = await fetchMusicJson(
+    'https://ht.flvto.online/converter',
+    {
+      method: 'POST',
+      headers: {
+        ...MUSIC_DEFAULT_HEADERS,
+        'Content-Type': 'application/json',
+        Origin: 'https://ht.flvto.online',
+        Referer: `https://ht.flvto.online/button?url=https://www.youtube.com/watch?v=${videoId}&fileType=mp3`
+      },
+      body: JSON.stringify({ id: videoId, fileType: 'mp3' })
+    },
+    20000
+  );
 
-  const cached = audioStreamCache.get(videoId);
-  if (cached && cached.expireAt > Date.now() && cached.data?.buffer?.length) {
-    return cached.data;
+  if ((data?.status !== 'ok' && data?.msg !== 'success') || !data?.link) {
+    throw new Error(data?.msg || data?.error || 'Link MP3 FLVTO tidak tersedia');
   }
 
-  if (inFlightAudioExtractions.has(videoId)) {
-    return inFlightAudioExtractions.get(videoId);
+  return {
+    videoId,
+    source: 'flvto',
+    title: data.title || '',
+    mimeType: 'audio/mpeg',
+    sizeBytes: Number(data.filesize) || 0,
+    downloadUrl: data.link,
+    requestHeaders: {
+      'User-Agent': MUSIC_BROWSER_UA,
+      Referer: 'https://ht.flvto.online/'
+    }
+  };
+}
+
+// --- fallback 2: azk.com.pl ---
+async function resolveAudioViaAzk(videoId) {
+  const azkBase = 'https://api.azk.com.pl';
+  const authData = await fetchMusicJson(`${azkBase}/api/v1/auth?_=${Date.now()}`, { headers: MUSIC_AZK_HEADERS }, 15000);
+  const key = authData?.key;
+  if (!key) throw new Error('Auth key AZK tidak ditemukan');
+
+  const initData = await fetchMusicJson(
+    `${azkBase}/api/v1/init?_=${Date.now()}`,
+    { headers: { ...MUSIC_AZK_HEADERS, Authorization: `Bearer ${key}` } },
+    15000
+  );
+
+  const convertUrl = initData?.convertURL;
+  if (!convertUrl || initData?.error > 0) {
+    throw new Error(`Init AZK gagal (${initData?.error || 'invalid'})`);
   }
 
-  const fullUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  const convTarget = appendQueryPart(convertUrl, `v=${videoId}&f=mp3&_=${Date.now()}`);
+  const convData = await fetchMusicJson(`${azkBase}/fetch?url=${encodeURIComponent(convTarget)}`, { headers: MUSIC_AZK_HEADERS }, 20000);
+  if (convData?.error > 0) throw new Error(`Convert AZK gagal (${convData.error})`);
 
-  const extractionJob = (async () => {
+  let downloadUrl = convData?.downloadURL;
+  let progressUrl = convData?.progressURL;
+  let title = convData?.title || '';
+
+  if (convData?.redirect === 1 && convData?.redirectURL) {
+    const redTarget = appendQueryPart(convData.redirectURL, `v=${videoId}&f=mp3&_=${Date.now()}`);
+    const redData = await fetchMusicJson(`${azkBase}/fetch?url=${encodeURIComponent(redTarget)}`, { headers: MUSIC_AZK_HEADERS }, 20000);
+    if (redData?.error > 0) throw new Error(`Redirect AZK gagal (${redData.error})`);
+    downloadUrl = redData?.downloadURL;
+    progressUrl = redData?.progressURL;
+    title = redData?.title || title;
+  }
+
+  if (progressUrl) {
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < 60000) {
+      await waitMusicMs(2000);
+      const pollTarget = appendQueryPart(progressUrl, `_=${Date.now()}`);
+      const pollData = await fetchMusicJson(`${azkBase}/fetch?url=${encodeURIComponent(pollTarget)}`, { headers: MUSIC_AZK_HEADERS }, 15000);
+      if (pollData?.error > 0) throw new Error(`Progress AZK gagal (${pollData.error})`);
+      if (pollData?.title) title = pollData.title;
+      if ((pollData?.progress ?? 0) >= 3) break;
+    }
+  }
+
+  if (!downloadUrl) throw new Error('AZK tidak mengembalikan link unduhan');
+
+  return {
+    videoId,
+    source: 'azk',
+    title,
+    mimeType: 'audio/mpeg',
+    sizeBytes: 0,
+    downloadUrl: appendQueryPart(downloadUrl, `v=${videoId}&f=mp3&r=y2mate.gs`),
+    requestHeaders: {
+      'User-Agent': MUSIC_BROWSER_UA,
+      Referer: 'https://azk.com.pl/'
+    }
+  };
+}
+
+// --- fallback 3 (terakhir): api-faa.my.id ---
+async function resolveAudioViaFaa(videoId) {
+  const youtubeUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  const data = await fetchMusicJson(
+    `https://api-faa.my.id/faa/ytmp3?url=${encodeURIComponent(youtubeUrl)}`,
+    { headers: MUSIC_DEFAULT_HEADERS },
+    40000
+  );
+
+  const result = data?.result;
+  if (!data?.status || !result?.mp3) {
+    throw new Error('Link MP3 api-faa tidak tersedia');
+  }
+
+  return {
+    videoId,
+    source: 'api-faa',
+    title: result.title || '',
+    mimeType: 'audio/mpeg',
+    sizeBytes: 0,
+    downloadUrl: result.mp3,
+    requestHeaders: {
+      'User-Agent': MUSIC_BROWSER_UA
+    }
+  };
+}
+
+// --- resolver utama berurutan (flvto -> azk -> api-faa) dengan cache & deduplikasi paralel ---
+export async function resolveMusicAudioStream(rawTarget, { forceRefresh = false, excludeSources = [] } = {}) {
+  const videoId = extractMusicVideoId(rawTarget);
+  if (!videoId) throw new Error('Video ID atau URL YouTube tidak valid.');
+
+  const nowMs = Date.now();
+  const cached = resolvedMusicStreamCache.get(videoId);
+  if (
+    !forceRefresh &&
+    cached &&
+    nowMs - cached.cachedAt < MUSIC_STREAM_CACHE_TTL_MS &&
+    !excludeSources.includes(cached.source)
+  ) {
+    return cached;
+  }
+
+  const dedupeKey = `${videoId}:${excludeSources.slice().sort().join(',')}`;
+  if (!forceRefresh && inFlightMusicResolutions.has(dedupeKey)) {
+    return inFlightMusicResolutions.get(dedupeKey);
+  }
+
+  const providers = [
+    { name: 'flvto', run: () => resolveAudioViaFlvto(videoId) },
+    { name: 'azk', run: () => resolveAudioViaAzk(videoId) },
+    { name: 'api-faa', run: () => resolveAudioViaFaa(videoId) }
+  ].filter((item) => !excludeSources.includes(item.name));
+
+  const jobPromise = (async () => {
     const errors = [];
-
-    // --- lapis 1: yt-direct + ffmpeg installer ---
-    const tempMp3Path = path.join(os.tmpdir(), `xucore-music-${videoId}-${Date.now()}.mp3`);
-    try {
-      const directResult = await ytDirect(fullUrl, {
-        quality: 'audio',
-        format: 'mp3',
-        merge: { tool: 'ffmpeg', path: ffmpegInstaller.path }
-      });
-      await directResult.merge(tempMp3Path);
-      const mp3Buffer = await fs.readFile(tempMp3Path);
-      if (!mp3Buffer.length) throw new Error('File audio kosong');
-      if (!isValidMp3Buffer(mp3Buffer)) throw new Error('Bukan MP3 valid');
-
-      const record = {
-        videoId,
-        title: '',
-        buffer: mp3Buffer,
-        mimeType: 'audio/mpeg',
-        source: 'yt-direct'
-      };
-      storeAudioInCache(videoId, record);
-      return record;
-    } catch (err) {
-      errors.push(`yt-direct: ${err.message}`);
-    } finally {
-      await fs.unlink(tempMp3Path).catch(() => {});
-    }
-
-    // --- lapis 2: untube sequential highestaudio ---
-    try {
-      const streamIter = untube(videoId, { format: 'highestaudio', mode: 'sequential' });
-      const chunks = [];
-      for await (const chunk of streamIter) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-      }
-      const rawBuffer = Buffer.concat(chunks);
-      if (!rawBuffer.length) throw new Error('File audio kosong');
-      const headText = rawBuffer.subarray(0, 100).toString('utf8').toLowerCase();
-      if (headText.includes('<!doctype') || headText.includes('<html')) {
-        throw new Error('Respons berupa HTML, bukan audio');
-      }
-
-      const record = {
-        videoId,
-        title: '',
-        buffer: rawBuffer,
-        mimeType: detectAudioMimeType(rawBuffer),
-        source: 'untube'
-      };
-      storeAudioInCache(videoId, record);
-      return record;
-    } catch (err) {
-      errors.push(`untube: ${err.message}`);
-    }
-
-    // --- lapis 3: api.azbry.com ytmp3 ---
-    try {
-      const azbryRes = await fetch(
-        `https://api.azbry.com/api/download/ytmp3?url=${encodeURIComponent(fullUrl)}`,
-        {
-          headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36' },
-          signal: AbortSignal.timeout(15000)
+    for (const provider of providers) {
+      try {
+        const resolved = await provider.run();
+        const entry = { ...resolved, cachedAt: Date.now() };
+        if (resolvedMusicStreamCache.size >= MUSIC_STREAM_CACHE_MAX) {
+          const oldestKey = resolvedMusicStreamCache.keys().next().value;
+          if (oldestKey) resolvedMusicStreamCache.delete(oldestKey);
         }
-      );
-      if (!azbryRes.ok) throw new Error(`HTTP ${azbryRes.status}`);
-      const azbryJson = await azbryRes.json();
-      if (!azbryJson?.status || !azbryJson?.result?.download) {
-        throw new Error('Format respons tidak valid');
+        resolvedMusicStreamCache.set(videoId, entry);
+        return entry;
+      } catch (err) {
+        errors.push(`${provider.name}: ${err.message}`);
       }
-
-      const dlRes = await fetch(azbryJson.result.download, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36' },
-        redirect: 'follow',
-        signal: AbortSignal.timeout(60000)
-      });
-      if (!dlRes.ok) throw new Error(`Gagal unduh (HTTP ${dlRes.status})`);
-
-      const mp3Buffer = Buffer.from(await dlRes.arrayBuffer());
-      if (!mp3Buffer.length) throw new Error('File audio kosong');
-      if (!isValidMp3Buffer(mp3Buffer)) throw new Error('Bukan MP3 valid');
-
-      const record = {
-        videoId,
-        title: azbryJson.result.title || '',
-        buffer: mp3Buffer,
-        mimeType: 'audio/mpeg',
-        source: 'azbry'
-      };
-      storeAudioInCache(videoId, record);
-      return record;
-    } catch (err) {
-      errors.push(`azbry: ${err.message}`);
     }
 
-    // --- lapis 4: api.neoxr.eu youtube audio ---
-    try {
-      const neoxrRes = await fetch(
-        `https://api.neoxr.eu/api/youtube?url=${encodeURIComponent(fullUrl)}&type=audio&quality=128kbps&apikey=${encodeURIComponent(NEOXR_API_KEY)}`,
-        {
-          headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36' },
-          signal: AbortSignal.timeout(15000)
-        }
-      );
-      if (!neoxrRes.ok) throw new Error(`HTTP ${neoxrRes.status}`);
-      const neoxrJson = await neoxrRes.json();
-      if (!neoxrJson?.status || !neoxrJson?.data?.url) {
-        throw new Error('Format respons tidak valid');
-      }
-
-      const dlRes = await fetch(neoxrJson.data.url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36',
-          Referer: 'https://api.neoxr.eu/'
-        },
-        redirect: 'follow',
-        signal: AbortSignal.timeout(60000)
-      });
-      if (!dlRes.ok) throw new Error(`Gagal unduh (HTTP ${dlRes.status})`);
-
-      const mp3Buffer = Buffer.from(await dlRes.arrayBuffer());
-      if (!mp3Buffer.length) throw new Error('File audio kosong');
-      if (!isValidMp3Buffer(mp3Buffer)) throw new Error('Bukan MP3 valid');
-
-      const record = {
-        videoId,
-        title: neoxrJson.title || '',
-        buffer: mp3Buffer,
-        mimeType: 'audio/mpeg',
-        source: 'neoxr'
-      };
-      storeAudioInCache(videoId, record);
-      return record;
-    } catch (err) {
-      errors.push(`neoxr: ${err.message}`);
-    }
-
-    console.error(`[MUSIC EXTRACT FAIL] ${videoId} -> ${errors.join(' | ')}`);
-    return null;
+    throw new Error(`Semua layanan audio gagal (${errors.join(' | ')})`);
   })();
 
-  inFlightAudioExtractions.set(videoId, extractionJob);
+  inFlightMusicResolutions.set(dedupeKey, jobPromise);
   try {
-    return await extractionJob;
+    return await jobPromise;
   } finally {
-    inFlightAudioExtractions.delete(videoId);
+    inFlightMusicResolutions.delete(dedupeKey);
   }
 }
 
@@ -1058,7 +1061,7 @@ function groupAssemblyAiWords(words) {
   return lines;
 }
 
-// --- transkripsi lirik on-demand dari subtitle youtube atau buffer audio assemblyai ---
+// --- transkripsi lirik on-demand dari subtitle youtube atau audio resolver ke assemblyai ---
 async function transcribeYoutubeLyricsOnDemand(videoId) {
   // --- tahap 1: coba ambil subtitle caption langsung dari youtube ---
   try {
@@ -1084,15 +1087,24 @@ async function transcribeYoutubeLyricsOnDemand(videoId) {
     // --- lanjut ke transkripsi audio assemblyai ---
   }
 
-  // --- tahap 2: unggah buffer audio hasil ekstraktor langsung ke assemblyai ---
+  // --- tahap 2: unduh audio dari resolver aktif lalu unggah ke assemblyai ---
   if (!ASSEMBLYAI_API_KEY) return null;
-  const audioInfo = await extractYoutubeAudioStream(videoId);
-  if (!audioInfo?.buffer?.length) return null;
+  const audioMeta = await resolveMusicAudioStream(videoId).catch(() => null);
+  if (!audioMeta?.downloadUrl) return null;
+
+  const audioResp = await fetch(audioMeta.downloadUrl, {
+    headers: audioMeta.requestHeaders || {},
+    redirect: 'follow',
+    signal: AbortSignal.timeout(45000)
+  });
+  if (!audioResp.ok) return null;
+  const audioBuffer = Buffer.from(await audioResp.arrayBuffer());
+  if (!audioBuffer.length) return null;
 
   const uploadResp = await fetch('https://api.assemblyai.com/v2/upload', {
     method: 'POST',
     headers: { Authorization: ASSEMBLYAI_API_KEY, 'Content-Type': 'application/octet-stream' },
-    body: new Uint8Array(audioInfo.buffer)
+    body: new Uint8Array(audioBuffer)
   });
   const uploadJson = await uploadResp.json().catch(() => ({}));
   if (!uploadJson.upload_url) return null;
