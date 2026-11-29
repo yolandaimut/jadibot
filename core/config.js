@@ -1,3 +1,21 @@
+// Konfigurasi platform xu core dan path volume persisten
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import pkg from '../package.json' with { type: 'json' };
+
+const currentFilePath = fileURLToPath(import.meta.url);
+const coreDirPath = path.dirname(currentFilePath);
+const currentYear = new Date().getFullYear().toString();
+
+function sanitize(id) {
+  return String(id || '').replace(/\D/g, '') + '@s.whatsapp.net';
+}
+
+export const CURRENT_DIR = path.resolve(coreDirPath, '..');
+export const PUBLIC_ROOT_DIR = path.join(CURRENT_DIR, 'public');
+export const SYSTEM_ROOT_DIR = path.join(CURRENT_DIR, 'system');
+
 // Port runtime dari platform hosting (bukan kredensial) dengan fallback 3000 untuk VPS
 export const SERVER_PORT = Number(process.env.PORT) || 3000;
 export const GOOGLE_CLIENT_ID = '404486479013-8tpsuq4920rao7clth8graba1vtoon72.apps.googleusercontent.com';
