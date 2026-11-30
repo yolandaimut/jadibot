@@ -81,11 +81,19 @@
       --bnav-active-shadow: 0 6px 16px -4px rgba(9, 9, 11, 0.35);
     }
 
-    /* --- reset animasi bawaan view transition untuk transisi tema melingkar dari tengah --- */
+    /* --- reset animasi bawaan view transition agar lingkaran selalu di lapisan teratas --- */
     ::view-transition-old(root),
     ::view-transition-new(root) {
       animation: none;
       mix-blend-mode: normal;
+    }
+
+    ::view-transition-old(root) {
+      z-index: 1;
+    }
+
+    ::view-transition-new(root) {
+      z-index: 9999;
     }
 
     html,
@@ -294,7 +302,7 @@
       -webkit-backdrop-filter: blur(14px);
     }
 
-    /* --- bottom navigation bar fixed bottom kompak dan rapat --- */
+    /* --- bottom navigation bar ultra-ringkas muat 7 menu horizontal tanpa fab kanan --- */
     .bottom-nav-wrap {
       position: fixed;
       left: 0;
@@ -304,7 +312,7 @@
       pointer-events: none;
       display: flex;
       justify-content: center;
-      padding: 0 0.75rem max(0.45rem, env(safe-area-inset-bottom));
+      padding: 0 0.5rem max(0.35rem, env(safe-area-inset-bottom));
     }
 
     .bottom-nav-dock {
@@ -315,52 +323,56 @@
       -webkit-backdrop-filter: blur(20px);
     }
 
-    #bottomWorkspaceNav button {
+    #bottomWorkspaceNav button,
+    #bottomWorkspaceNav a {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 2px;
-      flex: 0 0 auto;
-      min-width: 58px;
-      width: auto;
-      height: auto;
-      padding: 3px 6px;
-      border-radius: 9999px;
+      flex: 1 1 0%;
+      min-width: 0;
+      padding: 2px 1px;
+      border-radius: 12px;
       background-color: transparent !important;
       box-shadow: none !important;
       color: var(--ink-secondary);
+      text-decoration: none;
       transition: color 0.2s ease, transform 0.15s ease;
     }
 
-    #bottomWorkspaceNav button.hidden {
+    #bottomWorkspaceNav button.hidden,
+    #bottomWorkspaceNav a.hidden {
       display: none !important;
     }
 
-    #bottomWorkspaceNav button:active {
-      transform: scale(0.94);
+    #bottomWorkspaceNav button:active,
+    #bottomWorkspaceNav a:active {
+      transform: scale(0.92);
     }
 
-    #bottomWorkspaceNav button .bnav-icon-pill {
+    #bottomWorkspaceNav .bnav-icon-pill {
+      position: relative;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 44px;
-      height: 28px;
+      width: 34px;
+      height: 24px;
       border-radius: 9999px;
       background-color: transparent;
       color: var(--ink-secondary);
-      transition: background-color 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, box-shadow 0.24s ease, transform 0.2s ease;
+      transition: background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, box-shadow 0.22s ease;
     }
 
-    #bottomWorkspaceNav button:hover .bnav-icon-pill {
+    #bottomWorkspaceNav button:hover .bnav-icon-pill,
+    #bottomWorkspaceNav a:hover .bnav-icon-pill {
       background-color: var(--accent-soft);
       color: var(--ink-primary);
     }
 
-    #bottomWorkspaceNav button .bnav-label {
+    #bottomWorkspaceNav .bnav-label {
       display: block !important;
-      font-size: 10px;
+      font-size: 9px;
       line-height: 1.1;
       font-weight: 600;
       letter-spacing: 0.01em;
@@ -371,7 +383,7 @@
       max-width: 100%;
     }
 
-    /* --- state aktif bottom nav sinkron otomatis dengan kelas accent-bg --- */
+    /* --- state aktif bottom bar untuk tab workspace dan profil --- */
     #bottomWorkspaceNav button.accent-bg .bnav-icon-pill,
     #bottomWorkspaceNav button[data-active="true"] .bnav-icon-pill {
       background-color: var(--bnav-active-bg);
@@ -383,6 +395,47 @@
     #bottomWorkspaceNav button[data-active="true"] .bnav-label {
       color: var(--ink-primary);
       font-weight: 800;
+    }
+
+    /* --- saklar pill switch modern untuk kontrol cepat bot --- */
+    .ios-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 40px;
+      height: 22px;
+      padding: 2px;
+      border-radius: 9999px;
+      background-color: rgba(100, 116, 139, 0.35);
+      border: 1px solid var(--border-subtle);
+      transition: background-color 0.22s ease, border-color 0.22s ease;
+      cursor: pointer;
+      flex: none;
+    }
+
+    .ios-switch[data-checked="true"] {
+      background-color: #10b981;
+      border-color: rgba(16, 185, 129, 0.7);
+    }
+
+    .ios-switch:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .ios-switch-thumb {
+      display: block;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background-color: #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      transform: translateX(0);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ios-switch[data-checked="true"] .ios-switch-thumb {
+      transform: translateX(18px);
     }
 
     /* --- adaptasi kontras tinggi tema putih untuk seluruh kartu, warna cerah, dan badge --- */
@@ -901,11 +954,11 @@
     </div>
   </header>
 
-  <!-- --- area konten utama rapat di bawah garis header tanpa celah kosong --- -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-0 pb-6 space-y-3.5">
+  <!-- --- area konten utama menempel 0px tepat di bawah garis header --- -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-0 pb-6">
 
-    <!-- --- smooth pulse loading skeleton rapat ke atas --- -->
-    <section id="skeletonLoaderSection" class="space-y-3.5">
+    <!-- --- smooth pulse loading skeleton menempel rapat ke atas --- -->
+    <section id="skeletonLoaderSection" class="mt-0 space-y-3.5">
       <div class="-mx-3 sm:mx-0 h-14 sm:h-11 rounded-none sm:rounded-b-xl bg-slate-900/60 border-b sm:border-x border-slate-800/80 animate-pulse"></div>
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div class="h-24 sm:h-28 rounded-2xl bg-slate-900/70 border border-slate-800/80 p-4 sm:p-5 animate-pulse flex flex-col justify-between">
@@ -941,7 +994,7 @@
     <!-- --- wadah utama aplikasi setelah payload session:ready diterima --- -->
     <div id="liveApplicationContainer" class="hidden space-y-3.5 sm:space-y-4">
 
-      <!-- --- strip informasi sesi, masa aktif, voucher, dan perpanjang menempel rapat tepat di bawah header --- -->
+      <!-- --- strip informasi sesi, masa aktif, voucher, dan status vault admin --- -->
       <div class="account-info-flush-bar -mx-3 sm:mx-0 px-3.5 py-2.5 sm:rounded-b-2xl sm:border-x border-slate-800/90 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
         <div class="flex items-center justify-between sm:justify-start gap-2 font-mono-code text-slate-300 min-w-0">
           <div class="flex items-center gap-2 min-w-0">
@@ -955,6 +1008,14 @@
           <span id="subscriptionCountdownPill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-semibold">masa aktif: -</span>
           <button type="button" onclick="openVoucherRedeemModal()" class="px-2.5 py-0.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold transition-all active:scale-95">voucher</button>
           <button type="button" onclick="openRenewModal()" class="px-2.5 py-0.5 rounded-full accent-bg font-bold hover:opacity-90 transition-all active:scale-95">perpanjang</button>
+
+          <!-- --- indikator status sinkronisasi supabase vault + tombol sync now khusus admin --- -->
+          <div id="adminVaultStatusWrap" class="hidden inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-slate-950/90 border border-slate-800 text-[10px]">
+            <span id="adminVaultStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+            <span id="adminVaultStatusLabel" class="text-slate-300 whitespace-nowrap">Vault: -</span>
+            <button id="adminVaultSyncNowBtn" type="button" onclick="triggerAdminVaultSyncNow()" title="Force Sync Vault Now" class="ml-0.5 px-1.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-[9px] font-bold text-slate-200 transition-all active:scale-95 disabled:opacity-50">Sync</button>
+          </div>
+
           <span class="hidden md:inline-flex items-center gap-1 text-slate-400">
             online: <strong id="globalActiveBotsCount" class="text-emerald-400">0</strong>
             <span id="globalMonitorConnectingWrap" class="hidden text-amber-300">/<span id="globalConnectingBotsCount">0</span></span>
@@ -1077,19 +1138,24 @@
               </div>
             </div>
 
-            <!-- --- kartu profil bot saat status online/connected --- -->
+            <!-- --- kartu profil bot saat status online dengan mode, ukuran sesi, engine, dan ping --- -->
             <div id="connectedProfileCard" class="hidden rounded-xl bg-slate-950/80 border border-slate-800/90 p-4">
               <div class="flex items-center gap-3.5">
                 <img id="botProfileAvatar" src="" alt="Avatar Bot" class="w-14 h-14 rounded-full object-cover border-2 accent-border shrink-0" />
                 <div class="flex-1 min-w-0">
                   <h3 id="botProfileName" class="text-sm sm:text-base font-bold text-white truncate">-</h3>
                   <p id="botProfileNumber" class="text-xs font-mono-code accent-text mt-0.5">-</p>
-                  <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-                    <span class="inline-flex items-center gap-1.5 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 font-medium">
+                  <div class="flex flex-wrap items-center gap-1.5 mt-2 font-mono-code">
+                    <span id="botProfileModePill" class="inline-flex items-center gap-1.5 text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 font-semibold">
                       <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                      Server Container Auth
+                      <span id="botProfileModeLabel">Public Mode</span>
                     </span>
-                    <span id="botProfileSessionSizePill" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-800 font-mono-code">0 B</span>
+                    <span id="botProfileSessionSizePill" class="hidden inline-flex items-center text-[10px] px-2 py-0.5 rounded-md bg-slate-900 text-slate-300 border border-slate-800 font-medium">0 B</span>
+                    <span class="inline-flex items-center text-[10px] px-2 py-0.5 rounded-md bg-slate-900 text-slate-300 border border-slate-800 font-medium">Baileys MD</span>
+                    <span id="botLatencyBadge" onclick="measureServerPingLatency()" title="Klik untuk cek ping" class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-slate-900 text-emerald-400 border border-slate-800 font-semibold cursor-pointer">
+                      <span id="botLatencyDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                      <span id="botLatencyText">-- ms</span>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1149,48 +1215,68 @@
               </div>
             </div>
 
-            <!-- --- saklar cepat auto read, public mode, dan ai persona --- -->
-            <div class="pt-3 border-t border-slate-800/80 space-y-2">
-              <div class="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800/70">
-                <span class="text-slate-300 font-medium">Auto Read Pesan Masuk</span>
-                <button id="toggleAutoReadBtn" type="button" onclick="toggleBotSetting('autoRead')" class="px-3 py-1 rounded-lg font-semibold bg-slate-800 text-slate-300 transition-all">
-                  Aktif
-                </button>
-              </div>
-              <div class="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800/70">
-                <span class="text-slate-300 font-medium">Public Bot Mode</span>
-                <button id="togglePublicModeBtn" type="button" onclick="toggleBotSetting('publicMode')" class="px-3 py-1 rounded-lg font-semibold bg-slate-800 text-slate-300 transition-all">
-                  Aktif
-                </button>
-              </div>
-              <div class="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800/70">
-                <div class="min-w-0 pr-2">
-                  <span class="text-slate-300 font-medium block">AI Persona Auto-Reply</span>
-                  <span class="text-[10px] text-slate-500">jawab otomatis pesan non-command</span>
+            <!-- --- kontrol cepat switch toggle, pemeliharaan cache, dan quick command tester (online only) --- -->
+            <div id="botConnectedControlsWrapper" class="hidden pt-3 border-t border-slate-800/80 space-y-3">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800/70">
+                  <span class="text-slate-300 font-medium">Auto Read Pesan Masuk</span>
+                  <button id="toggleAutoReadBtn" type="button" role="switch" aria-checked="true" data-checked="true" disabled onclick="toggleBotSetting('autoRead')" aria-label="Toggle Auto Read" class="ios-switch">
+                    <span class="ios-switch-thumb"></span>
+                  </button>
                 </div>
-                <button id="toggleAiPersonaBtn" type="button" onclick="toggleBotSetting('isAiEnabled')" class="px-3 py-1 rounded-lg font-semibold bg-slate-800 text-slate-400 transition-all shrink-0">
-                  Nonaktif
+                <div class="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800/70">
+                  <span class="text-slate-300 font-medium">Public Bot Mode</span>
+                  <button id="togglePublicModeBtn" type="button" role="switch" aria-checked="true" data-checked="true" disabled onclick="toggleBotSetting('publicMode')" aria-label="Toggle Public Bot Mode" class="ios-switch">
+                    <span class="ios-switch-thumb"></span>
+                  </button>
+                </div>
+                <div class="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800/70">
+                  <div class="min-w-0 pr-2">
+                    <span class="text-slate-300 font-medium block">AI Persona Auto-Reply</span>
+                    <span class="text-[10px] text-slate-500">jawab otomatis pesan non-command</span>
+                  </div>
+                  <button id="toggleAiPersonaBtn" type="button" role="switch" aria-checked="false" data-checked="false" disabled onclick="toggleBotSetting('isAiEnabled')" aria-label="Toggle AI Persona" class="ios-switch">
+                    <span class="ios-switch-thumb"></span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- --- quick command tester untuk uji perintah bot langsung dari dashboard --- -->
+              <div id="quickCommandTesterBox" class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] font-mono-code font-bold uppercase tracking-wider text-slate-400">Quick Command Tester</span>
+                  <div class="flex items-center gap-1 font-mono-code text-[10px]">
+                    <button type="button" disabled onclick="runQuickBotCommand('.ping')" class="px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 transition-colors">.ping</button>
+                    <button type="button" disabled onclick="runQuickBotCommand('.status')" class="px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 transition-colors">.status</button>
+                    <button type="button" disabled onclick="runQuickBotCommand('.menu')" class="px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 transition-colors">.menu</button>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input id="quickCmdInput" type="text" placeholder="Ketik perintah uji (misal .ping)..." onkeydown="if (event.key === 'Enter') { event.preventDefault(); runQuickBotCommand(); }" class="flex-1 min-w-0 bg-slate-900/90 border border-slate-800 focus:border-[var(--accent-main)] rounded-lg px-2.5 py-1.5 text-xs font-mono-code text-slate-200 focus:outline-none" />
+                  <button id="quickCmdSendBtn" type="button" disabled onclick="runQuickBotCommand()" class="px-3 py-1.5 rounded-lg accent-bg font-bold text-[11px] shrink-0 transition-all active:scale-95 disabled:opacity-50">
+                    Uji
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <div class="grid grid-cols-2 gap-2.5">
+                  <button id="softRestartSessionBtn" type="button" disabled onclick="triggerSoftRestartSession()" class="py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold text-xs transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+                    Restart Koneksi
+                  </button>
+                  <button id="logoutSessionBtn" type="button" disabled onclick="openLogoutConfirmationModal()" class="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 font-semibold text-xs transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+                    Hapus Sesi / Logout
+                  </button>
+                </div>
+
+                <button id="clearPreKeysBtn" type="button" disabled onclick="triggerClearPreKeys()" class="w-full py-2 px-3 rounded-xl bg-slate-950/90 hover:bg-slate-900 border border-slate-800 hover:border-sky-500/40 text-sky-300 font-semibold text-xs flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+                  <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                  <span>Bersihkan Cache Sesi</span>
+                  <span id="clearPreKeysSizeBadge" class="hidden px-1.5 py-0.5 rounded-md bg-slate-900 border border-slate-700 font-mono-code text-[10px]">0 B</span>
                 </button>
               </div>
-            </div>
-
-            <!-- --- kontrol pemeliharaan sesi: restart, clear pre-keys, dan logout --- -->
-            <div class="pt-1 space-y-2">
-              <div class="grid grid-cols-2 gap-2.5">
-                <button type="button" onclick="triggerSoftRestartSession()" class="py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold text-xs transition-all active:scale-95">
-                  Restart Koneksi
-                </button>
-                <button type="button" onclick="openLogoutConfirmationModal()" class="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 font-semibold text-xs transition-all active:scale-95">
-                  Hapus Sesi / Logout
-                </button>
-              </div>
-
-              <button id="clearPreKeysBtn" type="button" onclick="triggerClearPreKeys()" class="w-full py-2 px-3 rounded-xl bg-slate-950/90 hover:bg-slate-900 border border-slate-800 hover:border-sky-500/40 text-sky-300 font-semibold text-xs flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-60">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                </svg>
-                <span>Bersihkan Cache Sesi (Clear Pre-Keys)</span>
-              </button>
             </div>
           </div>
 
@@ -2307,6 +2393,92 @@
         </div>
       </section>
 
+      <!-- --- tampilan tab profil terpadu dengan kartu identitas, pengaturan cepat, dan keluar --- -->
+      <section id="workspaceProfileView" class="hidden grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 space-y-4">
+          <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-5 flex items-center gap-4">
+            <img id="profileHubAvatar" src="https://ui-avatars.com/api/?name=U&background=18181b&color=fff" alt="Avatar" class="w-16 h-16 rounded-full object-cover border-2 accent-border shrink-0" />
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center gap-2">
+                <h2 id="profileHubName" class="text-base font-extrabold text-white truncate">Memuat...</h2>
+                <span id="profileHubRoleBadge" class="role-hex-badge role-hex-member shrink-0">MEMBER</span>
+              </div>
+              <p id="profileHubEmail" class="text-xs font-mono-code text-slate-400 truncate">-</p>
+              <p id="profileHubPlanLabel" class="text-[11px] font-mono-code text-emerald-400 truncate">Paket aktif: -</p>
+            </div>
+            <button type="button" onclick="openProfileSettingsModal()" title="Edit Profil" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white shrink-0 transition-all active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+
+          <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 space-y-2.5">
+            <button type="button" onclick="openCommandPalette()" class="w-full py-2.5 px-4 rounded-xl bg-slate-950/80 hover:bg-slate-900 border border-slate-800 text-xs font-bold text-slate-200 flex items-center justify-center gap-2 transition-all active:scale-95">
+              <svg class="w-4 h-4 accent-text" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <span>Semua Pengaturan &amp; Aksi Cepat (Ctrl+K)</span>
+            </button>
+            <button type="button" onclick="logoutGoogleAccount()" class="w-full py-2.5 px-4 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-bold text-rose-400 flex items-center justify-center gap-2 transition-all active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+              <span>Keluar Akun</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 grid grid-cols-2 gap-3">
+          <button type="button" onclick="openProfileSettingsModal()" class="saas-glass-card text-left rounded-2xl border border-slate-800/90 hover:border-slate-700 p-4 space-y-2.5 transition-all active:scale-[0.98]">
+            <span class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            </span>
+            <div>
+              <p class="text-sm font-bold text-white">Edit Profil</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Nama akun, avatar &amp; handle</p>
+            </div>
+          </button>
+
+          <button type="button" onclick="openAccountSecurityModal()" class="saas-glass-card text-left rounded-2xl border border-slate-800/90 hover:border-slate-700 p-4 space-y-2.5 transition-all active:scale-[0.98]">
+            <span class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </span>
+            <div>
+              <p class="text-sm font-bold text-white">Keamanan Sandi</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Ubah sandi &amp; OTP WhatsApp</p>
+            </div>
+          </button>
+
+          <a href="/sewa-beli-paket" class="saas-glass-card text-left rounded-2xl border border-slate-800/90 hover:border-slate-700 p-4 space-y-2.5 transition-all active:scale-[0.98]">
+            <span class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+            </span>
+            <div>
+              <p class="text-sm font-bold text-white">Paket &amp; QRIS</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Perpanjang &amp; riwayat bayar</p>
+            </div>
+          </a>
+
+          <button type="button" onclick="openVoucherRedeemModal()" class="saas-glass-card text-left rounded-2xl border border-slate-800/90 hover:border-slate-700 p-4 space-y-2.5 transition-all active:scale-[0.98]">
+            <span class="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-500/30 text-violet-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
+            </span>
+            <div>
+              <p class="text-sm font-bold text-white">Redeem Voucher</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Klaim bonus masa aktif</p>
+            </div>
+          </button>
+
+          <button type="button" onclick="toggleMonochromeTheme()" class="col-span-2 saas-glass-card text-left rounded-2xl border border-slate-800/90 hover:border-slate-700 p-4 flex items-center justify-between gap-3 transition-all active:scale-[0.99]">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+              </span>
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-white">Tema Aplikasi</p>
+                <p id="profileHubThemeLabel" class="text-[11px] text-slate-400 mt-0.5">Monokrom Gelap / Terang</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 font-mono-code text-[10px] text-slate-300 shrink-0">Ubah</span>
+          </button>
+        </div>
+      </section>
+
     </div>
 
   </main>
@@ -2702,50 +2874,57 @@
     </div>
   </div>
 
-  <!-- --- tombol musik mengambang kanan bawah terangkat aman di atas fab chat --- -->
-  <button id="floatingMusicFabBtn" type="button" onclick="window.XuCoreMusic?.open()" title="Buka Xu Core Music" aria-label="Buka Xu Core Music" class="fixed bottom-[calc(8.6rem+env(safe-area-inset-bottom))] right-4 sm:right-5 z-40 w-11 h-11 rounded-full bg-slate-900/95 hover:bg-slate-800 border accent-border text-[var(--accent-main)] shadow-[0_10px_28px_rgba(0,0,0,0.28)] flex items-center justify-center transition-all hover:scale-105 active:scale-90">
-    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
-    </svg>
-  </button>
-
-  <!-- --- tombol ikon chat mengambang kanan bawah terangkat aman di atas bottom bar --- -->
-  <a id="floatingChatFabBtn" href="/chat" title="Buka Xu Core Community" aria-label="Buka Xu Core Community" class="floating-chat-fab fixed bottom-[calc(4.85rem+env(safe-area-inset-bottom))] right-4 sm:right-5 z-40 w-13 h-13 p-3 rounded-full accent-bg shadow-[0_10px_30px_rgba(0,0,0,0.3)] accent-shadow border border-white/20 flex items-center justify-center transition-transform active:scale-90">
-    <span class="fab-pulse-ring" aria-hidden="true"></span>
-    <svg class="w-6 h-6 shrink-0 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-    </svg>
-  </a>
-
-  <!-- --- bottom navigation bar fixed bottom kompak dan presisi --- -->
+  <!-- --- bottom navigation bar terpadu 7 menu (home, kelola, api, ide, musik, chat, profil) --- -->
   <div class="bottom-nav-wrap">
-    <nav id="bottomWorkspaceNav" aria-label="Navigasi Utama" class="bottom-nav-dock pointer-events-auto w-fit max-w-[calc(100vw-1.5rem)] rounded-full px-2 py-1.5 flex items-center justify-center gap-1">
+    <nav id="bottomWorkspaceNav" aria-label="Navigasi Utama" class="bottom-nav-dock pointer-events-auto w-full max-w-[440px] rounded-full px-1.5 py-1 flex items-center justify-around gap-0">
       <button id="navTabDashboard" type="button" onclick="switchWorkspaceTab('dashboard')" title="Home" data-active="true" class="accent-bg">
         <span class="bnav-icon-pill">
-          <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
         </span>
         <span class="bnav-label">Home</span>
       </button>
 
-      <button id="navTabManage" type="button" onclick="switchWorkspaceTab('manage')" title="Kelola Bot & Config">
+      <button id="navTabManage" type="button" onclick="switchWorkspaceTab('manage')" title="Kelola Bot">
         <span class="bnav-icon-pill">
-          <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
         </span>
         <span class="bnav-label">Kelola</span>
       </button>
 
       <button id="navTabGateway" type="button" onclick="switchWorkspaceTab('gateway')" title="WA API Gateway">
         <span class="bnav-icon-pill">
-          <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
         </span>
         <span class="bnav-label">API</span>
       </button>
 
       <button id="navTabDeveloper" type="button" onclick="switchWorkspaceTab('developer')" title="Plugin IDE" class="hidden">
         <span class="bnav-icon-pill">
-          <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
         </span>
         <span class="bnav-label">IDE</span>
+      </button>
+
+      <button id="navTabMusic" type="button" onclick="window.XuCoreMusic?.open()" title="Xu Core Music">
+        <span class="bnav-icon-pill">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
+        </span>
+        <span class="bnav-label">Musik</span>
+      </button>
+
+      <a id="navTabChat" href="/chat" title="Xu Core Community">
+        <span class="bnav-icon-pill">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+          <span id="floatingChatUnreadBadge" class="hidden absolute -top-0.5 right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-500 text-white text-[8px] font-mono-code font-bold flex items-center justify-center">0</span>
+        </span>
+        <span class="bnav-label">Chat</span>
+      </a>
+
+      <button id="navTabProfile" type="button" onclick="switchWorkspaceTab('profile')" title="Profil & Pengaturan">
+        <span class="bnav-icon-pill">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+        </span>
+        <span class="bnav-label">Profil</span>
       </button>
     </nav>
   </div>
@@ -2769,7 +2948,6 @@
   <!-- --- muat modul pemutar musik global xu core --- -->
   <script src="/music-player.js"></script>
 
-  <!-- --- pengatur tema monokrom dan sinkronisasi kontras grafik chart.js real-time --- -->
   <!-- --- pengatur tema monokrom circular transition dan plugin kontras chart.js v4 --- -->
   <script>
     (function initDashboardMonochromeTheme() {
@@ -2988,9 +3166,9 @@
         applyMonochromeTheme(getCurrentMonochromeTheme());
       };
 
-      // --- sinkronkan data-active pada bottom navigation bar saat tab berpindah ---
+      // --- sinkronkan data-active pada seluruh tombol bottom navigation bar termasuk profil ---
       function syncBottomNavActiveState() {
-        const navIds = ['navTabDashboard', 'navTabManage', 'navTabGateway', 'navTabDeveloper'];
+        const navIds = ['navTabDashboard', 'navTabManage', 'navTabGateway', 'navTabDeveloper', 'navTabProfile'];
         navIds.forEach((id) => {
           const btn = document.getElementById(id);
           if (!btn) return;
@@ -3041,6 +3219,71 @@
         document.addEventListener('DOMContentLoaded', initThemeAndBottomNav);
       } else {
         initThemeAndBottomNav();
+      }
+    })();
+  </script>
+
+  <!-- --- sinkronisasi visibilitas kontrol bot online, mode profil, dan label tema --- -->
+  <script>
+    (function initBotControlsAndProfileNavSync() {
+      'use strict';
+
+      // --- tampilkan dan aktifkan tombol kontrol bot hanya saat sesi benar-benar online ---
+      function syncBotConnectedControlsState() {
+        const controlsWrap = document.getElementById('botConnectedControlsWrapper');
+        const profileCard = document.getElementById('connectedProfileCard');
+        const statusTextEl = document.getElementById('connectionStatusText');
+        if (!controlsWrap) return;
+
+        const statusLabel = String(statusTextEl?.textContent || '').trim().toUpperCase();
+        const isProfileVisible = Boolean(profileCard && !profileCard.classList.contains('hidden'));
+        const isBotConnected = isProfileVisible || statusLabel === 'ONLINE' || statusLabel === 'CONNECTED';
+
+        controlsWrap.classList.toggle('hidden', !isBotConnected);
+        controlsWrap.querySelectorAll('button, input').forEach((el) => {
+          el.disabled = !isBotConnected;
+        });
+
+        // --- sinkronkan teks pill mode bot berdasarkan status switch public mode ---
+        const publicBtn = document.getElementById('togglePublicModeBtn');
+        const modeLabelEl = document.getElementById('botProfileModeLabel');
+        if (publicBtn && modeLabelEl) {
+          const isPublic = publicBtn.getAttribute('data-checked') === 'true' || publicBtn.getAttribute('aria-checked') === 'true';
+          modeLabelEl.textContent = isPublic ? 'Public Mode' : 'Self Mode';
+        }
+      }
+
+      // --- perbarui teks deskripsi tema pada tab profil terpadu ---
+      function syncProfileHubThemeText() {
+        const themeLabelEl = document.getElementById('profileHubThemeLabel');
+        if (!themeLabelEl) return;
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        themeLabelEl.textContent = isLight ? 'Aktif: Monokrom Putih (Light)' : 'Aktif: Monokrom Hitam (Dark)';
+      }
+
+      function setupObservers() {
+        syncBotConnectedControlsState();
+        syncProfileHubThemeText();
+
+        if (typeof MutationObserver === 'undefined') return;
+
+        const profileCard = document.getElementById('connectedProfileCard');
+        const statusTextEl = document.getElementById('connectionStatusText');
+        const publicBtn = document.getElementById('togglePublicModeBtn');
+
+        const botObserver = new MutationObserver(syncBotConnectedControlsState);
+        if (profileCard) botObserver.observe(profileCard, { attributes: true, attributeFilter: ['class'] });
+        if (statusTextEl) botObserver.observe(statusTextEl, { childList: true, characterData: true, subtree: true });
+        if (publicBtn) botObserver.observe(publicBtn, { attributes: true, attributeFilter: ['data-checked', 'aria-checked'] });
+
+        const themeObserver = new MutationObserver(syncProfileHubThemeText);
+        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', setupObservers);
+      } else {
+        setupObservers();
       }
     })();
   </script>
