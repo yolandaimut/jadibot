@@ -811,6 +811,12 @@
       animation: fabRingPulse 2.4s cubic-bezier(0.24, 0, 0.38, 1) infinite;
     }
 
+    /* tampilkan ikon bulan di mode gelap dan matahari di mode terang via css */
+    #themeToggleBtn .theme-icon-sun { display: none; }
+    #themeToggleBtn .theme-icon-moon { display: block; }
+    :root[data-theme="light"] #themeToggleBtn .theme-icon-sun { display: block; }
+    :root[data-theme="light"] #themeToggleBtn .theme-icon-moon { display: none; }
+
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #52525b; border-radius: 999px; }
@@ -844,9 +850,21 @@
 
     <!-- grup kanan: toggle tema monokrom, lonceng notifikasi, dan popover profil -->
     <div class="relative z-20 flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 flex-none">
-      <!-- tombol toggle tema monokrom hitam/putih -->
-      <button id="themeToggleBtn" type="button" data-theme-toggle="1" title="Ganti Tema Hitam / Putih" aria-label="Ganti Tema Hitam / Putih" class="header-action-icon cursor-pointer bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white">
-        <svg id="themeToggleIcon" class="w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+      <button id="themeToggleBtn" type="button" onclick="window.toggleMonochromeTheme && window.toggleMonochromeTheme(event)" title="Ganti Tema Hitam / Putih" aria-label="Ganti Tema Hitam / Putih" class="header-action-icon cursor-pointer bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white">
+        <svg class="theme-icon-moon w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+        <svg class="theme-icon-sun w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="5"/>
+          <line x1="12" y1="1" x2="12" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="23"/>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+          <line x1="1" y1="12" x2="3" y2="12"/>
+          <line x1="21" y1="12" x2="23" y2="12"/>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
       </button>
 
       <!-- --- tombol lonceng pemicu modal pusat pemberitahuan --- -->
@@ -2470,7 +2488,7 @@
             </div>
           </button>
 
-          <button id="profileThemeToggleBtn" type="button" data-theme-toggle="1" class="col-span-2 saas-glass-card text-left rounded-2xl border border-slate-800/90 hover:border-slate-700 p-4 flex items-center justify-between gap-3 transition-all active:scale-[0.99] cursor-pointer">
+          <button id="profileThemeToggleBtn" type="button" onclick="window.toggleMonochromeTheme && window.toggleMonochromeTheme(event)" class="col-span-2 saas-glass-card text-left rounded-2xl border border-slate-800/90 hover:border-slate-700 p-4 flex items-center justify-between gap-3 transition-all active:scale-[0.99] cursor-pointer">
             <div class="flex items-center gap-3 min-w-0 pointer-events-none">
               <span class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
@@ -2955,8 +2973,6 @@
   <!-- --- muat modul pemutar musik global xu core --- -->
   <script src="/music-player.js"></script>
 
-  <!-- pengatur tema monokrom dengan animasi lingkaran aman dan sinkronisasi grafik -->
-  <script>
   <!-- pengatur tema monokrom instan anti-macet dengan efek gelombang lingkaran -->
   <script>
     (function initDashboardMonochromeTheme() {
