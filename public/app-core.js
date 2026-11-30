@@ -1656,6 +1656,7 @@ function escapeCsvCell(rawValue) {
   return str;
 }
 
+// ekspor daftar user terisolasi sesuai status relasional bot aktif ke csv
 function exportManagedUsersToCsv() {
   const rowsSource = getFilteredManagedUsers();
   const targetList = rowsSource.length > 0 ? rowsSource : managedUsersCache;
@@ -1669,14 +1670,15 @@ function exportManagedUsersToCsv() {
   const csvLines = [header.join(',')];
 
   for (const user of targetList) {
-    const isLid = String(user.jid || '').endsWith('@lid');
+    const botStatus = resolveUserStatusForActiveBot(user);
+    const isLid = isManagedUserLid(user);
     csvLines.push([
       escapeCsvCell(user.jid || ''),
       escapeCsvCell(user.number || ''),
       escapeCsvCell(user.name || ''),
-      escapeCsvCell(Number(user.limit || 0)),
-      escapeCsvCell(user.premium ? 'Premium' : 'Reguler'),
-      escapeCsvCell(user.banned ? 'Banned' : 'Aktif'),
+      escapeCsvCell(botStatus.limit),
+      escapeCsvCell(botStatus.premium ? 'Premium' : 'Reguler'),
+      escapeCsvCell(botStatus.banned ? 'Banned' : 'Aktif'),
       escapeCsvCell(isLid ? 'LID' : 'JID')
     ].join(','));
   }
@@ -2258,7 +2260,7 @@ async function logoutGoogleAccount() {
   window.location.replace('/login');
 }
 
-// --- navigasi tab workspace termasuk tab profil terpadu dan resize grafik aman ---
+// navigasi tab workspace dan isolasi kartu metrik hanya untuk tab dashboard
 function switchWorkspaceTab(targetTab) {
   if (targetTab === 'developer' && !isCurrentUserAdmin) {
     showTopToast('Tab IDE khusus admin platform', true);
@@ -2266,6 +2268,18 @@ function switchWorkspaceTab(targetTab) {
   }
 
   activeWorkspaceTab = targetTab;
+  const isDashboardTab = targetTab === 'dashboard';
+
+  const dashboardOverviewEl = getEl('dashboardExclusiveOverview');
+  if (dashboardOverviewEl) {
+    dashboardOverviewEl.classList.toggle('hidden', !isDashboardTab);
+  }
+
+  const liveContainerEl = getEl('liveApplicationContainer');
+  if (liveContainerEl) {
+    liveContainerEl.classList.toggle('pt-3.5', !isDashboardTab);
+    liveContainerEl.classList.toggle('sm:pt-4', !isDashboardTab);
+  }
 
   const views = {
     dashboard: getEl('workspaceDashboardView'),
@@ -2297,7 +2311,7 @@ function switchWorkspaceTab(targetTab) {
     btnEl.setAttribute('data-active', isActive ? 'true' : 'false');
   }
 
-  if (targetTab === 'dashboard') {
+  if (isDashboardTab) {
     requestAnimationFrame(() => {
       if (trafficVelocityChartInstance) trafficVelocityChartInstance.resize();
       if (cpuChartInstance) cpuChartInstance.resize();
@@ -2445,7 +2459,7 @@ async function triggerAdminVaultSyncNow() {
 }
 
 // --- kirim perintah uji ke nomor bot sendiri dari quick command tester ---
-function runQuickBotCommand(presetCommand = '') {
+/*function runQuickBotCommand(presetCommand = '') {
   if (currentConnectionStatus !== 'CONNECTED') {
     showCyberToast('Bot Offline', 'Hubungkan bot terlebih dahulu untuk menjalankan perintah uji.', 'danger');
     return;
@@ -2474,7 +2488,7 @@ function runQuickBotCommand(presetCommand = '') {
   });
   if (!presetCommand && inputEl) inputEl.value = '';
   showCyberToast('Perintah Uji Dikirim', `Mengirim "${commandText}" ke bot. Pantau respon di CLI Terminal.`, 'info');
-}
+}*/
 
 // --- sinkronisasi monitor global & ai persona badges ---
 function syncFromGlobalMonitorSnapshot(monitorSnapshot) {
@@ -2542,6 +2556,7 @@ function updateAiPersonaBadgesUI(isEnabled) {
   }
 }
 
+// perbarui statistik dashboard tanpa menimpa teks paket bersih pada tab profil
 function renderDatabaseStatistics(databaseObject, globalStatsObject, trafficSeriesArg) {
   if (databaseObject) {
     lastKnownDatabaseSnapshot = databaseObject;
@@ -2556,11 +2571,6 @@ function renderDatabaseStatistics(databaseObject, globalStatsObject, trafficSeri
       : (databaseObject.expiresAt ? { expiresAt: databaseObject.expiresAt } : lastSubscriptionMeta);
     if (resolvedSub) {
       renderSubscriptionCountdown(resolvedSub);
-      const hubPlan = getEl('profileHubPlanLabel');
-      if (hubPlan) {
-        const pillText = getEl('subscriptionCountdownPill')?.textContent || 'Aktif';
-        hubPlan.textContent = pillText;
-      }
     }
 
     if (Array.isArray(trafficSeriesArg)) updateTrafficHistoryChart(trafficSeriesArg);
@@ -3104,45 +3114,53 @@ async function submitGatewayTestMessage() {
     if (btn) btn.disabled = false;
   }
 }
-// --- statistik langganan, leaderboard perintah, dan form pengaturan bot ---
+
+// tampilkan detail masa aktif di strip atas dan sisakan nama paket utama saja di kartu profil
 function renderSubscriptionCountdown(subscriptionOrExpiresAt) {
   const pill = getEl('subscriptionCountdownPill');
-  if (!pill) return;
+  const hubPlan = getEl('profileHubPlanLabel');
 
   const isObj = subscriptionOrExpiresAt && typeof subscriptionOrExpiresAt === 'object';
   const expiresAtMs = isObj ? Number(subscriptionOrExpiresAt.expiresAt || 0) : Number(subscriptionOrExpiresAt || 0);
-  const planName = isObj && subscriptionOrExpiresAt.plan ? String(subscriptionOrExpiresAt.plan) : 'Starter';
+  const rawPlanName = isObj && subscriptionOrExpiresAt.plan ? String(subscriptionOrExpiresAt.plan) : 'Starter';
+  const cleanPlanName = rawPlanName.split('•')[0].trim() || 'Starter';
   const isReseller = Boolean(isObj && subscriptionOrExpiresAt.isReseller);
   const maxSlots = isObj && subscriptionOrExpiresAt.maxSlots ? Number(subscriptionOrExpiresAt.maxSlots) : 1;
 
   if (isObj) lastSubscriptionMeta = subscriptionOrExpiresAt;
 
-  const remainingDays = isObj && subscriptionOrExpiresAt.remainingDays !== undefined
-    ? Number(subscriptionOrExpiresAt.remainingDays)
-    : Math.max(0, Math.ceil((expiresAtMs - Date.now()) / 86400000));
-  const isExpired = isObj && subscriptionOrExpiresAt.isExpired !== undefined
-    ? Boolean(subscriptionOrExpiresAt.isExpired)
-    : (expiresAtMs > 0 && remainingDays <= 0);
-  const resellerTag = isReseller ? ` • Reseller (${maxSlots} Slot)` : ` • ${maxSlots} Slot`;
+  if (hubPlan) {
+    hubPlan.textContent = cleanPlanName;
+  }
 
-  if (isExpired) {
-    pill.textContent = `${planName}${resellerTag} • Habis`;
-    pill.className = 'px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 font-semibold';
-  } else if (expiresAtMs > 0) {
-    pill.textContent = `${planName}${resellerTag} • Sisa ${remainingDays} Hari`;
-    pill.className = remainingDays <= 3
-      ? 'px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold'
-      : (isReseller
-        ? 'px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 font-semibold'
-        : 'px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-semibold');
-  } else {
-    pill.textContent = `${planName}${resellerTag} • Aktif`;
-    pill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-semibold';
+  if (pill) {
+    const remainingDays = isObj && subscriptionOrExpiresAt.remainingDays !== undefined
+      ? Number(subscriptionOrExpiresAt.remainingDays)
+      : Math.max(0, Math.ceil((expiresAtMs - Date.now()) / 86400000));
+    const isExpired = isObj && subscriptionOrExpiresAt.isExpired !== undefined
+      ? Boolean(subscriptionOrExpiresAt.isExpired)
+      : (expiresAtMs > 0 && remainingDays <= 0);
+    const resellerTag = isReseller ? ` • Reseller (${maxSlots} Slot)` : ` • ${maxSlots} Slot`;
+
+    if (isExpired) {
+      pill.textContent = `${cleanPlanName}${resellerTag} • Habis`;
+      pill.className = 'px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 font-semibold';
+    } else if (expiresAtMs > 0) {
+      pill.textContent = `${cleanPlanName}${resellerTag} • Sisa ${remainingDays} Hari`;
+      pill.className = remainingDays <= 3
+        ? 'px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold'
+        : (isReseller
+          ? 'px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 font-semibold'
+          : 'px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-semibold');
+    } else {
+      pill.textContent = `${cleanPlanName}${resellerTag} • Aktif`;
+      pill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-semibold';
+    }
   }
 
   const metaInfo = getEl('renewCurrentPlanMeta');
   if (metaInfo) {
-    metaInfo.innerHTML = `<span>Paket: <strong class="text-white">${escapeHtmlString(planName)}</strong></span><span>Slot: <strong class="accent-text">${maxSlots}</strong></span>`;
+    metaInfo.innerHTML = `<span>Paket: <strong class="text-white">${escapeHtmlString(cleanPlanName)}</strong></span><span>Slot: <strong class="accent-text">${maxSlots}</strong></span>`;
   }
 }
 
@@ -3288,6 +3306,7 @@ function resetAuthenticationPanelsUI() {
   if (getEl('pairingCodeValue')) getEl('pairingCodeValue').textContent = '----';
 }
 
+// perbarui tampilan status koneksi dan simpan jid bot aktif untuk isolasi grup
 function updateConnectionUIState(statusState, profileObject, isAutoReconnect = false) {
   const badge = getEl('connectionStatusBadge');
   if (!badge) return;
@@ -3313,6 +3332,9 @@ function updateConnectionUIState(statusState, profileObject, isAutoReconnect = f
     resetAuthenticationPanelsUI();
 
     if (profileObject) {
+      const cleanBotNum = String(profileObject.number || '').replace(/\D/g, '');
+      window._xuActiveBotJid = profileObject.jid || (cleanBotNum ? `${cleanBotNum}@s.whatsapp.net` : '');
+
       const resolvedAvatar =
         profileObject.avatarUrl ||
         `https://ui-avatars.com/api/?name=${encodeURIComponent(profileObject.name || 'Bot')}&background=10b981&color=fff`;
@@ -3331,6 +3353,7 @@ function updateConnectionUIState(statusState, profileObject, isAutoReconnect = f
     autoReconnectNotice?.classList.toggle('hidden', !isAutoReconnect);
     authBox?.classList.toggle('hidden', isAutoReconnect);
   } else {
+    window._xuActiveBotJid = '';
     badge.className = 'flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[11px] font-semibold font-mono-code shrink-0';
     if (icon) icon.className = 'w-2 h-2 rounded-full bg-rose-500 animate-pulse';
     if (text) text.textContent = 'OFFLINE';
@@ -3887,39 +3910,291 @@ function renderManagedUsersTable() {
   }).join('');
 }
 
+// ambil key pemilik bot aktif untuk pemetaan metadata relasional
+function getActiveBotOwnerKey() {
+  return String(currentGoogleUserId || lastKnownDatabaseSnapshot?.googleUserId || '').trim();
+}
+
+// ambil jid bot whatsapp aktif milik user yang sedang login
+function getActiveBotJid() {
+  const directJid = String(window._xuActiveBotJid || '').trim();
+  if (directJid) return directJid;
+  const fallbackNum = String(
+    lastKnownDatabaseSnapshot?.phoneNumber || getEl('botProfileNumber')?.textContent || ''
+  ).replace(/\D/g, '');
+  return fallbackNum ? `${fallbackNum}@s.whatsapp.net` : '';
+}
+
+// baca status limit, premium reseller, dan banned secara independen dari status_per_bot
+function resolveUserStatusForActiveBot(userObj) {
+  const defaultLimit = Number(lastKnownDatabaseSnapshot?.settings?.limitConfig?.defaultLimit ?? 25);
+  if (!userObj || typeof userObj !== 'object') {
+    return { limit: defaultLimit, premium: false, banned: false };
+  }
+
+  const ownerKey = getActiveBotOwnerKey();
+  const statusMap = userObj.status_per_bot && typeof userObj.status_per_bot === 'object'
+    ? userObj.status_per_bot
+    : null;
+  const scopedStatus = ownerKey && statusMap ? statusMap[ownerKey] : null;
+
+  if (scopedStatus && typeof scopedStatus === 'object') {
+    return {
+      limit: Number(scopedStatus.limit ?? defaultLimit),
+      premium: Boolean(scopedStatus.premium),
+      banned: Boolean(scopedStatus.banned)
+    };
+  }
+
+  return {
+    limit: Number(userObj.limit ?? defaultLimit),
+    premium: Boolean(userObj.premium),
+    banned: Boolean(userObj.banned)
+  };
+}
+
+// minta daftar user dan grup terisolasi milik bot aktif ke server
+function requestManagedEntities(targetScope = 'all') {
+  refreshStartedAt = Date.now();
+  setRefreshSpinState(true, targetScope);
+  if (refreshFallbackTimer) clearTimeout(refreshFallbackTimer);
+  refreshFallbackTimer = setTimeout(() => {
+    setRefreshSpinState(false, 'all');
+    refreshFallbackTimer = null;
+  }, 8000);
+  socketClient.emit('manage:list', {
+    scope: targetScope,
+    forceRefresh: targetScope === 'groups' || targetScope === 'all'
+  });
+}
+
+// ubah filter aktif pada daftar manajemen user
+function setManagedUserFilter(filterKey) {
+  managedUserFilter = filterKey;
+  updateButtonGroupState(
+    '.user-filter-pill',
+    'data-user-filter',
+    filterKey,
+    'user-filter-pill px-2.5 py-1 rounded-full accent-bg text-slate-950 font-bold',
+    'user-filter-pill px-2.5 py-1 rounded-full bg-slate-950 border border-slate-800 text-slate-400 hover:text-white'
+  );
+  renderManagedUsersTable();
+}
+
+// deteksi entri lid berdasarkan flag backend, akhiran @lid, atau panjang digit
+function isManagedUserLid(userObj) {
+  if (!userObj) return false;
+  if (userObj.isLid === true) return true;
+  if (String(userObj.jid || '').endsWith('@lid')) return true;
+  const digits = String(userObj.number || '').replace(/\D/g, '');
+  return digits.length >= 14 && !digits.startsWith('62');
+}
+
+// saring daftar user menggunakan status relasional per bot aktif
+function getFilteredManagedUsers() {
+  const query = String(getEl('manageUserSearchInput')?.value || '').toLowerCase();
+  return managedUsersCache.filter((user) => {
+    const matchQuery =
+      String(user.number || '').toLowerCase().includes(query) ||
+      String(user.name || '').toLowerCase().includes(query) ||
+      String(user.jid || '').toLowerCase().includes(query);
+    if (!matchQuery) return false;
+
+    const botStatus = resolveUserStatusForActiveBot(user);
+    if (managedUserFilter === 'premium') return botStatus.premium;
+    if (managedUserFilter === 'banned') return botStatus.banned;
+    if (managedUserFilter === 'lid') return isManagedUserLid(user);
+    return true;
+  });
+}
+
+// sinkronkan bilah aksi massal untuk user terpilih
+function syncBulkUserActionBar() {
+  const bar = getEl('bulkUserActionBar');
+  const count = selectedManagedUserJids.size;
+  if (getEl('selectedUsersCountLabel')) getEl('selectedUsersCountLabel').textContent = count;
+  if (bar) {
+    bar.classList.toggle('hidden', count === 0);
+    bar.classList.toggle('flex', count > 0);
+  }
+}
+
+// pilih atau batal pilih satu user
+function toggleSingleManagedUserSelection(jid, isChecked) {
+  if (isChecked) selectedManagedUserJids.add(jid);
+  else selectedManagedUserJids.delete(jid);
+  syncBulkUserActionBar();
+}
+
+// pilih atau batal pilih semua user yang tampil
+function toggleSelectAllVisibleUsers() {
+  const visibleUsers = getFilteredManagedUsers();
+  if (visibleUsers.length === 0) return;
+  const allSelected = visibleUsers.every((user) => selectedManagedUserJids.has(user.jid));
+  visibleUsers.forEach((user) => (allSelected ? selectedManagedUserJids.delete(user.jid) : selectedManagedUserJids.add(user.jid)));
+  renderManagedUsersTable();
+}
+
+// jalankan aksi massal pada sub-dokumen status_per_bot pemilik bot aktif
+function executeBulkUserAction(changes) {
+  const jids = Array.from(selectedManagedUserJids);
+  if (jids.length === 0) return;
+  socketClient.emit('manage:users:bulkUpdate', {
+    jids,
+    botOwnerId: getActiveBotOwnerKey(),
+    ...changes
+  });
+  selectedManagedUserJids.clear();
+  syncBulkUserActionBar();
+}
+
+// render tabel kartu user membaca status limit, premium reseller, dan banned dari status_per_bot
+function renderManagedUsersTable() {
+  const cardGrid = getEl('managedUsersCardGrid');
+  if (!cardGrid) return;
+
+  const validSet = new Set(managedUsersCache.map((user) => user.jid));
+  for (const jid of Array.from(selectedManagedUserJids)) {
+    if (!validSet.has(jid)) selectedManagedUserJids.delete(jid);
+  }
+  syncBulkUserActionBar();
+
+  const filtered = getFilteredManagedUsers();
+  if (filtered.length === 0) {
+    cardGrid.innerHTML = '<div class="col-span-full py-8 text-center text-xs text-slate-500 rounded-xl bg-slate-950/50 border border-dashed border-slate-800">Belum ada user terdata untuk bot ini.</div>';
+    return;
+  }
+
+  cardGrid.innerHTML = filtered.map((user) => {
+    const botStatus = resolveUserStatusForActiveBot(user);
+    const isLid = isManagedUserLid(user);
+    const isSelected = selectedManagedUserJids.has(user.jid);
+    const lidBadge = isLid ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono-code text-[9px] font-bold">LID</span>' : '';
+    const premiumBadgeClass = botStatus.premium
+      ? 'bg-sky-500/15 border-sky-400/40 text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.28)]'
+      : 'bg-slate-950/80 border-slate-800 text-slate-400';
+    const statusBadgeClass = botStatus.banned
+      ? 'bg-rose-500/15 border-rose-500/40 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.28)]'
+      : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.26)]';
+
+    return `
+      <div class="bg-slate-900/40 backdrop-blur-md border ${isSelected ? 'accent-border' : 'border-slate-800 hover:border-slate-700'} rounded-xl p-3 flex flex-col justify-between gap-2.5 transition-all">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-start gap-2 min-w-0">
+            <input type="checkbox" ${isSelected ? 'checked' : ''} data-jid="${escapeHtmlString(user.jid)}" onchange="toggleSingleManagedUserSelection(this.dataset.jid, this.checked)" class="mt-0.5 w-3.5 h-3.5 accent-emerald-500 rounded cursor-pointer shrink-0" />
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-white truncate">${escapeHtmlString(user.name)}</p>
+              <div class="flex items-center gap-1.5 mt-0.5">
+                <p class="text-[10px] font-mono-code text-slate-400 truncate">+${escapeHtmlString(user.number)}</p>
+                ${lidBadge}
+              </div>
+            </div>
+          </div>
+          <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/90 border border-slate-800 focus-within:border-[var(--accent-main)] shrink-0" title="Ubah Limit User">
+            <span class="text-[9px] uppercase font-mono-code text-slate-500">LIM</span>
+            <input type="number" min="0" value="${Number(botStatus.limit || 0)}" data-jid="${escapeHtmlString(user.jid)}" onchange="updateManagedUser(this.dataset.jid, { limit: Number(this.value) })" class="w-10 bg-transparent text-[11px] font-mono-code font-bold accent-text text-right focus:outline-none" />
+          </label>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/70">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${premiumBadgeClass}">
+              <span class="w-1.5 h-1.5 rounded-full ${botStatus.premium ? 'bg-sky-400' : 'bg-slate-500'}"></span>
+              ${botStatus.premium ? 'Premium' : 'Reguler'}
+            </span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${statusBadgeClass}">
+              <span class="w-1.5 h-1.5 rounded-full ${botStatus.banned ? 'bg-rose-400' : 'bg-emerald-400'}"></span>
+              ${botStatus.banned ? 'Banned' : 'Aktif'}
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-jid="${escapeHtmlString(user.jid)}" onclick="updateManagedUser(this.dataset.jid, { premium: ${!botStatus.premium} })" title="${botStatus.premium ? 'Cabut Premium Reseller' : 'Aktifkan Premium Reseller'}" class="w-7 h-7 rounded-full flex items-center justify-center border transition-all active:scale-90 ${botStatus.premium ? 'bg-sky-500/20 border-sky-400/40 text-sky-300 hover:bg-sky-500/30' : 'bg-slate-950/90 border-slate-800 text-slate-400 hover:text-sky-300 hover:border-sky-500/40'}">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+            </button>
+            <button type="button" data-jid="${escapeHtmlString(user.jid)}" onclick="updateManagedUser(this.dataset.jid, { banned: ${!botStatus.banned} })" title="${botStatus.banned ? 'Buka Banned User' : 'Ban User'}" class="w-7 h-7 rounded-full flex items-center justify-center border transition-all active:scale-90 ${botStatus.banned ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/25' : 'bg-slate-950/90 border-slate-800 text-slate-400 hover:text-amber-300 hover:border-amber-500/40'}">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
+            </button>
+            <button type="button" data-jid="${escapeHtmlString(user.jid)}" data-name="${escapeHtmlString(user.name)}" data-number="${escapeHtmlString(user.number)}" onclick="openDeleteUserModal(this.dataset.jid, this.dataset.name, this.dataset.number)" title="Hapus User dari Bot Ini" class="w-7 h-7 rounded-full flex items-center justify-center bg-slate-950/90 hover:bg-rose-500/20 border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-400 transition-all active:scale-90">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// buka modal konfirmasi hapus user
 function openDeleteUserModal(jid, name, number) {
   pendingDeleteUserJid = jid;
   if (getEl('deleteUserTargetLabel')) getEl('deleteUserTargetLabel').textContent = `${name} (+${number})`;
   toggleModalVisibility('deleteUserConfirmModal', true);
 }
 
+// tutup modal konfirmasi hapus user
 function closeDeleteUserModal() {
   pendingDeleteUserJid = null;
   toggleModalVisibility('deleteUserConfirmModal', false);
 }
 
+// kirim perintah hapus user terbatas pada relasi bot milik user ini
 function confirmDeleteManagedUser() {
   if (!pendingDeleteUserJid) return;
-  socketClient.emit('manage:user:delete', { jid: pendingDeleteUserJid });
+  socketClient.emit('manage:user:delete', {
+    jid: pendingDeleteUserJid,
+    botOwnerId: getActiveBotOwnerKey()
+  });
   closeDeleteUserModal();
 }
 
+// render daftar grup aktif yang strictly terisolasi khusus bot milik user aktif
 function renderManagedGroupsTable() {
   const cardGrid = getEl('managedGroupsCardGrid');
   const query = String(getEl('manageGroupSearchInput')?.value || '').trim().toLowerCase();
   if (!cardGrid) return;
 
-  const filtered = managedGroupsCache.filter(
-    (groupItem) => String(groupItem.subject || '').toLowerCase().includes(query) || String(groupItem.jid || '').toLowerCase().includes(query)
-  );
+  const ownerKey = getActiveBotOwnerKey();
+  const activeBotJid = getActiveBotJid();
+  const activeBotDigits = activeBotJid.split('@')[0].split(':')[0].replace(/\D/g, '');
 
-  if (filtered.length === 0) {
-    cardGrid.innerHTML = '<div class="col-span-full py-8 text-center text-xs text-slate-500 rounded-xl bg-slate-950/50 border border-dashed border-slate-800">Belum ada grup aktif terdata.</div>';
+  const isolatedGroups = managedGroupsCache.filter((groupItem) => {
+    if (!groupItem || !String(groupItem.jid || '').endsWith('@g.us')) return false;
+
+    if (groupItem.ownerUserId && ownerKey && groupItem.ownerUserId !== ownerKey) {
+      return false;
+    }
+
+    if (activeBotDigits) {
+      const itemOwnerBotDigits = String(groupItem.ownerBotJid || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+      const hasOwnerMatch = itemOwnerBotDigits && itemOwnerBotDigits === activeBotDigits;
+      const hasParticipantMatch = Array.isArray(groupItem.participantNumbers)
+        ? groupItem.participantNumbers.includes(activeBotDigits)
+        : false;
+      if (itemOwnerBotDigits && !hasOwnerMatch && !hasParticipantMatch) {
+        return false;
+      }
+    }
+
+    return (
+      String(groupItem.subject || '').toLowerCase().includes(query) ||
+      String(groupItem.jid || '').toLowerCase().includes(query)
+    );
+  });
+
+  if (isolatedGroups.length === 0) {
+    const emptyText = currentConnectionStatus !== 'CONNECTED'
+      ? 'Hubungkan bot WhatsApp Anda untuk memuat grup aktif milik akun ini.'
+      : 'Belum ada grup aktif yang diikuti bot Anda.';
+    cardGrid.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-slate-500 rounded-xl bg-slate-950/50 border border-dashed border-slate-800">${escapeHtmlString(emptyText)}</div>`;
     return;
   }
 
-  cardGrid.innerHTML = filtered.map((groupItem) => {
-    const isActive = !groupItem.banned;
+  cardGrid.innerHTML = isolatedGroups.map((groupItem) => {
+    const scopedGroupStatus = ownerKey && groupItem.status_per_bot?.[ownerKey]
+      ? groupItem.status_per_bot[ownerKey]
+      : null;
+    const isBanned = scopedGroupStatus ? Boolean(scopedGroupStatus.banned) : Boolean(groupItem.banned);
+    const isActive = !isBanned;
+
     return `
       <div class="bg-slate-900/40 backdrop-blur-md border border-slate-800 hover:border-slate-700 rounded-xl p-3 flex flex-col justify-between gap-2.5 transition-all">
         <div class="flex items-start justify-between gap-2">
@@ -3941,7 +4216,7 @@ function renderManagedGroupsTable() {
             <button type="button" data-jid="${escapeHtmlString(groupItem.jid)}" data-subject="${escapeHtmlString(groupItem.subject || groupItem.jid)}" onclick="openGroupVisualConfigModal(this.dataset.jid, this.dataset.subject)" class="px-2 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[10px] font-semibold text-slate-200 transition-colors">
               Atur
             </button>
-            <button type="button" data-jid="${escapeHtmlString(groupItem.jid)}" onclick="updateManagedGroup(this.dataset.jid, { banned: ${!groupItem.banned} })" title="${isActive ? 'Matikan Akses Grup (Ban)' : 'Aktifkan Kembali Akses Grup'}" class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all active:scale-95 ${isActive ? 'bg-emerald-500/20 border-emerald-500/40' : 'bg-rose-500/15 border-rose-500/40'}">
+            <button type="button" data-jid="${escapeHtmlString(groupItem.jid)}" onclick="updateManagedGroup(this.dataset.jid, { banned: ${!isBanned} })" title="${isActive ? 'Matikan Akses Grup (Ban)' : 'Aktifkan Kembali Akses Grup'}" class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all active:scale-95 ${isActive ? 'bg-emerald-500/20 border-emerald-500/40' : 'bg-rose-500/15 border-rose-500/40'}">
               <span class="inline-block h-3.5 w-3.5 transform rounded-full transition-transform ${isActive ? 'translate-x-4 bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.75)]' : 'translate-x-0.5 bg-rose-400'}"></span>
             </button>
           </div>
@@ -3951,8 +4226,23 @@ function renderManagedGroupsTable() {
   }).join('');
 }
 
-function updateManagedUser(jid, changes) { socketClient.emit('manage:user:update', { jid, ...changes }); }
-function updateManagedGroup(jid, changes) { socketClient.emit('manage:group:update', { jid, ...changes }); }
+// perbarui status user pada peta relasional pemilik bot aktif
+function updateManagedUser(jid, changes) {
+  socketClient.emit('manage:user:update', {
+    jid,
+    botOwnerId: getActiveBotOwnerKey(),
+    ...changes
+  });
+}
+
+// perbarui status akses grup pada peta relasional pemilik bot aktif
+function updateManagedGroup(jid, changes) {
+  socketClient.emit('manage:group:update', {
+    jid,
+    botOwnerId: getActiveBotOwnerKey(),
+    ...changes
+  });
+}
 
 // --- manajemen plugin ide khusus admin & backup zip ---
 function syncCategoryFilterOptions(pluginsArray) {
@@ -8447,7 +8737,11 @@ socketClient.on('settings:saved', () => {
   showCyberToast('Pengaturan Disimpan', 'Konfigurasi bot berhasil diperbarui.', 'success');
 });
 
+// terima data user relasional dan grup terisolasi milik bot aktif
 socketClient.on('manage:data', (payload) => {
+  if (typeof payload?.activeBotJid === 'string') {
+    window._xuActiveBotJid = payload.activeBotJid;
+  }
   managedUsersCache = Array.isArray(payload?.users) ? payload.users : [];
   managedGroupsCache = Array.isArray(payload?.groups) ? payload.groups : [];
   populateGroupSelectorOptions();
