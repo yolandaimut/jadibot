@@ -385,7 +385,7 @@
       font-weight: 800;
     }
 
-    /* --- adaptasi kontras tinggi tema putih pada kartu, input, badge, dan baris dinamis --- */
+    /* --- adaptasi kontras tinggi tema putih untuk seluruh kartu, warna cerah, dan badge --- */
     :root[data-theme="light"] .saas-glass-card {
       background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
       box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.05) !important;
@@ -415,12 +415,79 @@
       background-color: #e2e8f0 !important;
     }
 
+    /* --- ubah latar tinted gelap (inspector, danger zone, alert) menjadi pastel bersih --- */
+    :root[data-theme="light"] [class*="bg-emerald-950"],
+    :root[data-theme="light"] [class*="bg-green-950"] {
+      background-color: #ecfdf5 !important;
+      border-color: rgba(5, 150, 105, 0.35) !important;
+    }
+
+    :root[data-theme="light"] [class*="bg-rose-950"],
+    :root[data-theme="light"] [class*="bg-red-950"] {
+      background-color: #fff1f2 !important;
+      border-color: rgba(225, 29, 72, 0.35) !important;
+    }
+
+    :root[data-theme="light"] [class*="bg-amber-950"],
+    :root[data-theme="light"] [class*="bg-yellow-950"] {
+      background-color: #fffbeb !important;
+      border-color: rgba(217, 119, 6, 0.35) !important;
+    }
+
+    :root[data-theme="light"] [class*="bg-sky-950"],
+    :root[data-theme="light"] [class*="bg-cyan-950"],
+    :root[data-theme="light"] [class*="bg-blue-950"] {
+      background-color: #f0f9ff !important;
+      border-color: rgba(2, 132, 199, 0.35) !important;
+    }
+
+    :root[data-theme="light"] [class*="bg-violet-950"],
+    :root[data-theme="light"] [class*="bg-indigo-950"],
+    :root[data-theme="light"] [class*="bg-purple-950"] {
+      background-color: #f5f3ff !important;
+      border-color: rgba(124, 58, 237, 0.35) !important;
+    }
+
+    /* --- perjelas latar & border pill warna tipis (status, filter, preset) --- */
+    :root[data-theme="light"] [class*="bg-emerald-500/"],
+    :root[data-theme="light"] [class*="bg-green-500/"] {
+      background-color: #d1fae5 !important;
+      border-color: rgba(5, 150, 105, 0.4) !important;
+    }
+
+    :root[data-theme="light"] [class*="bg-amber-500/"],
+    :root[data-theme="light"] [class*="bg-yellow-500/"] {
+      background-color: #fef3c7 !important;
+      border-color: rgba(217, 119, 6, 0.42) !important;
+    }
+
+    :root[data-theme="light"] [class*="bg-rose-500/"],
+    :root[data-theme="light"] [class*="bg-red-500/"] {
+      background-color: #ffe4e6 !important;
+      border-color: rgba(225, 29, 72, 0.38) !important;
+    }
+
+    :root[data-theme="light"] [class*="bg-sky-500/"],
+    :root[data-theme="light"] [class*="bg-cyan-500/"],
+    :root[data-theme="light"] [class*="bg-blue-500/"] {
+      background-color: #e0f2fe !important;
+      border-color: rgba(2, 132, 199, 0.38) !important;
+    }
+
+    :root[data-theme="light"] [class*="bg-violet-500/"],
+    :root[data-theme="light"] [class*="bg-indigo-500/"],
+    :root[data-theme="light"] [class*="bg-purple-500/"] {
+      background-color: #ede9fe !important;
+      border-color: rgba(124, 58, 237, 0.38) !important;
+    }
+
     :root[data-theme="light"] [class*="border-slate-800"],
     :root[data-theme="light"] [class*="border-slate-700"],
     :root[data-theme="light"] .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]) {
-      border-color: rgba(15, 23, 42, 0.13) !important;
+      border-color: rgba(15, 23, 42, 0.14) !important;
     }
 
+    /* --- teks netral ber kontras tinggi untuk mode terang --- */
     :root[data-theme="light"] .text-white,
     :root[data-theme="light"] .text-slate-100,
     :root[data-theme="light"] .text-slate-200 {
@@ -439,36 +506,75 @@
       color: #64748b !important;
     }
 
-    /* --- perkuat kontras teks berwarna dan persentase pada latar terang --- */
-    :root[data-theme="light"] .text-emerald-300,
-    :root[data-theme="light"] .text-emerald-400 {
-      color: #047857 !important;
+    /* --- gelap-tajamkan seluruh warna teks cerah termasuk variasi opacity (/80, /90) --- */
+    :root[data-theme="light"] [class*="text-emerald-200"],
+    :root[data-theme="light"] [class*="text-emerald-300"],
+    :root[data-theme="light"] [class*="text-emerald-400"],
+    :root[data-theme="light"] [class*="text-green-200"],
+    :root[data-theme="light"] [class*="text-green-300"],
+    :root[data-theme="light"] [class*="text-green-400"],
+    :root[data-theme="light"] [class*="text-lime-300"],
+    :root[data-theme="light"] [class*="text-lime-400"] {
+      color: #065f46 !important;
     }
 
-    :root[data-theme="light"] .text-cyan-400,
-    :root[data-theme="light"] .text-sky-300,
-    :root[data-theme="light"] .text-sky-400 {
-      color: #0369a1 !important;
+    :root[data-theme="light"] [class*="text-amber-200"],
+    :root[data-theme="light"] [class*="text-amber-300"],
+    :root[data-theme="light"] [class*="text-amber-400"],
+    :root[data-theme="light"] [class*="text-yellow-200"],
+    :root[data-theme="light"] [class*="text-yellow-300"],
+    :root[data-theme="light"] [class*="text-yellow-400"],
+    :root[data-theme="light"] [class*="text-orange-300"],
+    :root[data-theme="light"] [class*="text-orange-400"] {
+      color: #92400e !important;
     }
 
-    :root[data-theme="light"] .text-amber-300,
-    :root[data-theme="light"] .text-amber-400 {
-      color: #b45309 !important;
-    }
-
-    :root[data-theme="light"] .text-violet-300,
-    :root[data-theme="light"] .text-violet-400 {
-      color: #6d28d9 !important;
-    }
-
-    :root[data-theme="light"] .text-rose-300,
-    :root[data-theme="light"] .text-rose-400 {
+    :root[data-theme="light"] [class*="text-rose-200"],
+    :root[data-theme="light"] [class*="text-rose-300"],
+    :root[data-theme="light"] [class*="text-rose-400"],
+    :root[data-theme="light"] [class*="text-red-200"],
+    :root[data-theme="light"] [class*="text-red-300"],
+    :root[data-theme="light"] [class*="text-red-400"],
+    :root[data-theme="light"] [class*="text-pink-300"],
+    :root[data-theme="light"] [class*="text-pink-400"] {
       color: #be123c !important;
     }
 
-    /* --- jaga kontras tombol aksen utama dan badge live/realtime pada mode terang --- */
+    :root[data-theme="light"] [class*="text-sky-200"],
+    :root[data-theme="light"] [class*="text-sky-300"],
+    :root[data-theme="light"] [class*="text-sky-400"],
+    :root[data-theme="light"] [class*="text-cyan-200"],
+    :root[data-theme="light"] [class*="text-cyan-300"],
+    :root[data-theme="light"] [class*="text-cyan-400"],
+    :root[data-theme="light"] [class*="text-blue-200"],
+    :root[data-theme="light"] [class*="text-blue-300"],
+    :root[data-theme="light"] [class*="text-blue-400"],
+    :root[data-theme="light"] [class*="text-teal-300"],
+    :root[data-theme="light"] [class*="text-teal-400"] {
+      color: #075985 !important;
+    }
+
+    :root[data-theme="light"] [class*="text-violet-200"],
+    :root[data-theme="light"] [class*="text-violet-300"],
+    :root[data-theme="light"] [class*="text-violet-400"],
+    :root[data-theme="light"] [class*="text-indigo-200"],
+    :root[data-theme="light"] [class*="text-indigo-300"],
+    :root[data-theme="light"] [class*="text-indigo-400"],
+    :root[data-theme="light"] [class*="text-purple-200"],
+    :root[data-theme="light"] [class*="text-purple-300"],
+    :root[data-theme="light"] [class*="text-purple-400"] {
+      color: #5b21b6 !important;
+    }
+
+    /* --- lindungi teks putih pada tombol aksen & tombol bahaya solid --- */
     :root[data-theme="light"] .accent-bg,
-    :root[data-theme="light"] .accent-bg * {
+    :root[data-theme="light"] .accent-bg *,
+    :root[data-theme="light"] .bg-rose-500,
+    :root[data-theme="light"] .bg-rose-600,
+    :root[data-theme="light"] .bg-emerald-600,
+    :root[data-theme="light"] .bg-sky-600,
+    :root[data-theme="light"] .bg-rose-500 *,
+    :root[data-theme="light"] .bg-rose-600 * {
       color: #ffffff !important;
     }
 
@@ -478,7 +584,7 @@
       color: #ffffff !important;
     }
 
-    /* --- perbaikan kontras kartu top active endpoints dan progress bar pada mode terang --- */
+    /* --- perbaikan kontras kartu top active endpoints & top commands pada mode terang --- */
     :root[data-theme="light"] #topActiveEndpointsList > div,
     :root[data-theme="light"] #topCommandsLeaderboardList > div {
       background-color: #f8fafc !important;
@@ -501,21 +607,88 @@
       color: #ffffff !important;
     }
 
-    /* --- pertahankan panel terminal dan editor kode tetap gelap agar syntax terbaca jelas --- */
+    :root[data-theme="light"] #deleteAccountExpectedPhrase {
+      color: #9f1239 !important;
+    }
+
+    :root[data-theme="light"] .bg-black\/60 {
+      background-color: #ffe4e6 !important;
+    }
+
+    /* --- isolasi panel kode, terminal cli, dan inspector gelap agar teks tetap cerah --- */
     :root[data-theme="light"] .bg-black\/90,
     :root[data-theme="light"] .bg-black\/80,
     :root[data-theme="light"] #terminalLogOutput,
-    :root[data-theme="light"] #gwPayloadPreviewCode,
     :root[data-theme="light"] #inspectorTerminalViewport,
-    :root[data-theme="light"] #pluginCodeEditorTextarea {
+    :root[data-theme="light"] pre#gwPayloadPreviewCode,
+    :root[data-theme="light"] textarea#pluginCodeEditorTextarea {
       background-color: #0f172a !important;
-      color: #f1f5f9 !important;
+      border-color: #1e293b !important;
     }
 
-    :root[data-theme="light"] #subscriptionCountdownPill {
-      background-color: rgba(16, 185, 129, 0.14) !important;
-      border-color: rgba(5, 150, 105, 0.35) !important;
-      color: #047857 !important;
+    :root[data-theme="light"] textarea#pluginCodeEditorTextarea[class*="text-"],
+    :root[data-theme="light"] pre#gwPayloadPreviewCode[class*="text-"] {
+      color: #6ee7b7 !important;
+    }
+
+    :root[data-theme="light"] #terminalLogOutput,
+    :root[data-theme="light"] #inspectorTerminalViewport,
+    :root[data-theme="light"] #terminalLogOutput [class*="text-slate-"],
+    :root[data-theme="light"] #terminalLogOutput .text-white,
+    :root[data-theme="light"] #inspectorTerminalViewport [class*="text-slate-"] {
+      color: #e2e8f0 !important;
+    }
+
+    :root[data-theme="light"] #terminalLogOutput [class*="text-emerald-"],
+    :root[data-theme="light"] #inspectorTerminalViewport [class*="text-emerald-"],
+    :root[data-theme="light"] #inspectorTerminalViewport #inspectorErrorDetailOutput[class*="text-emerald-"] {
+      color: #6ee7b7 !important;
+    }
+
+    :root[data-theme="light"] #terminalLogOutput [class*="text-amber-"],
+    :root[data-theme="light"] #inspectorTerminalViewport [class*="text-amber-"] {
+      color: #fcd34d !important;
+    }
+
+    :root[data-theme="light"] #terminalLogOutput [class*="text-rose-"],
+    :root[data-theme="light"] #inspectorTerminalViewport [class*="text-rose-"],
+    :root[data-theme="light"] #inspectorTerminalViewport [class*="text-red-"] {
+      color: #fda4af !important;
+    }
+
+    :root[data-theme="light"] #terminalLogOutput [class*="text-cyan-"],
+    :root[data-theme="light"] #terminalLogOutput [class*="text-sky-"] {
+      color: #7dd3fc !important;
+    }
+
+    /* --- isolasi penuh modul xu core music agar tetap nyaman dibaca saat mode terang --- */
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-slate-950"] {
+      background-color: #020617 !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-slate-900"] {
+      background-color: #0f172a !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-slate-800"] {
+      background-color: #1e293b !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot .text-white,
+    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-100,
+    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-200 {
+      color: #f8fafc !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-300,
+    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-400 {
+      color: #94a3b8 !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot .accent-bg,
+    :root[data-theme="light"] #xuCoreMusicRoot .accent-bg * {
+      background-color: #ffffff !important;
+      color: #09090b !important;
     }
 
     /* --- badge peran segi-enam bersinar sinkron dengan xu core community --- */
@@ -2516,23 +2689,23 @@
     </div>
   </div>
 
-  <!-- --- tombol musik mengambang kanan bawah terangkat aman di atas fab chat & bottom bar --- -->
-  <button id="floatingMusicFabBtn" type="button" onclick="window.XuCoreMusic?.open()" title="Buka Xu Core Music" aria-label="Buka Xu Core Music" class="fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom))] right-4 sm:right-5 z-40 w-11 h-11 rounded-full bg-slate-900/95 hover:bg-slate-800 border accent-border text-[var(--accent-main)] shadow-[0_10px_28px_rgba(0,0,0,0.45)] flex items-center justify-center transition-all hover:scale-105 active:scale-90">
+  <!-- --- tombol musik mengambang kanan bawah terangkat aman di atas fab chat --- -->
+  <button id="floatingMusicFabBtn" type="button" onclick="window.XuCoreMusic?.open()" title="Buka Xu Core Music" aria-label="Buka Xu Core Music" class="fixed bottom-[calc(8.6rem+env(safe-area-inset-bottom))] right-4 sm:right-5 z-40 w-11 h-11 rounded-full bg-slate-900/95 hover:bg-slate-800 border accent-border text-[var(--accent-main)] shadow-[0_10px_28px_rgba(0,0,0,0.28)] flex items-center justify-center transition-all hover:scale-105 active:scale-90">
     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
     </svg>
   </button>
 
-  <!-- --- tombol ikon chat mengambang kanan bawah terangkat aman di atas bottom navigation bar --- -->
-  <a id="floatingChatFabBtn" href="/chat" title="Buka Xu Core Community" aria-label="Buka Xu Core Community" class="floating-chat-fab fixed bottom-[calc(5.65rem+env(safe-area-inset-bottom))] right-4 sm:right-5 z-40 w-13 h-13 p-3 rounded-full accent-bg shadow-[0_10px_30px_rgba(0,0,0,0.45)] accent-shadow border border-white/20 flex items-center justify-center transition-transform active:scale-90">
+  <!-- --- tombol ikon chat mengambang kanan bawah terangkat aman di atas bottom bar --- -->
+  <a id="floatingChatFabBtn" href="/chat" title="Buka Xu Core Community" aria-label="Buka Xu Core Community" class="floating-chat-fab fixed bottom-[calc(4.85rem+env(safe-area-inset-bottom))] right-4 sm:right-5 z-40 w-13 h-13 p-3 rounded-full accent-bg shadow-[0_10px_30px_rgba(0,0,0,0.3)] accent-shadow border border-white/20 flex items-center justify-center transition-transform active:scale-90">
     <span class="fab-pulse-ring" aria-hidden="true"></span>
     <svg class="w-6 h-6 shrink-0 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
     </svg>
   </a>
 
-  <!-- --- bottom navigation bar kompak dengan 4 menu rapat dan pas di tengah --- -->
-  <div class="fixed bottom-0 left-0 right-0 z-40 pointer-events-none px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] flex justify-center">
+  <!-- --- bottom navigation bar fixed bottom kompak dan presisi --- -->
+  <div class="bottom-nav-wrap">
     <nav id="bottomWorkspaceNav" aria-label="Navigasi Utama" class="bottom-nav-dock pointer-events-auto w-fit max-w-[calc(100vw-1.5rem)] rounded-full px-2 py-1.5 flex items-center justify-center gap-1">
       <button id="navTabDashboard" type="button" onclick="switchWorkspaceTab('dashboard')" title="Home" data-active="true" class="accent-bg">
         <span class="bnav-icon-pill">
@@ -2583,10 +2756,12 @@
   <!-- --- muat modul pemutar musik global xu core --- -->
   <script src="/music-player.js"></script>
 
-  <!-- --- pengatur tema monokrom hitam/putih dengan animasi circular view transition --- -->
+  <!-- --- pengatur tema monokrom dan sinkronisasi kontras grafik chart.js real-time --- -->
   <script>
     (function initDashboardMonochromeTheme() {
       'use strict';
+
+      const CHART_CANVAS_IDS = ['trafficVelocityChart', 'cpuHeartbeatChart', 'trafficHistoryChart'];
 
       // --- perbarui ikon matahari atau bulan pada tombol tema navbar ---
       function updateDashboardThemeIcon(themeName) {
@@ -2597,7 +2772,80 @@
           : '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
       }
 
-      // --- terapkan tema monokrom persisten dan jaga sinkronisasi lintas halaman ---
+      // --- sinkronkan grid sumbu x/y, label angka, garis dataset, dan tooltip chart.js ---
+      function syncDashboardChartsTheme(themeName) {
+        if (typeof window.Chart === 'undefined') return;
+        const isLight = themeName === 'light';
+
+        const tickColor = isLight ? '#334155' : '#94a3b8';
+        const gridColor = isLight ? 'rgba(0, 0, 0, 0.1)' : 'rgba(148, 163, 184, 0.12)';
+        const legendColor = isLight ? '#1e293b' : '#cbd5e1';
+        const lineStroke = isLight ? '#0f172a' : '#f8fafc';
+        const lineFill = isLight ? 'rgba(15, 23, 42, 0.09)' : 'rgba(248, 250, 252, 0.12)';
+
+        const tooltipStyle = {
+          backgroundColor: isLight ? 'rgba(255, 255, 255, 0.98)' : 'rgba(9, 9, 11, 0.96)',
+          titleColor: isLight ? '#0f172a' : '#fafafa',
+          bodyColor: isLight ? '#334155' : '#e2e8f0',
+          borderColor: isLight ? 'rgba(15, 23, 42, 0.18)' : 'rgba(255, 255, 255, 0.16)',
+          borderWidth: 1
+        };
+
+        window.Chart.defaults.color = tickColor;
+        window.Chart.defaults.borderColor = gridColor;
+
+        CHART_CANVAS_IDS.forEach((canvasId) => {
+          const canvasEl = document.getElementById(canvasId);
+          if (!canvasEl) return;
+          const chartInst = typeof window.Chart.getChart === 'function' ? window.Chart.getChart(canvasEl) : null;
+          if (!chartInst) return;
+
+          // --- perbarui warna sumbu x, sumbu y, dan garis grid ---
+          const scalesObj = chartInst.options?.scales || {};
+          Object.values(scalesObj).forEach((scaleCfg) => {
+            if (!scaleCfg) return;
+            scaleCfg.ticks = { ...(scaleCfg.ticks || {}), color: tickColor };
+            scaleCfg.grid = { ...(scaleCfg.grid || {}), color: gridColor };
+            scaleCfg.border = { ...(scaleCfg.border || {}), color: gridColor };
+          });
+
+          // --- perbarui warna legenda dan tooltip ---
+          chartInst.options.plugins = chartInst.options.plugins || {};
+          chartInst.options.plugins.legend = chartInst.options.plugins.legend || {};
+          chartInst.options.plugins.legend.labels = {
+            ...(chartInst.options.plugins.legend.labels || {}),
+            color: legendColor
+          };
+          chartInst.options.plugins.tooltip = {
+            ...(chartInst.options.plugins.tooltip || {}),
+            ...tooltipStyle
+          };
+
+          // --- pastikan garis grafik velocity dan real-time system kontras di mode terang ---
+          const datasets = chartInst.data?.datasets || [];
+          if (canvasId === 'cpuHeartbeatChart' || canvasId === 'trafficVelocityChart') {
+            datasets.forEach((ds) => {
+              ds.borderColor = lineStroke;
+              ds.pointBackgroundColor = lineStroke;
+              ds.pointBorderColor = isLight ? '#ffffff' : '#09090b';
+              ds.backgroundColor = lineFill;
+            });
+          } else if (canvasId === 'trafficHistoryChart') {
+            if (datasets[0]) {
+              datasets[0].backgroundColor = isLight ? '#059669' : '#10b981';
+              datasets[0].borderColor = isLight ? '#047857' : '#10b981';
+            }
+            if (datasets[1]) {
+              datasets[1].backgroundColor = isLight ? '#0284c7' : '#38bdf8';
+              datasets[1].borderColor = isLight ? '#0369a1' : '#38bdf8';
+            }
+          }
+
+          chartInst.update('none');
+        });
+      }
+
+      // --- terapkan tema monokrom persisten beserta sinkronisasi grafik ---
       function applyMonochromeTheme(targetTheme) {
         const resolved = targetTheme === 'light' ? 'light' : 'dark';
         const root = document.documentElement;
@@ -2605,6 +2853,7 @@
         root.classList.toggle('dark', resolved === 'dark');
         try { localStorage.setItem('xucore_theme_pref', resolved); } catch {}
         updateDashboardThemeIcon(resolved);
+        syncDashboardChartsTheme(resolved);
       }
 
       // --- alihkan tema hitam/putih dengan animasi lingkaran memancar dari tengah layar ---
@@ -2633,7 +2882,7 @@
         });
       };
 
-      // --- cegah fungsi tema lama di app-core.js menimpa data-theme menjadi emerald/cyan/violet ---
+      // --- cegah fungsi tema lama di app-core.js menimpa data-theme menjadi warna lain ---
       window.applyAccentTheme = function applyAccentTheme(requested) {
         if (requested === 'light' || requested === 'dark') {
           applyMonochromeTheme(requested);
@@ -2662,10 +2911,31 @@
         applyMonochromeTheme(saved);
         syncBottomNavActiveState();
 
+        // --- sinkronkan ulang warna grafik begitu session:ready membuka dashboard ---
+        const liveApp = document.getElementById('liveApplicationContainer');
+        if (liveApp && typeof MutationObserver !== 'undefined') {
+          const liveObserver = new MutationObserver(() => {
+            if (!liveApp.classList.contains('hidden')) {
+              const activeTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+              setTimeout(() => syncDashboardChartsTheme(activeTheme), 180);
+              setTimeout(() => syncDashboardChartsTheme(activeTheme), 900);
+            }
+          });
+          liveObserver.observe(liveApp, { attributes: true, attributeFilter: ['class'] });
+        }
+
+        // --- sinkronkan ulang berkala singkat saat inisialisasi awal grafik ---
+        [500, 1400, 2600].forEach((delayMs) => {
+          setTimeout(() => {
+            const activeTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+            syncDashboardChartsTheme(activeTheme);
+          }, delayMs);
+        });
+
         const bottomNav = document.getElementById('bottomWorkspaceNav');
         if (bottomNav && typeof MutationObserver !== 'undefined') {
-          const observer = new MutationObserver(syncBottomNavActiveState);
-          observer.observe(bottomNav, { subtree: true, attributes: true, attributeFilter: ['class'] });
+          const navObserver = new MutationObserver(syncBottomNavActiveState);
+          navObserver.observe(bottomNav, { subtree: true, attributes: true, attributeFilter: ['class'] });
         }
       }
 
