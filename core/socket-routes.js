@@ -365,60 +365,6 @@ function ensureUserBotStatusMap(targetJid, ownerUserId, defaultLimit = 25) {
   return existingUser;
 }
 
-// baca status user per bot dengan fallback aman untuk entri lama
-function resolveUserBotStatus(dbEntry, ownerUserId, defaultLimit = 25) {
-  const hasRelationalMap = Boolean(dbEntry?.status_per_bot && typeof dbEntry.status_per_bot === 'object');
-  const scoped = hasRelationalMap ? dbEntry.status_per_bot[ownerUserId] : null;
-
-  if (scoped && typeof scoped === 'object') {
-    return {
-      limit: Number(scoped.limit ?? defaultLimit),
-      premium: Boolean(scoped.premium),
-      banned: Boolean(scoped.banned)
-    };
-  }
-
-  if (!hasRelationalMap && dbEntry && typeof dbEntry === 'object') {
-    return {
-      limit: Number(dbEntry.limit ?? defaultLimit),
-      premium: Boolean(dbEntry.premium),
-      banned: Boolean(dbEntry.banned)
-    };
-  }
-
-  return {
-    limit: defaultLimit,
-    premium: false,
-    banned: false
-  };
-}
-
-// pastikan sub-dokumen status_per_bot tersedia pada entri user global tunggal
-function ensureUserBotStatusMap(targetJid, ownerUserId, defaultLimit = 25) {
-  global.db = global.db || {};
-  global.db.users = global.db.users || {};
-
-  const existingUser = global.db.users[targetJid] || {
-    name: targetJid.split('@')[0]
-  };
-  const resolved = resolveUserBotStatus(existingUser, ownerUserId, defaultLimit);
-
-  if (!existingUser.status_per_bot || typeof existingUser.status_per_bot !== 'object') {
-    existingUser.status_per_bot = {};
-  }
-  if (!existingUser.status_per_bot[ownerUserId]) {
-    existingUser.status_per_bot[ownerUserId] = {
-      limit: resolved.limit,
-      premium: resolved.premium,
-      banned: resolved.banned,
-      updatedAt: Date.now()
-    };
-  }
-
-  global.db.users[targetJid] = existingUser;
-  return existingUser;
-}
-
 // susun daftar user relasional dan grup yang strictly dimiliki bot aktif user login
 async function buildManagedEntitiesPayload(googleUserId, { forceGroupRefresh = false } = {}) {
   const botDb = readBotDatabase(googleUserId);
