@@ -294,7 +294,7 @@
       -webkit-backdrop-filter: blur(14px);
     }
 
-    /* --- bottom navigation bar melayang bergaya kapsul ala aplikasi mobile --- */
+    /* --- bottom navigation bar kompak dengan jarak tombol rapat dan proporsional --- */
     .bottom-nav-dock {
       background-color: var(--bnav-bg);
       border: 1px solid var(--bnav-border);
@@ -308,13 +308,13 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 3px;
-      flex: 1 1 0%;
-      min-width: 0;
+      gap: 2px;
+      flex: 0 0 auto;
+      min-width: 58px;
       width: auto;
       height: auto;
-      padding: 4px 2px;
-      border-radius: 1rem;
+      padding: 3px 6px;
+      border-radius: 9999px;
       background-color: transparent !important;
       box-shadow: none !important;
       color: var(--ink-secondary);
@@ -333,8 +333,8 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 48px;
-      height: 32px;
+      width: 44px;
+      height: 28px;
       border-radius: 9999px;
       background-color: transparent;
       color: var(--ink-secondary);
@@ -348,7 +348,7 @@
 
     #bottomWorkspaceNav button .bnav-label {
       display: block !important;
-      font-size: 11px;
+      font-size: 10px;
       line-height: 1.1;
       font-weight: 600;
       letter-spacing: 0.01em;
@@ -383,11 +383,11 @@
       color: #ffffff !important;
     }
 
-    :root[data-theme="light"] .bg-[\#050810]\/95,
-    :root[data-theme="light"] .bg-[\#0a0d14]\/95,
-    :root[data-theme="light"] .bg-[\#0d111a],
-    :root[data-theme="light"] .bg-[\#0c111d]\/98,
-    :root[data-theme="light"] .bg-[\#0c1018]\/98,
+    :root[data-theme="light"] [class*="bg-[#050810]"],
+    :root[data-theme="light"] [class*="bg-[#0a0d14]"],
+    :root[data-theme="light"] [class*="bg-[#0d111a]"],
+    :root[data-theme="light"] [class*="bg-[#0c111d]"],
+    :root[data-theme="light"] [class*="bg-[#0c1018]"],
     :root[data-theme="light"] .bg-slate-950,
     :root[data-theme="light"] .bg-slate-950\/90,
     :root[data-theme="light"] .bg-slate-950\/80,
@@ -412,8 +412,8 @@
       background-color: #e4e4e7 !important;
     }
 
-    :root[data-theme="light"] .bg-[\#090c14],
-    :root[data-theme="light"] .bg-[\#11192b] {
+    :root[data-theme="light"] [class*="bg-[#090c14]"],
+    :root[data-theme="light"] [class*="bg-[#11192b]"] {
       background-color: #f4f4f5 !important;
     }
 
@@ -523,6 +523,141 @@
   </style>
 </head>
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
+
+  <!-- --- navbar utama sticky dengan logo xu core, toggle tema monokrom, lonceng, dan profil --- -->
+  <header class="header-shell sticky top-0 z-40 flex items-center justify-between gap-2 w-full overflow-visible py-2 backdrop-blur-xl shadow-[0_4px_20px_rgba(0,0,0,0.28)]">
+    <!-- --- grup kiri: logo orbital dan teks animasi xu core --- -->
+    <div class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+      <a href="/dashboard" class="flex items-center gap-2 shrink-0 select-none" aria-label="Xu Core">
+        <div class="w-8 h-8 rounded-xl bg-slate-900 border accent-border flex items-center justify-center relative overflow-hidden shrink-0 group/icon shadow-sm">
+          <div class="absolute inset-0 bg-[var(--accent-soft)] opacity-25 transition-opacity duration-300 group-hover/icon:opacity-55"></div>
+          <span class="absolute inset-0.5 rounded-full border border-dashed border-[var(--accent-main)] animate-[spinClockwise_4s_linear_infinite] opacity-60 pointer-events-none"></span>
+          <span class="absolute inset-1.5 rounded-full border border-dotted border-slate-500/70 animate-[spinCounterClockwise_3s_linear_infinite] opacity-50 pointer-events-none"></span>
+          <svg class="w-[18px] h-[18px] text-[var(--accent-main)] relative z-10 animate-[corePulseGlow_2s_ease-in-out_infinite] transition-transform duration-300 group-hover/icon:scale-110" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M12 2.5V5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            <rect x="4" y="6" width="16" height="13" rx="3" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.14" />
+            <path d="M2 11.5V14.5M22 11.5V14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            <rect x="7.5" y="10" width="9" height="3.2" rx="1" fill="currentColor" />
+            <path d="M9.5 16H14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </div>
+
+        <span class="sr-only">XU CORE</span>
+        <canvas id="headerBrandTextCanvas" class="brand-canvas shrink-0" aria-hidden="true"></canvas>
+      </a>
+    </div>
+
+    <!-- --- grup kanan: toggle tema monokrom, lonceng notifikasi, dan popover profil --- -->
+    <div class="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 flex-none">
+      <!-- --- tombol toggle tema monokrom hitam/putih sinkron login.html --- -->
+      <button id="themeToggleBtn" type="button" onclick="toggleMonochromeTheme()" title="Ganti Tema Hitam / Putih" aria-label="Ganti Tema Hitam / Putih" class="header-action-icon bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white">
+        <svg id="themeToggleIcon" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+      </button>
+
+      <!-- --- tombol lonceng pemicu modal pusat pemberitahuan --- -->
+      <button id="announcementTriggerBtn" type="button" onclick="openAnnouncementCenterModal()" title="Pusat Pemberitahuan & Notifikasi" aria-label="Pusat Pemberitahuan" class="header-action-icon relative bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+        </svg>
+        <span id="announcementUnreadBadge" class="hidden absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[8px] font-mono-code font-bold flex items-center justify-center shadow-[0_0_8px_rgba(244,63,94,0.6)]">0</span>
+      </button>
+
+      <!-- --- pemicu dropdown profil dan popover bersih tanpa item duplikat --- -->
+      <div class="relative flex items-center shrink-0 flex-none">
+        <button type="button" onclick="toggleUserDropdownMenu(event)" aria-label="Menu Akun & Profil" class="header-profile-trigger bg-slate-900/90 hover:bg-slate-800 border border-slate-800">
+          <img id="navGoogleAvatar" src="https://ui-avatars.com/api/?name=U&background=18181b&color=fff" alt="U" class="w-6 h-6 min-w-[24px] min-h-[24px] aspect-square shrink-0 flex-none rounded-full object-cover border accent-border" />
+          <svg class="w-3 h-3 text-slate-400 shrink-0 flex-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+
+        <!-- --- dropdown profil standar kompatibel injeksi server-side navAdminPanelLink --- -->
+        <div id="userDropdownMenuPopup" class="hidden absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-slate-800 shadow-2xl py-1.5 z-50 text-xs divide-y divide-slate-800/80">
+          <button type="button" onclick="openProfileSettingsModal(); toggleUserDropdownMenu();" class="w-full text-left px-3 py-2.5 hover:bg-slate-800/70 transition-colors">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">akun &amp; profil</p>
+              <span id="navRoleBadge" class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-code font-bold uppercase">User</span>
+            </div>
+            <p id="navGoogleGivenName" class="font-bold text-white truncate mt-0.5">Memuat...</p>
+            <p class="text-[10px] accent-text font-mono-code mt-0.5">ketuk untuk buka Settings Profile</p>
+          </button>
+
+          <div class="py-1">
+            <a href="/sewa-beli-paket" onclick="toggleUserDropdownMenu()" class="w-full text-left px-3 py-2 flex items-center gap-2 text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+              <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+              </svg>
+              <span>sewa paket</span>
+            </a>
+
+            <button type="button" onclick="openVoucherRedeemModal(); toggleUserDropdownMenu();" class="w-full text-left px-3 py-2 flex items-center gap-2 text-emerald-400 hover:bg-slate-800 transition-colors">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
+              </svg>
+              <span>redeem voucher</span>
+            </button>
+
+            <a href="/dokumentasi" onclick="toggleUserDropdownMenu()" class="w-full text-left px-3 py-2 flex items-center gap-2 text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+              <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+              </svg>
+              <span>dokumentasi</span>
+            </a>
+
+            <a href="/tutorial" onclick="toggleUserDropdownMenu()" class="w-full text-left px-3 py-2 flex items-center gap-2 text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+              <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+              </svg>
+              <span>tutorial</span>
+            </a>
+          </div>
+
+          <div class="py-1">
+            <button type="button" onclick="openCommandPalette(); toggleUserDropdownMenu();" class="w-full text-left px-3 py-2 flex items-center justify-between text-slate-300 hover:bg-slate-800 transition-colors">
+              <span class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <span>command palette</span>
+              </span>
+              <span class="kbd-chip">Ctrl+K</span>
+            </button>
+
+            <button type="button" onclick="openAccountSecurityModal(); toggleUserDropdownMenu();" class="w-full text-left px-3 py-2 flex items-center gap-2 text-slate-300 hover:bg-slate-800 transition-colors">
+              <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+              <span>keamanan &amp; sandi</span>
+            </button>
+
+            <button type="button" onclick="copyCurrentGoogleId(); toggleUserDropdownMenu();" class="w-full text-left px-3 py-2 flex items-center gap-2 text-slate-300 hover:bg-slate-800 transition-colors">
+              <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+              <span>salin User ID</span>
+            </button>
+
+            <button type="button" onclick="triggerManualSessionSync(); toggleUserDropdownMenu();" class="w-full text-left px-3 py-2 flex items-center gap-2 text-slate-300 hover:bg-slate-800 transition-colors">
+              <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span>sync session</span>
+            </button>
+
+            <button type="button" onclick="requestBrowserNotificationPermission(); toggleUserDropdownMenu();" class="w-full text-left px-3 py-2 flex items-center justify-between text-slate-300 hover:bg-slate-800 transition-colors">
+              <span class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                <span>alert putus</span>
+              </span>
+              <span id="browserNotifStatusLabel" class="text-[10px] font-mono-code text-slate-400">Off</span>
+            </button>
+
+            <button id="navBackupZipMenuBtn" type="button" onclick="downloadPlatformBackupZip(); toggleUserDropdownMenu();" class="hidden w-full text-left px-3 py-2 items-center gap-2 text-sky-400 hover:bg-slate-800 transition-colors">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              <span>backup ZIP</span>
+            </button>
+          </div>
+
+          <div class="py-1">
+            <button type="button" onclick="logoutGoogleAccount()" class="w-full text-left px-3 py-2 flex items-center gap-2 text-rose-400 hover:bg-rose-500/10 transition-colors font-semibold">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+              <span>logout</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
 
   <!-- --- area konten utama rapat di bawah garis header tanpa celah kosong --- -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-0 pb-6 space-y-3.5">
@@ -2339,33 +2474,33 @@
     </svg>
   </a>
 
-  <!-- --- bottom navigation bar statis melayang untuk 4 menu utama: home, kelola, api, ide --- -->
-  <div class="fixed bottom-0 left-0 right-0 z-40 pointer-events-none px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))]">
-    <nav id="bottomWorkspaceNav" aria-label="Navigasi Utama" class="bottom-nav-dock pointer-events-auto max-w-md mx-auto rounded-[28px] px-2.5 py-1.5 flex items-center justify-around gap-1">
+  <!-- --- bottom navigation bar kompak dengan 4 menu rapat dan pas di tengah --- -->
+  <div class="fixed bottom-0 left-0 right-0 z-40 pointer-events-none px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] flex justify-center">
+    <nav id="bottomWorkspaceNav" aria-label="Navigasi Utama" class="bottom-nav-dock pointer-events-auto w-fit max-w-[calc(100vw-1.5rem)] rounded-full px-2 py-1.5 flex items-center justify-center gap-1">
       <button id="navTabDashboard" type="button" onclick="switchWorkspaceTab('dashboard')" title="Home" data-active="true" class="accent-bg">
         <span class="bnav-icon-pill">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
         </span>
         <span class="bnav-label">Home</span>
       </button>
 
       <button id="navTabManage" type="button" onclick="switchWorkspaceTab('manage')" title="Kelola Bot & Config">
         <span class="bnav-icon-pill">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+          <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
         </span>
         <span class="bnav-label">Kelola</span>
       </button>
 
       <button id="navTabGateway" type="button" onclick="switchWorkspaceTab('gateway')" title="WA API Gateway">
         <span class="bnav-icon-pill">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
         </span>
         <span class="bnav-label">API</span>
       </button>
 
       <button id="navTabDeveloper" type="button" onclick="switchWorkspaceTab('developer')" title="Plugin IDE" class="hidden">
         <span class="bnav-icon-pill">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+          <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
         </span>
         <span class="bnav-label">IDE</span>
       </button>
