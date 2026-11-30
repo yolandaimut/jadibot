@@ -2978,10 +2978,11 @@
       'use strict';
 
       const CHART_CANVAS_IDS = ['trafficVelocityChart', 'cpuHeartbeatChart', 'trafficHistoryChart'];
-      let lastThemeToggleAt = 0;
+      let isThemeTransitionRunning = false;
+      let transitionUnlockTimer = null;
       let isChartThemePluginRegistered = false;
 
-      // ambil tema aktif saat ini dari atribut html
+      // ambil tema monokrom yang sedang aktif
       function getCurrentMonochromeTheme() {
         return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
       }
@@ -3105,101 +3106,109 @@
         });
       }
 
-      // animasi gelombang melingkar ringan saat ganti tema
-      function playThemeRadialRipple(nextTheme, triggerEvent) {
-        try {
-          if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-          let originX = window.innerWidth / 2;
-          let originY = window.innerHeight / 2;
-          const btnEl = document.getElementById('themeToggleBtn');
-
-          if (triggerEvent && typeof triggerEvent.clientX === 'number' && typeof triggerEvent.clientY === 'number' && (triggerEvent.clientX > 0 || triggerEvent.clientY > 0)) {
-            originX = triggerEvent.clientX;
-            originY = triggerEvent.clientY;
-          } else if (btnEl && typeof btnEl.getBoundingClientRect === 'function') {
-            const rect = btnEl.getBoundingClientRect();
-            if (rect.width > 0 && rect.height > 0) {
-              originX = rect.left + rect.width / 2;
-              originY = rect.top + rect.height / 2;
-            }
-          }
-
-          const endRadius = Math.hypot(
-            Math.max(originX, window.innerWidth - originX),
-            Math.max(originY, window.innerHeight - originY)
-          );
-
-          const prevWave = document.getElementById('xuThemeRadialWave');
-          if (prevWave) prevWave.remove();
-
-          const waveEl = document.createElement('div');
-          waveEl.id = 'xuThemeRadialWave';
-          waveEl.setAttribute('aria-hidden', 'true');
-          waveEl.style.position = 'fixed';
-          waveEl.style.left = `${Math.round(originX - endRadius)}px`;
-          waveEl.style.top = `${Math.round(originY - endRadius)}px`;
-          waveEl.style.width = `${Math.round(endRadius * 2)}px`;
-          waveEl.style.height = `${Math.round(endRadius * 2)}px`;
-          waveEl.style.borderRadius = '9999px';
-          waveEl.style.pointerEvents = 'none';
-          waveEl.style.zIndex = '9999';
-          waveEl.style.backgroundColor = nextTheme === 'light'
-            ? 'rgba(255, 255, 255, 0.5)'
-            : 'rgba(9, 9, 11, 0.55)';
-          document.body.appendChild(waveEl);
-
-          if (typeof waveEl.animate === 'function') {
-            const anim = waveEl.animate(
-              [
-                { transform: 'scale(0)', opacity: 0.9 },
-                { transform: 'scale(1)', opacity: 0 }
-              ],
-              { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
-            );
-            anim.onfinish = () => waveEl.remove();
-            anim.oncancel = () => waveEl.remove();
-            setTimeout(() => { if (waveEl.parentNode) waveEl.remove(); }, 500);
-          } else {
-            waveEl.remove();
-          }
-        } catch (err) {}
+      // lepaskan kunci transisi secara aman agar tombol tidak pernah macet
+      function releaseThemeTransitionLock() {
+        isThemeTransitionRunning = false;
+        if (transitionUnlockTimer) {
+          clearTimeout(transitionUnlockTimer);
+          transitionUnlockTimer = null;
+        }
       }
 
-      // terapkan tema monokrom langsung ke root html
-      function applyMonochromeTheme(targetTheme, deferChartSync) {
+      // terapkan tema monokrom dan sinkronkan warna grafik pada snapshot terbaru
+      function applyMonochromeTheme(targetTheme) {
         const resolved = targetTheme === 'light' ? 'light' : 'dark';
         const root = document.documentElement;
         root.setAttribute('data-theme', resolved);
         root.classList.toggle('dark', resolved === 'dark');
         try { localStorage.setItem('xucore_theme_pref', resolved); } catch (err) {}
         updateProfileHubThemeLabel(resolved);
-
-        if (deferChartSync) {
-          setTimeout(() => syncDashboardChartsTheme(resolved, false), 0);
-        } else {
+        try {
           syncDashboardChartsTheme(resolved, false);
-        }
+        } catch (err) {}
       }
 
-      // fungsi global pengalih tema monokrom hitam/putih
-      window.toggleMonochromeTheme = function toggleMonochromeTheme(triggerEvent) {
-        const nowMs = Date.now();
-        if (nowMs - lastThemeToggleAt < 180) return;
-        lastThemeToggleAt = nowMs;
-
+      // alihkan tema hitam/putih dengan animasi lingkaran monokrom view transition asli
+      window.toggleMonochromeTheme = function toggleMonochromeTheme() {
+        if (isThemeTransitionRunning) return;
         const nextTheme = getCurrentMonochromeTheme() === 'dark' ? 'light' : 'dark';
-        applyMonochromeTheme(nextTheme, true);
-        playThemeRadialRipple(nextTheme, triggerEvent);
+
+        if (typeof document.startViewTransition !== 'function') {
+          applyMonochromeTheme(nextTheme);
+          return;
+        }
+
+        isThemeTransitionRunning = true;
+        let hasAppliedTheme = false;
+
+        // pengaman agar tombol tidak pernah terkunci bila transisi dibatalkan browser
+        transitionUnlockTimer = setTimeout(() => {
+          if (!hasAppliedTheme) {
+            hasAppliedTheme = true;
+            applyMonochromeTheme(nextTheme);
+          }
+          releaseThemeTransitionLock();
+        }, 800);
+
+        const centerX = window.innerWidth / 2;
+        const centerY = window.innerHeight / 2;
+        const endRadius = Math.hypot(centerX, centerY) + 2;
+
+        try {
+          const transition = document.startViewTransition(() => {
+            hasAppliedTheme = true;
+            applyMonochromeTheme(nextTheme);
+          });
+
+          transition.ready
+            .then(() => {
+              document.documentElement.animate(
+                {
+                  clipPath: [
+                    `circle(0px at ${centerX}px ${centerY}px)`,
+                    `circle(${endRadius}px at ${centerX}px ${centerY}px)`
+                  ]
+                },
+                {
+                  duration: 550,
+                  easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+                  pseudoElement: '::view-transition-new(root)'
+                }
+              );
+            })
+            .catch(() => {
+              if (!hasAppliedTheme) {
+                hasAppliedTheme = true;
+                applyMonochromeTheme(nextTheme);
+              }
+            });
+
+          transition.finished
+            .catch(() => {})
+            .finally(() => {
+              if (!hasAppliedTheme) {
+                hasAppliedTheme = true;
+                applyMonochromeTheme(nextTheme);
+              }
+              releaseThemeTransitionLock();
+              syncDashboardChartsTheme(nextTheme, false);
+            });
+        } catch (transErr) {
+          if (!hasAppliedTheme) {
+            hasAppliedTheme = true;
+            applyMonochromeTheme(nextTheme);
+          }
+          releaseThemeTransitionLock();
+        }
       };
 
       // cegah fungsi tema lama menimpa tema monokrom
       window.applyAccentTheme = function applyAccentTheme(requested) {
         if (requested === 'light' || requested === 'dark') {
-          applyMonochromeTheme(requested, true);
+          applyMonochromeTheme(requested);
           return;
         }
-        applyMonochromeTheme(getCurrentMonochromeTheme(), true);
+        applyMonochromeTheme(getCurrentMonochromeTheme());
       };
 
       // sinkronkan status aktif tombol bottom navigation bar
@@ -3221,7 +3230,7 @@
         if (!saved) {
           saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         }
-        applyMonochromeTheme(saved, false);
+        applyMonochromeTheme(saved);
         syncBottomNavActiveState();
 
         const liveApp = document.getElementById('liveApplicationContainer');
@@ -3237,7 +3246,9 @@
         }
 
         [400, 1200, 2500].forEach((delayMs) => {
-          setTimeout(() => syncDashboardChartsTheme(getCurrentMonochromeTheme(), true), delayMs);
+          setTimeout(() => {
+            syncDashboardChartsTheme(getCurrentMonochromeTheme(), true);
+          }, delayMs);
         });
 
         const bottomNav = document.getElementById('bottomWorkspaceNav');
