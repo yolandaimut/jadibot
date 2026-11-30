@@ -2973,7 +2973,6 @@
   <!-- --- muat modul pemutar musik global xu core --- -->
   <script src="/music-player.js"></script>
 
-  <!-- pengatur tema monokrom instan anti-macet dengan efek gelombang lingkaran -->
   <script>
     (function initDashboardMonochromeTheme() {
       'use strict';
@@ -2982,21 +2981,12 @@
       let lastThemeToggleAt = 0;
       let isChartThemePluginRegistered = false;
 
-      // ambil tema monokrom yang sedang aktif
+      // ambil tema aktif saat ini dari atribut html
       function getCurrentMonochromeTheme() {
         return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
       }
 
-      // perbarui ikon bulan atau matahari pada tombol navbar
-      function updateDashboardThemeIcon(themeName) {
-        const iconEl = document.getElementById('themeToggleIcon');
-        if (!iconEl) return;
-        iconEl.innerHTML = themeName === 'dark'
-          ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
-          : '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
-      }
-
-      // perbarui label status tema pada tab profil
+      // perbarui label status tema di tab profil
       function updateProfileHubThemeLabel(themeName) {
         const themeLabelEl = document.getElementById('profileHubThemeLabel');
         if (!themeLabelEl) return;
@@ -3021,15 +3011,9 @@
           Object.keys(scalesMap).forEach((axisKey) => {
             const axisCfg = scalesMap[axisKey];
             if (!axisCfg || typeof axisCfg !== 'object') return;
-            if (axisCfg.ticks && typeof axisCfg.ticks === 'object') {
-              axisCfg.ticks.color = tickColor;
-            }
-            if (axisCfg.grid && typeof axisCfg.grid === 'object') {
-              axisCfg.grid.color = gridColor;
-            }
-            if (axisCfg.border && typeof axisCfg.border === 'object') {
-              axisCfg.border.color = gridColor;
-            }
+            if (axisCfg.ticks && typeof axisCfg.ticks === 'object') axisCfg.ticks.color = tickColor;
+            if (axisCfg.grid && typeof axisCfg.grid === 'object') axisCfg.grid.color = gridColor;
+            if (axisCfg.border && typeof axisCfg.border === 'object') axisCfg.border.color = gridColor;
           });
         }
 
@@ -3049,24 +3033,24 @@
 
         const datasets = Array.isArray(chartInst.data && chartInst.data.datasets) ? chartInst.data.datasets : [];
         if (canvasId === 'trafficVelocityChart') {
-          const velocityStroke = isLight ? '#059669' : '#34d399';
-          const velocityFill = isLight ? 'rgba(5, 150, 105, 0.16)' : 'rgba(52, 211, 153, 0.18)';
+          const stroke = isLight ? '#059669' : '#34d399';
+          const fill = isLight ? 'rgba(5, 150, 105, 0.16)' : 'rgba(52, 211, 153, 0.18)';
           datasets.forEach((ds) => {
             const isBar = (ds.type || (chartInst.config && chartInst.config.type)) === 'bar';
-            ds.borderColor = velocityStroke;
+            ds.borderColor = stroke;
             ds.borderWidth = isBar ? 1 : 2.5;
-            ds.backgroundColor = isBar ? velocityStroke : velocityFill;
-            ds.pointBackgroundColor = velocityStroke;
+            ds.backgroundColor = isBar ? stroke : fill;
+            ds.pointBackgroundColor = stroke;
             ds.pointBorderColor = isLight ? '#ffffff' : '#09090b';
           });
         } else if (canvasId === 'cpuHeartbeatChart') {
-          const cpuStroke = isLight ? '#0f172a' : '#f8fafc';
-          const cpuFill = isLight ? 'rgba(15, 23, 42, 0.1)' : 'rgba(248, 250, 252, 0.14)';
+          const stroke = isLight ? '#0f172a' : '#f8fafc';
+          const fill = isLight ? 'rgba(15, 23, 42, 0.1)' : 'rgba(248, 250, 252, 0.14)';
           datasets.forEach((ds) => {
-            ds.borderColor = cpuStroke;
+            ds.borderColor = stroke;
             ds.borderWidth = 2;
-            ds.backgroundColor = cpuFill;
-            ds.pointBackgroundColor = cpuStroke;
+            ds.backgroundColor = fill;
+            ds.pointBackgroundColor = stroke;
             ds.pointBorderColor = isLight ? '#ffffff' : '#09090b';
           });
         } else if (canvasId === 'trafficHistoryChart') {
@@ -3081,7 +3065,7 @@
         }
       }
 
-      // daftarkan plugin global chart.js agar pembaruan real-time selalu mengikuti tema aktif
+      // daftarkan plugin global chart.js untuk sinkronisasi tema otomatis
       function ensureChartThemePluginRegistered() {
         if (isChartThemePluginRegistered || typeof window.Chart === 'undefined' || typeof window.Chart.register !== 'function') {
           return;
@@ -3092,15 +3076,13 @@
           beforeUpdate(chart) {
             try {
               applyChartColorsInPlace(chart, getCurrentMonochromeTheme());
-            } catch (pluginErr) {
-              // abaikan error agar proses gambar chart tidak terhenti
-            }
+            } catch (err) {}
           }
         });
       }
 
-      // sinkronkan warna grafik secara terisolasi tanpa mengganggu interaksi tombol
-      function syncDashboardChartsTheme(themeName, shouldResize = false) {
+      // perbarui warna grafik yang sedang tampil di layar
+      function syncDashboardChartsTheme(themeName, shouldResize) {
         if (typeof window.Chart === 'undefined') return;
         ensureChartThemePluginRegistered();
 
@@ -3116,46 +3098,37 @@
             if (!chartInst) return;
 
             applyChartColorsInPlace(chartInst, themeName);
-            const isVisibleCanvas = canvasEl.offsetParent !== null && canvasEl.clientWidth > 0;
-            if (!isVisibleCanvas) return;
-
-            if (shouldResize) {
-              chartInst.resize();
-            }
+            if (canvasEl.offsetParent === null || canvasEl.clientWidth <= 0) return;
+            if (shouldResize) chartInst.resize();
             chartInst.update('none');
-          } catch (chartErr) {
-            // isolasi error per grafik
-          }
+          } catch (err) {}
         });
       }
 
-      // tampilkan efek gelombang lingkaran ringan dari titik klik tanpa membekukan layar
-      function playThemeRadialRipple(nextTheme, triggerEvent, sourceEl) {
+      // animasi gelombang melingkar ringan saat ganti tema
+      function playThemeRadialRipple(nextTheme, triggerEvent) {
         try {
-          if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            return;
-          }
+          if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
           let originX = window.innerWidth / 2;
           let originY = window.innerHeight / 2;
+          const btnEl = document.getElementById('themeToggleBtn');
 
           if (triggerEvent && typeof triggerEvent.clientX === 'number' && typeof triggerEvent.clientY === 'number' && (triggerEvent.clientX > 0 || triggerEvent.clientY > 0)) {
             originX = triggerEvent.clientX;
             originY = triggerEvent.clientY;
-          } else {
-            const targetBtn = sourceEl || document.getElementById('themeToggleBtn');
-            if (targetBtn && typeof targetBtn.getBoundingClientRect === 'function') {
-              const rect = targetBtn.getBoundingClientRect();
-              if (rect.width > 0 && rect.height > 0) {
-                originX = rect.left + rect.width / 2;
-                originY = rect.top + rect.height / 2;
-              }
+          } else if (btnEl && typeof btnEl.getBoundingClientRect === 'function') {
+            const rect = btnEl.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+              originX = rect.left + rect.width / 2;
+              originY = rect.top + rect.height / 2;
             }
           }
 
-          const maxX = Math.max(originX, window.innerWidth - originX);
-          const maxY = Math.max(originY, window.innerHeight - originY);
-          const endRadius = Math.hypot(maxX, maxY);
+          const endRadius = Math.hypot(
+            Math.max(originX, window.innerWidth - originX),
+            Math.max(originY, window.innerHeight - originY)
+          );
 
           const prevWave = document.getElementById('xuThemeRadialWave');
           if (prevWave) prevWave.remove();
@@ -3171,9 +3144,8 @@
           waveEl.style.borderRadius = '9999px';
           waveEl.style.pointerEvents = 'none';
           waveEl.style.zIndex = '9999';
-          waveEl.style.willChange = 'transform, opacity';
           waveEl.style.backgroundColor = nextTheme === 'light'
-            ? 'rgba(255, 255, 255, 0.52)'
+            ? 'rgba(255, 255, 255, 0.5)'
             : 'rgba(9, 9, 11, 0.55)';
           document.body.appendChild(waveEl);
 
@@ -3183,11 +3155,7 @@
                 { transform: 'scale(0)', opacity: 0.9 },
                 { transform: 'scale(1)', opacity: 0 }
               ],
-              {
-                duration: 420,
-                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-                fill: 'forwards'
-              }
+              { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
             );
             anim.onfinish = () => waveEl.remove();
             anim.oncancel = () => waveEl.remove();
@@ -3195,19 +3163,16 @@
           } else {
             waveEl.remove();
           }
-        } catch (waveErr) {
-          // abaikan jika animasi overlay tidak didukung
-        }
+        } catch (err) {}
       }
 
-      // terapkan tema secara langsung dan sinkronkan chart secara asinkron
-      function applyMonochromeTheme(targetTheme, deferChartSync = true) {
+      // terapkan tema monokrom langsung ke root html
+      function applyMonochromeTheme(targetTheme, deferChartSync) {
         const resolved = targetTheme === 'light' ? 'light' : 'dark';
         const root = document.documentElement;
         root.setAttribute('data-theme', resolved);
         root.classList.toggle('dark', resolved === 'dark');
         try { localStorage.setItem('xucore_theme_pref', resolved); } catch (err) {}
-        updateDashboardThemeIcon(resolved);
         updateProfileHubThemeLabel(resolved);
 
         if (deferChartSync) {
@@ -3217,26 +3182,16 @@
         }
       }
 
-      // alihkan tema hitam/putih secara instan dengan debounce ringan anti-double-tap
-      window.toggleMonochromeTheme = function toggleMonochromeTheme(triggerEvent, sourceEl) {
+      // fungsi global pengalih tema monokrom hitam/putih
+      window.toggleMonochromeTheme = function toggleMonochromeTheme(triggerEvent) {
         const nowMs = Date.now();
         if (nowMs - lastThemeToggleAt < 180) return;
         lastThemeToggleAt = nowMs;
 
         const nextTheme = getCurrentMonochromeTheme() === 'dark' ? 'light' : 'dark';
         applyMonochromeTheme(nextTheme, true);
-        playThemeRadialRipple(nextTheme, triggerEvent, sourceEl);
+        playThemeRadialRipple(nextTheme, triggerEvent);
       };
-
-      // delegasi klik global untuk seluruh tombol bertanda data-theme-toggle
-      document.addEventListener('click', (event) => {
-        const toggleBtn = event.target && typeof event.target.closest === 'function'
-          ? event.target.closest('[data-theme-toggle="1"]')
-          : null;
-        if (!toggleBtn) return;
-        event.preventDefault();
-        window.toggleMonochromeTheme(event, toggleBtn);
-      });
 
       // cegah fungsi tema lama menimpa tema monokrom
       window.applyAccentTheme = function applyAccentTheme(requested) {
@@ -3247,18 +3202,17 @@
         applyMonochromeTheme(getCurrentMonochromeTheme(), true);
       };
 
-      // sinkronkan data-active pada seluruh tombol bottom navigation bar
+      // sinkronkan status aktif tombol bottom navigation bar
       function syncBottomNavActiveState() {
         const navIds = ['navTabDashboard', 'navTabManage', 'navTabGateway', 'navTabDeveloper', 'navTabProfile'];
         navIds.forEach((id) => {
           const btn = document.getElementById(id);
           if (!btn) return;
-          const isActive = btn.classList.contains('accent-bg');
-          btn.setAttribute('data-active', isActive ? 'true' : 'false');
+          btn.setAttribute('data-active', btn.classList.contains('accent-bg') ? 'true' : 'false');
         });
       }
 
-      // inisialisasi tema tersimpan, plugin chart, dan observer kontainer utama
+      // inisialisasi tema tersimpan dan observer tampilan grafik
       function initThemeAndBottomNav() {
         ensureChartThemePluginRegistered();
 
@@ -3283,9 +3237,7 @@
         }
 
         [400, 1200, 2500].forEach((delayMs) => {
-          setTimeout(() => {
-            syncDashboardChartsTheme(getCurrentMonochromeTheme(), true);
-          }, delayMs);
+          setTimeout(() => syncDashboardChartsTheme(getCurrentMonochromeTheme(), true), delayMs);
         });
 
         const bottomNav = document.getElementById('bottomWorkspaceNav');
