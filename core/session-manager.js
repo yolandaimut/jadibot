@@ -7,7 +7,7 @@ import { Boom } from '@hapi/boom';
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
-  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   makeCacheableSignalKeyStore,
   Browsers,
   jidNormalizedUser
@@ -1698,7 +1698,7 @@ export async function startWhatsAppSession(
 
   try {
     const { state: authState, saveCreds } = await useMultiFileAuthState(userSessionFolder);
-    const { version: latestVersion } = await fetchLatestBaileysVersion();
+    const { version: latestVersion } = await fetchLatestWaWebVersion();
 
     if (activeBotSessions.get(googleUserId) !== sessionRecord || sessionRecord.isDeletingSession) {
       return;
