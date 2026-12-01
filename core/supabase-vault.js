@@ -564,7 +564,7 @@ function readMasterDbForSessionValidation() {
   }
 }
 
-// --- baca metadata .owner.json dan validasi creds.json di dalam satu folder sesi ---
+// baca metadata .owner.json dan validasi ketat creds.json yang benar-benar registered
 function inspectSessionFolderState(folderPath) {
   let ownerMeta = null;
   const ownerPath = path.join(folderPath, '.owner.json');
@@ -582,7 +582,7 @@ function inspectSessionFolderState(folderPath) {
   if (fs.existsSync(credsPath)) {
     try {
       const creds = JSON.parse(fs.readFileSync(credsPath, 'utf-8'));
-      isRegistered = Boolean(creds && (creds.registered === true || creds.me?.id));
+      isRegistered = Boolean(creds && creds.registered === true && creds.me?.id);
       credsPhone = String(creds?.me?.id || '').split(':')[0].split('@')[0].replace(/\D/g, '');
     } catch {
       isRegistered = false;
@@ -598,7 +598,7 @@ function inspectSessionFolderState(folderPath) {
       if (st.mtimeMs > latestMtimeMs) latestMtimeMs = st.mtimeMs;
     }
   } catch {
-    // --- abaikan error baca stat file sementara ---
+    // abaikan error baca stat file sementara
   }
 
   return { ownerMeta, isRegistered, credsPhone, latestMtimeMs };
@@ -710,13 +710,17 @@ export function pruneStaleAndOrphanSessions(explicitActiveNames = null) {
   return { deletedCount: deletedFolders.length, deletedFolders, skipped: false };
 }
 
-// Kemas seluruh sesi terdaftar milik akun aktif menjadi zip terenkripsi aes-256-gcm
+// kemas seluruh sesi terdaftar milik akun aktif menjadi zip terenkripsi aes-256-gcm
 export async function syncSessionsToVaultNow(forceUpload = false) {
+  const effectiveForce = Boolean(forceUpload || syncSessionsToVaultNow._forceNext);
+  syncSessionsToVaultNow._forceNext = false;
+
   if (isRestoringFromVault || !getSupabaseVaultConfig().isEnabled) return false;
-  if (!forceUpload && isLocalDatabaseEmptyOrDefault()) return false;
+  if (!effectiveForce && isLocalDatabaseEmptyOrDefault()) return false;
 
   if (currentSessionsUploadPromise) {
     hasQueuedSessionsUpload = true;
+    if (effectiveForce) syncSessionsToVaultNow._forceNext = true;
     await currentSessionsUploadPromise.catch(() => {});
   }
 
@@ -741,9 +745,11 @@ export async function syncSessionsToVaultNow(forceUpload = false) {
         const info = inspectSessionFolderState(folderPath);
         if (!info.isRegistered) continue;
 
-        // Hanya ikutkan sesi milik akun yang masih terdaftar di database.json
         const ownerId = String(info.ownerMeta?.googleUserId || '').trim();
-        if (masterDb && ownerId && !usersMap[ownerId]) continue;
+        if (masterDb && ownerId) {
+          const ownerRec = usersMap[ownerId];
+          if (!ownerRec || ownerRec.sessionName === null) continue;
+        }
 
         for (const fileEntry of fs.readdirSync(folderPath, { withFileTypes: true })) {
           if (!fileEntry.isFile()) continue;
@@ -756,13 +762,12 @@ export async function syncSessionsToVaultNow(forceUpload = false) {
             if (stat.size <= 0 || stat.size > MAX_SESSION_FILE_BYTES) continue;
             zipEntries[`${folderName}/${fileName}`] = new Uint8Array(fs.readFileSync(fullFilePath));
           } catch {
-            // Lewati file sementara yang sedang ditulis baileys
+            // lewati file sementara yang sedang ditulis baileys
           }
         }
       }
 
-      // Jangan timpa arsip cloud dengan zip kosong saat belum pernah ada unggahan sesi valid
-      if (!forceUpload && Object.keys(zipEntries).length === 0 && !lastUploadedSessionsHash) {
+      if (!effectiveForce && Object.keys(zipEntries).length === 0 && !lastUploadedSessionsHash) {
         return false;
       }
 
@@ -773,7 +778,7 @@ export async function syncSessionsToVaultNow(forceUpload = false) {
       }
       const contentHash = hashDigest.digest('hex');
 
-      if (!forceUpload && contentHash === lastUploadedSessionsHash) {
+      if (!effectiveForce && contentHash === lastUploadedSessionsHash) {
         return false;
       }
 
@@ -793,7 +798,7 @@ export async function syncSessionsToVaultNow(forceUpload = false) {
       currentSessionsUploadPromise = null;
       if (hasQueuedSessionsUpload) {
         hasQueuedSessionsUpload = false;
-        scheduleSessionsVaultSync();
+        scheduleSessionsVaultSync(Boolean(syncSessionsToVaultNow._forceNext));
       }
     }
   })();
@@ -802,14 +807,15 @@ export async function syncSessionsToVaultNow(forceUpload = false) {
   return runJob;
 }
 
-// --- jadwalkan pembaruan arsip sesi terenkripsi setelah penghapusan akun atau logout ---
-export function scheduleSessionsVaultSync() {
+// jadwalkan pembaruan arsip sesi terenkripsi dengan opsi paksa saat logout atau hapus sesi
+export function scheduleSessionsVaultSync(forceUpload = false) {
   if (isRestoringFromVault || !getSupabaseVaultConfig().isEnabled) return;
+  if (forceUpload) syncSessionsToVaultNow._forceNext = true;
   if (sessionsDebounceTimer) clearTimeout(sessionsDebounceTimer);
   sessionsDebounceTimer = setTimeout(() => {
     sessionsDebounceTimer = null;
-    syncSessionsToVaultNow(false).catch(() => {});
-  }, SESSIONS_SYNC_DEBOUNCE_MS);
+    syncSessionsToVaultNow(Boolean(syncSessionsToVaultNow._forceNext)).catch(() => {});
+  }, forceUpload ? 1200 : SESSIONS_SYNC_DEBOUNCE_MS);
   sessionsDebounceTimer.unref();
 }
 
