@@ -656,8 +656,9 @@
 
       #xuMusicLyricsContainer {
         scroll-behavior: auto;
-        mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.9) 13%, #000000 24%, #000000 76%, rgba(0, 0, 0, 0.9) 87%, transparent 100%);
-        -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.9) 13%, #000000 24%, #000000 76%, rgba(0, 0, 0, 0.9) 87%, transparent 100%);
+        padding-top: 0.85rem !important;
+        mask-image: linear-gradient(to bottom, transparent 0%, #000000 5%, #000000 90%, transparent 100%);
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000000 5%, #000000 90%, transparent 100%);
       }
 
       .xu-lyric-row {
@@ -679,12 +680,12 @@
       }
       .xu-lyric-row.xu-lyric-past {
         opacity: 0.28;
-        transform: translate3d(0, -8px, 0) scale(0.92);
+        transform: translate3d(0, -6px, 0) scale(0.92);
         filter: blur(0.95px);
       }
       .xu-lyric-row.xu-lyric-future {
         opacity: 0.35;
-        transform: translate3d(0, 8px, 0) scale(0.93);
+        transform: translate3d(0, 6px, 0) scale(0.93);
         filter: blur(0.65px);
       }
       .xu-lyric-row.xu-lyric-near {
@@ -692,10 +693,10 @@
         filter: blur(0.3px);
       }
       .xu-lyric-row.xu-lyric-past.xu-lyric-near {
-        transform: translate3d(0, -3px, 0) scale(0.96);
+        transform: translate3d(0, -2px, 0) scale(0.96);
       }
       .xu-lyric-row.xu-lyric-future.xu-lyric-near {
-        transform: translate3d(0, 3px, 0) scale(0.96);
+        transform: translate3d(0, 2px, 0) scale(0.96);
       }
       .xu-lyric-row:hover:not(.xu-lyric-active) {
         opacity: 0.72;
@@ -2371,7 +2372,7 @@
     }
   }
 
-  // luncurkan baris lirik aktif tepat ke tengah container dengan animasi smooth-glide berbasis requestAnimationFrame
+  // luncurkan baris lirik aktif ke titik fokus atas-tengah dengan animasi smooth-glide berbasis requestAnimationFrame
   function smoothGlideLyricsToRow(containerEl, targetRowEl, instantJump = false) {
     if (!containerEl || !targetRowEl) return;
     if (lyricScrollRafId) {
@@ -2381,17 +2382,18 @@
 
     const containerRect = containerEl.getBoundingClientRect();
     const rowRect = targetRowEl.getBoundingClientRect();
-    const centerDelta = (rowRect.top + rowRect.height / 2) - (containerRect.top + containerRect.height / 2);
+    const focalPointY = containerRect.top + containerRect.height * 0.38;
+    const targetDelta = (rowRect.top + rowRect.height / 2) - focalPointY;
     const maxScroll = Math.max(0, containerEl.scrollHeight - containerEl.clientHeight);
     const startScroll = containerEl.scrollTop;
-    const endScroll = Math.max(0, Math.min(maxScroll, startScroll + centerDelta));
+    const endScroll = Math.max(0, Math.min(maxScroll, startScroll + targetDelta));
 
     if (instantJump || Math.abs(endScroll - startScroll) < 1.5) {
       containerEl.scrollTop = endScroll;
       return;
     }
 
-    const durationMs = 540;
+    const durationMs = 520;
     const startTimeMs = performance.now();
 
     const stepGlide = (nowMs) => {
@@ -2413,7 +2415,7 @@
     lyricScrollRafId = requestAnimationFrame(stepGlide);
   }
 
-  // render panel lirik sinematik dengan ruang tengah luas dan kedalaman fokus dinamis
+  // render panel lirik sinematik rapat ke atas dengan jarak antarbaris proporsional
   function renderLyricsPanel(withFadeIn = false) {
     const container = document.getElementById('xuMusicLyricsContainer');
     const transBtn = document.getElementById('xuMusicToggleTransBtn');
@@ -2465,13 +2467,13 @@
     aiBtn?.classList.add('hidden');
     const isSynced = currentLyricsData?.lyrics?.type === 'synced';
     const baseRowClass = isSynced
-      ? 'xu-lyric-row xu-lyric-future px-3 py-2.5 rounded-2xl text-[18px] sm:text-[21px] font-heading-modern font-extrabold tracking-tight'
-      : 'xu-lyric-row xu-lyric-plain px-3 py-2 text-[16px] sm:text-[18px] font-heading-modern font-bold tracking-tight';
+      ? 'xu-lyric-row xu-lyric-future px-3 py-1.5 rounded-2xl text-[17px] sm:text-[20px] font-heading-modern font-extrabold tracking-tight'
+      : 'xu-lyric-row xu-lyric-plain px-3 py-1.5 text-[16px] sm:text-[18px] font-heading-modern font-bold tracking-tight';
 
     const listHtml = lines.map((line, idx) => {
       const canSeek = typeof line.time === 'number' && line.time >= 0;
       const transHtml = musicState.showTranslation && line.translation
-        ? `<p class="xu-lyric-trans text-xs sm:text-[13px] mt-1.5 font-sans font-medium leading-snug">${escHtml(line.translation)}</p>`
+        ? `<p class="xu-lyric-trans text-xs sm:text-[13px] mt-1 font-sans font-medium leading-snug">${escHtml(line.translation)}</p>`
         : '';
       return `
         <div data-lyric-idx="${idx}" ${canSeek ? `onclick="window.XuCoreMusic.seekToSeconds(${line.time})"` : ''} class="${baseRowClass} ${canSeek ? 'cursor-pointer select-none' : ''}">
@@ -2481,7 +2483,7 @@
       `;
     }).join('');
 
-    container.innerHTML = `<div class="py-[36%] space-y-5 ${withFadeIn ? 'xu-lyrics-fade-in' : ''}">${listHtml}</div>`;
+    container.innerHTML = `<div class="pt-1 pb-24 space-y-3 ${withFadeIn ? 'xu-lyrics-fade-in' : ''}">${listHtml}</div>`;
   }
 
   // sinkronkan baris lirik aktif, efek depth of field past/near/future, dan smooth-glide tengah
