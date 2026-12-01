@@ -2415,12 +2415,17 @@
     lyricScrollRafId = requestAnimationFrame(stepGlide);
   }
 
-  // render panel lirik sinematik rapat ke atas dengan jarak antarbaris proporsional
+  // render panel lirik dengan ukuran teks lebih besar dan reset scroll instan ke paling atas saat lagu berganti
   function renderLyricsPanel(withFadeIn = false) {
     const container = document.getElementById('xuMusicLyricsContainer');
     const transBtn = document.getElementById('xuMusicToggleTransBtn');
     const aiBtn = document.getElementById('xuMusicAiTranscribeBtn');
     if (!container) return;
+
+    const currentVid = String(musicState.currentTrack?.videoId || '');
+    const prevRenderedVid = container.getAttribute('data-lyrics-vid') || '';
+    const isTrackChanged = currentVid !== prevRenderedVid;
+    const hasPendingTopReset = container.getAttribute('data-pending-top-reset') === '1';
 
     if (transBtn) {
       transBtn.textContent = musicState.showTranslation ? 'Terjemahan: ON' : 'Terjemahan: OFF';
@@ -2429,9 +2434,24 @@
         : 'px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 font-semibold text-[11px] transition-colors';
     }
 
+    if (isTrackChanged || withFadeIn || isLoadingLyrics || !musicState.currentTrack) {
+      if (lyricScrollDebounceTimer) {
+        clearTimeout(lyricScrollDebounceTimer);
+        lyricScrollDebounceTimer = null;
+      }
+      if (lyricScrollRafId) {
+        cancelAnimationFrame(lyricScrollRafId);
+        lyricScrollRafId = null;
+      }
+      userLyricScrollPauseUntilMs = 0;
+      container.setAttribute('data-lyrics-vid', currentVid);
+    }
+
     if (!musicState.currentTrack) {
       aiBtn?.classList.add('hidden');
       container.innerHTML = '<div class="h-full flex items-center justify-center"><p class="text-xs font-mono-code text-slate-500">Putar lagu terlebih dahulu untuk melihat lirik.</p></div>';
+      container.scrollTop = 0;
+      container.removeAttribute('data-pending-top-reset');
       return;
     }
 
@@ -2447,6 +2467,8 @@
           <p class="text-xs font-mono-code text-slate-400">Memuat lirik sinkron...</p>
         </div>
       `;
+      container.scrollTop = 0;
+      container.setAttribute('data-pending-top-reset', '1');
       return;
     }
 
@@ -2461,19 +2483,21 @@
           </button>
         </div>
       `;
+      container.scrollTop = 0;
+      container.removeAttribute('data-pending-top-reset');
       return;
     }
 
     aiBtn?.classList.add('hidden');
     const isSynced = currentLyricsData?.lyrics?.type === 'synced';
     const baseRowClass = isSynced
-      ? 'xu-lyric-row xu-lyric-future px-3 py-1.5 rounded-2xl text-[17px] sm:text-[20px] font-heading-modern font-extrabold tracking-tight'
-      : 'xu-lyric-row xu-lyric-plain px-3 py-1.5 text-[16px] sm:text-[18px] font-heading-modern font-bold tracking-tight';
+      ? 'xu-lyric-row xu-lyric-future px-3 py-1.5 rounded-2xl text-[20px] sm:text-[23px] font-heading-modern font-extrabold tracking-tight'
+      : 'xu-lyric-row xu-lyric-plain px-3 py-1.5 text-[18px] sm:text-[21px] font-heading-modern font-bold tracking-tight';
 
     const listHtml = lines.map((line, idx) => {
       const canSeek = typeof line.time === 'number' && line.time >= 0;
       const transHtml = musicState.showTranslation && line.translation
-        ? `<p class="xu-lyric-trans text-xs sm:text-[13px] mt-1 font-sans font-medium leading-snug">${escHtml(line.translation)}</p>`
+        ? `<p class="xu-lyric-trans text-[13px] sm:text-[14px] mt-1 font-sans font-medium leading-snug">${escHtml(line.translation)}</p>`
         : '';
       return `
         <div data-lyric-idx="${idx}" ${canSeek ? `onclick="window.XuCoreMusic.seekToSeconds(${line.time})"` : ''} class="${baseRowClass} ${canSeek ? 'cursor-pointer select-none' : ''}">
@@ -2483,12 +2507,37 @@
       `;
     }).join('');
 
-    container.innerHTML = `<div class="pt-1 pb-24 space-y-3 ${withFadeIn ? 'xu-lyrics-fade-in' : ''}">${listHtml}</div>`;
+    container.innerHTML = `<div class="pt-1 pb-24 space-y-3.5 ${withFadeIn ? 'xu-lyrics-fade-in' : ''}">${listHtml}</div>`;
+
+    // paksa scroll kembali ke paling atas segera setelah lirik lagu baru dirender
+    if (isTrackChanged || withFadeIn || hasPendingTopReset) {
+      if (container.offsetParent !== null) {
+        container.scrollTop = 0;
+        container.removeAttribute('data-pending-top-reset');
+        requestAnimationFrame(() => {
+          if (activeLyricIndex <= 0 || !isSynced) {
+            container.scrollTop = 0;
+          }
+        });
+      } else {
+        container.setAttribute('data-pending-top-reset', '1');
+      }
+    }
   }
 
-  // sinkronkan baris lirik aktif, efek depth of field past/near/future, dan smooth-glide tengah
+  // sinkronkan baris lirik aktif, depth of field, dan paksa posisi paling atas saat intro lagu baru
   function syncActiveLyricHighlight(currentSec, { forceApply = false, instantJump = false } = {}) {
-    if (currentLyricsData?.lyrics?.type !== 'synced') return;
+    const container = document.getElementById('xuMusicLyricsContainer');
+    if (!container) return;
+
+    if (currentLyricsData?.lyrics?.type !== 'synced') {
+      if (instantJump && activeDrawerTab === 'lyrics' && isDrawerOpen && container.getAttribute('data-pending-top-reset') === '1') {
+        container.scrollTop = 0;
+        container.removeAttribute('data-pending-top-reset');
+      }
+      return;
+    }
+
     const lines = currentLyricsData.lyrics.lines || [];
     if (lines.length === 0) return;
 
@@ -2500,9 +2549,6 @@
 
     if (!forceApply && nextIdx === activeLyricIndex) return;
     activeLyricIndex = nextIdx;
-
-    const container = document.getElementById('xuMusicLyricsContainer');
-    if (!container) return;
 
     let activeRowEl = null;
     container.querySelectorAll('.xu-lyric-row').forEach((row) => {
@@ -2521,7 +2567,26 @@
       if (isCurrent) activeRowEl = row;
     });
 
-    if (!activeRowEl || activeDrawerTab !== 'lyrics' || !isDrawerOpen) return;
+    if (activeDrawerTab !== 'lyrics' || !isDrawerOpen) return;
+
+    // kembalikan langsung ke lirik baris teratas jika lagu masih berada di intro sebelum baris pertama aktif
+    if (!activeRowEl) {
+      if (instantJump || forceApply) {
+        if (lyricScrollDebounceTimer) clearTimeout(lyricScrollDebounceTimer);
+        if (lyricScrollRafId) {
+          cancelAnimationFrame(lyricScrollRafId);
+          lyricScrollRafId = null;
+        }
+        container.scrollTop = 0;
+        container.removeAttribute('data-pending-top-reset');
+        requestAnimationFrame(() => {
+          if (activeLyricIndex === -1) container.scrollTop = 0;
+        });
+      }
+      return;
+    }
+
+    container.removeAttribute('data-pending-top-reset');
 
     if (instantJump) {
       if (lyricScrollDebounceTimer) clearTimeout(lyricScrollDebounceTimer);
