@@ -8792,52 +8792,118 @@ socketClient.on('plugin:error', (payload) => {
   pushRuntimeErrorToInspector(payload);
 });
 
-// aktifkan efek click spark 8 percikan radial di seluruh area layar
+// aktifkan efek click spark berbasis canvas 60-120fps tanpa delay dom di seluruh layar
 function initGlobalViewportClickSpark() {
   if (window._xuGlobalClickSparkBound) return;
   window._xuGlobalClickSparkBound = true;
 
-  const sparkAngles = [0, 45, 90, 135, 180, 225, 270, 315];
+  const SPARK_COUNT = 8;
+  const SPARK_SIZE = 11;
+  const SPARK_START_OFFSET = 2;
+  const SPARK_TRAVEL_RADIUS = 22;
+  const SPARK_DURATION_MS = 380;
+  const SPARK_LINE_WIDTH = 2;
+  const SPARK_ANGLES = Array.from({ length: SPARK_COUNT }, (_, idx) => (2 * Math.PI * idx) / SPARK_COUNT);
+
+  const canvas = document.createElement('canvas');
+  canvas.id = 'xuClickSparkCanvas';
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483647;';
+  document.body.appendChild(canvas);
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  let viewportWidth = 0;
+  let viewportHeight = 0;
+  let rafId = null;
+  const activeBursts = [];
+
+  // sesuaikan resolusi canvas dengan kepadatan piksel layar agar percikan tetap tajam
+  const syncCanvasSize = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewportWidth = window.innerWidth;
+    viewportHeight = window.innerHeight;
+    canvas.width = Math.round(viewportWidth * dpr);
+    canvas.height = Math.round(viewportHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+
+  syncCanvasSize();
+  window.addEventListener('resize', syncCanvasSize, { passive: true });
+
+  // gambar seluruh percikan aktif dengan kurva ease-out mulus hingga menyusut jadi titik
+  const renderSparksFrame = (nowMs) => {
+    ctx.clearRect(0, 0, viewportWidth, viewportHeight);
+    ctx.lineWidth = SPARK_LINE_WIDTH;
+    ctx.lineCap = 'round';
+
+    for (let b = activeBursts.length - 1; b >= 0; b -= 1) {
+      const burst = activeBursts[b];
+      const elapsed = nowMs - burst.startTime;
+
+      if (elapsed >= SPARK_DURATION_MS) {
+        activeBursts.splice(b, 1);
+        continue;
+      }
+
+      const progress = Math.max(0, elapsed / SPARK_DURATION_MS);
+      const eased = progress * (2 - progress);
+      const innerDist = SPARK_START_OFFSET + eased * SPARK_TRAVEL_RADIUS;
+      const rayLength = Math.max(0.2, SPARK_SIZE * (1 - eased));
+      const alpha = progress < 0.55 ? 1 : Math.max(0, 1 - (progress - 0.55) / 0.45);
+
+      ctx.strokeStyle = burst.color;
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+
+      for (let i = 0; i < SPARK_ANGLES.length; i += 1) {
+        const cosA = Math.cos(SPARK_ANGLES[i]);
+        const sinA = Math.sin(SPARK_ANGLES[i]);
+        const x1 = burst.x + innerDist * cosA;
+        const y1 = burst.y + innerDist * sinA;
+        const x2 = burst.x + (innerDist + rayLength) * cosA;
+        const y2 = burst.y + (innerDist + rayLength) * sinA;
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+      }
+
+      ctx.stroke();
+    }
+
+    ctx.globalAlpha = 1;
+
+    if (activeBursts.length > 0) {
+      rafId = requestAnimationFrame(renderSparksFrame);
+    } else {
+      rafId = null;
+    }
+  };
 
   window.addEventListener('pointerdown', (e) => {
-    // abaikan klik mouse selain tombol kiri utama
+    // abaikan tombol mouse selain klik kiri utama
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
-    // hormati preferensi pengurangan animasi pada perangkat
+    // hormati preferensi pengurangan animasi pada perangkat pengguna
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
     }
 
-    // buat wadah click spark tepat di koordinat kursor atau sentuhan
-    const sparkWrap = document.createElement('span');
-    sparkWrap.className = 'xu-click-spark';
-    sparkWrap.setAttribute('aria-hidden', 'true');
-    sparkWrap.style.left = `${e.clientX}px`;
-    sparkWrap.style.top = `${e.clientY}px`;
+    // baca warna tema secara instan dari atribut data-theme tanpa memicu style flush
+    const isLightTheme = document.documentElement.getAttribute('data-theme') === 'light';
+    const nowMs = performance.now();
 
-    // bangun 8 garis percikan melingkar 45 derajat
-    for (let i = 0; i < sparkAngles.length; i += 1) {
-      const rayEl = document.createElement('i');
-      rayEl.className = 'xu-click-spark-ray';
-      rayEl.style.setProperty('--spark-angle', `${sparkAngles[i]}deg`);
-      sparkWrap.appendChild(rayEl);
+    activeBursts.push({
+      x: e.clientX,
+      y: e.clientY,
+      startTime: nowMs,
+      color: isLightTheme ? '#09090b' : '#ffffff'
+    });
+
+    // gambar frame pertama seketika saat jari menyentuh layar agar nol delay
+    if (rafId === null) {
+      renderSparksFrame(nowMs);
     }
-
-    document.body.appendChild(sparkWrap);
-
-    // hapus elemen dari dom begitu animasi berakhir agar memori tetap ringan
-    let isRemoved = false;
-    const removeSpark = () => {
-      if (isRemoved) return;
-      isRemoved = true;
-      sparkWrap.remove();
-    };
-
-    const lastRay = sparkWrap.lastElementChild;
-    if (lastRay) {
-      lastRay.addEventListener('animationend', removeSpark, { once: true });
-    }
-    setTimeout(removeSpark, 480);
   }, { capture: true, passive: true });
 }
 
