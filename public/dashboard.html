@@ -726,7 +726,17 @@
       color: #7dd3fc !important;
     }
 
-    /* --- isolasi penuh modul xu core music agar tetap nyaman dibaca saat mode terang --- */
+    /* isolasi penuh variabel dan warna modul xu core music agar tetap tajam saat mode terang */
+    :root[data-theme="light"] #xuCoreMusicRoot {
+      --accent-main: #ffffff;
+      --accent-hover: #e4e4e7;
+      --accent-ink: #09090b;
+      --accent-soft: rgba(255, 255, 255, 0.12);
+      --accent-border: rgba(255, 255, 255, 0.24);
+      --accent-glow: rgba(255, 255, 255, 0.32);
+      color: #f8fafc;
+    }
+
     :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-slate-950"] {
       background-color: #020617 !important;
     }
@@ -735,24 +745,84 @@
       background-color: #0f172a !important;
     }
 
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-slate-800"] {
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-slate-800"]:not([class*="bg-slate-900"]):not([class*="bg-slate-950"]),
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="hover:bg-slate-800"]:hover {
       background-color: #1e293b !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-emerald-500/"] {
+      background-color: rgba(16, 185, 129, 0.2) !important;
+      border-color: rgba(52, 211, 153, 0.4) !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-rose-500/"] {
+      background-color: rgba(244, 63, 94, 0.18) !important;
+      border-color: rgba(244, 63, 94, 0.35) !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-violet-500/"] {
+      background-color: rgba(139, 92, 246, 0.2) !important;
+      border-color: rgba(139, 92, 246, 0.4) !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="border-slate-800"] {
+      border-color: rgba(30, 41, 59, 0.9) !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="border-slate-700"] {
+      border-color: rgba(51, 65, 85, 0.9) !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot .accent-border {
+      border-color: rgba(255, 255, 255, 0.24) !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot .accent-soft-bg {
+      background-color: rgba(255, 255, 255, 0.12) !important;
     }
 
     :root[data-theme="light"] #xuCoreMusicRoot .text-white,
     :root[data-theme="light"] #xuCoreMusicRoot .text-slate-100,
-    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-200 {
+    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-200,
+    :root[data-theme="light"] #xuCoreMusicRoot .accent-text {
       color: #f8fafc !important;
     }
 
-    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-300,
+    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-300 {
+      color: #cbd5e1 !important;
+    }
+
     :root[data-theme="light"] #xuCoreMusicRoot .text-slate-400 {
       color: #94a3b8 !important;
     }
 
-    :root[data-theme="light"] #xuCoreMusicRoot .accent-bg,
-    :root[data-theme="light"] #xuCoreMusicRoot .accent-bg * {
+    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-500 {
+      color: #64748b !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="text-emerald-"] {
+      color: #34d399 !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="text-rose-"] {
+      color: #fb7185 !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot [class*="text-violet-"] {
+      color: #c4b5fd !important;
+    }
+
+    /* pastikan tombol aksen putih selalu memakai teks dan ikon gelap dengan spesifisitas lebih tinggi */
+    :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg {
       background-color: #ffffff !important;
+      color: #09090b !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg:hover {
+      background-color: #e4e4e7 !important;
+    }
+
+    :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg * {
       color: #09090b !important;
     }
 
