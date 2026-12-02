@@ -817,34 +817,47 @@
     :root[data-theme="light"] #themeToggleBtn .theme-icon-sun { display: block; }
     :root[data-theme="light"] #themeToggleBtn .theme-icon-moon { display: none; }
 
-    /* animasi lingkaran neo-brutalism membesar dan memudar */
-    @keyframes neoBrutalViewportRipple {
+    /* animasi garis click spark memancar keluar lalu menyusut menjadi titik */
+    @keyframes xuClickSparkShoot {
       0% {
-        transform: translate(-50%, -50%) scale(0.15);
+        transform: rotate(var(--spark-angle)) translateX(2px) scaleX(1);
         opacity: 1;
       }
-      65% {
-        opacity: 0.92;
+      55% {
+        transform: rotate(var(--spark-angle)) translateX(13px) scaleX(0.42);
+        opacity: 0.9;
+      }
+      85% {
+        transform: rotate(var(--spark-angle)) translateX(18px) scaleX(0.18);
+        opacity: 0.55;
       }
       100% {
-        transform: translate(-50%, -50%) scale(1.85);
+        transform: rotate(var(--spark-angle)) translateX(20px) scaleX(0.05);
         opacity: 0;
       }
     }
 
-    /* gaya lingkaran biru kontras tinggi dengan garis luar dan bayangan hitam tegas tanpa blur */
-    .neo-brutal-viewport-ripple {
+    /* wadah titik pusat efek click spark di koordinat sentuhan */
+    .xu-click-spark {
       position: fixed;
-      width: 44px;
-      height: 44px;
-      border-radius: 9999px;
-      background-color: #3b82f6;
-      border: 3px solid #000000;
-      box-shadow: 3px 3px 0px #000000;
+      width: 0;
+      height: 0;
       pointer-events: none;
       z-index: 2147483647;
+    }
+
+    /* satu garis percikan radial yang berotasi dari titik pusat sentuhan */
+    .xu-click-spark-ray {
+      position: absolute;
+      left: 0;
+      top: -1px;
+      width: 11px;
+      height: 2px;
+      border-radius: 2px;
+      background-color: var(--ink-primary, #ffffff);
+      transform-origin: left center;
       will-change: transform, opacity;
-      animation: neoBrutalViewportRipple 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: xuClickSparkShoot 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     ::-webkit-scrollbar { width: 5px; height: 5px; }

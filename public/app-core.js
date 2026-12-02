@@ -8792,38 +8792,52 @@ socketClient.on('plugin:error', (payload) => {
   pushRuntimeErrorToInspector(payload);
 });
 
-// aktifkan efek lingkaran sentuhan neo-brutalism di seluruh area layar
-function initGlobalViewportNeoRipple() {
-  if (window._xuGlobalViewportRippleBound) return;
-  window._xuGlobalViewportRippleBound = true;
+// aktifkan efek click spark 8 percikan radial di seluruh area layar
+function initGlobalViewportClickSpark() {
+  if (window._xuGlobalClickSparkBound) return;
+  window._xuGlobalClickSparkBound = true;
+
+  const sparkAngles = [0, 45, 90, 135, 180, 225, 270, 315];
 
   window.addEventListener('pointerdown', (e) => {
-    // abaikan klik kanan atau tombol mouse selain klik kiri utama
+    // abaikan klik mouse selain tombol kiri utama
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
-    // hormati pengaturan pengurangan animasi pada perangkat pengguna
+    // hormati preferensi pengurangan animasi pada perangkat
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
     }
 
-    // buat lingkaran tepat di titik koordinat kursor atau sentuhan layar
-    const rippleEl = document.createElement('span');
-    rippleEl.className = 'neo-brutal-viewport-ripple';
-    rippleEl.setAttribute('aria-hidden', 'true');
-    rippleEl.style.left = `${e.clientX}px`;
-    rippleEl.style.top = `${e.clientY}px`;
-    document.body.appendChild(rippleEl);
+    // buat wadah click spark tepat di koordinat kursor atau sentuhan
+    const sparkWrap = document.createElement('span');
+    sparkWrap.className = 'xu-click-spark';
+    sparkWrap.setAttribute('aria-hidden', 'true');
+    sparkWrap.style.left = `${e.clientX}px`;
+    sparkWrap.style.top = `${e.clientY}px`;
+
+    // bangun 8 garis percikan melingkar 45 derajat
+    for (let i = 0; i < sparkAngles.length; i += 1) {
+      const rayEl = document.createElement('i');
+      rayEl.className = 'xu-click-spark-ray';
+      rayEl.style.setProperty('--spark-angle', `${sparkAngles[i]}deg`);
+      sparkWrap.appendChild(rayEl);
+    }
+
+    document.body.appendChild(sparkWrap);
 
     // hapus elemen dari dom begitu animasi berakhir agar memori tetap ringan
     let isRemoved = false;
-    const cleanupRipple = () => {
+    const removeSpark = () => {
       if (isRemoved) return;
       isRemoved = true;
-      rippleEl.remove();
+      sparkWrap.remove();
     };
 
-    rippleEl.addEventListener('animationend', cleanupRipple, { once: true });
-    setTimeout(cleanupRipple, 500);
+    const lastRay = sparkWrap.lastElementChild;
+    if (lastRay) {
+      lastRay.addEventListener('animationend', removeSpark, { once: true });
+    }
+    setTimeout(removeSpark, 480);
   }, { capture: true, passive: true });
 }
 
@@ -8842,8 +8856,8 @@ function initXuCoreUnifiedPage(requestedPage) {
     });
 
     setupGlobalHotkeys();
-    // jalankan efek sentuhan klik neo-brutalism pada seluruh viewport
-    initGlobalViewportNeoRipple();
+    // jalankan efek click spark minimalis di seluruh viewport
+    initGlobalViewportClickSpark();
 
     if (!uptimeTickInterval) {
       uptimeTickInterval = setInterval(() => {
