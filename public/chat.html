@@ -336,7 +336,7 @@
       display: none !important;
     }
 
-    /* animasi cahaya orbit huruf x berbasis gpu transform tanpa beban main thread */
+    /* animasi cahaya orbit huruf xu berbasis gpu transform tanpa beban main thread */
     @keyframes xuSplashGpuSpin {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
@@ -379,28 +379,28 @@
       pointer-events: none;
     }
 
-    .xu-splash-x-box {
+    .xu-splash-xu-box {
       position: relative;
-      width: 68px;
-      height: 68px;
+      width: 118px;
+      height: 64px;
     }
 
-    .xu-splash-x-aura {
+    .xu-splash-xu-aura {
       position: absolute;
-      inset: -14px;
+      inset: -18px -22px;
       border-radius: 9999px;
-      background: radial-gradient(circle, rgba(255, 255, 255, 0.14) 0%, transparent 68%);
+      background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.14) 0%, transparent 68%);
       pointer-events: none;
     }
 
-    .xu-splash-x-svg {
+    .xu-splash-xu-svg {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
     }
 
-    .xu-splash-x-base {
+    .xu-splash-xu-base {
       fill: rgba(255, 255, 255, 0.03);
       stroke: rgba(255, 255, 255, 0.2);
       stroke-width: 2.2;
@@ -408,32 +408,37 @@
       stroke-linecap: round;
     }
 
-    /* masker garis kontur huruf x untuk sorotan cahaya berputar di gpu */
-    .xu-splash-x-ring-mask {
+    /* masker kontur ganda huruf x dan u untuk sorotan cahaya berputar di gpu */
+    .xu-splash-xu-ring-mask {
       position: absolute;
       inset: 0;
       overflow: hidden;
-      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.8' stroke-linejoin='round' stroke-linecap='round' d='M11 12 H25 L32 22 L39 12 H53 L39 32 L53 52 H39 L32 42 L25 52 H11 L25 32 Z'/%3E%3C/svg%3E");
-      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.8' stroke-linejoin='round' stroke-linecap='round' d='M11 12 H25 L32 22 L39 12 H53 L39 32 L53 52 H39 L32 42 L25 52 H11 L25 32 Z'/%3E%3C/svg%3E");
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 118 64'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.7' stroke-linejoin='round' stroke-linecap='round' d='M10 12 H24 L31 22 L38 12 H52 L38 32 L52 52 H38 L31 42 L24 52 H10 L24 32 Z M66 12 V31 A21 21 0 0 0 108 31 V12 H95 V31 A8 8 0 0 1 79 31 V12 Z'/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 118 64'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.7' stroke-linejoin='round' stroke-linecap='round' d='M10 12 H24 L31 22 L38 12 H52 L38 32 L52 52 H38 L31 42 L24 52 H10 L24 32 Z M66 12 V31 A21 21 0 0 0 108 31 V12 H95 V31 A8 8 0 0 1 79 31 V12 Z'/%3E%3C/svg%3E");
       -webkit-mask-size: 100% 100%;
       mask-size: 100% 100%;
       -webkit-mask-repeat: no-repeat;
       mask-repeat: no-repeat;
     }
 
-    .xu-splash-x-spinner {
+    .xu-splash-xu-spinner {
       position: absolute;
-      inset: -40%;
+      top: 50%;
+      left: 50%;
+      width: 176px;
+      height: 176px;
+      margin-left: -88px;
+      margin-top: -88px;
       background: conic-gradient(
         from 0deg,
         transparent 0deg,
-        transparent 195deg,
-        rgba(255, 255, 255, 0.25) 255deg,
+        transparent 180deg,
+        rgba(255, 255, 255, 0.28) 250deg,
         #ffffff 335deg,
         transparent 360deg
       );
       will-change: transform;
-      animation: xuSplashGpuSpin 1.15s linear infinite;
+      animation: xuSplashGpuSpin 1.2s linear infinite;
     }
 
     /* efek kilau shimmer halus pada kartu skeleton beranda chat */
@@ -461,15 +466,16 @@
 </head>
 <body class="community-backdrop flex flex-col h-[100dvh] w-screen overflow-hidden selection:bg-slate-700 selection:text-white antialiased">
 
-  <!-- splash screen transisi halaman dengan sorotan cahaya gpu mengelilingi huruf x -->
+  <!-- splash screen transisi halaman dengan sorotan cahaya gpu mengelilingi huruf xu -->
   <div id="xuPageTransitionSplash" class="xu-page-splash" aria-hidden="true">
-    <div class="xu-splash-x-box">
-      <span class="xu-splash-x-aura"></span>
-      <svg class="xu-splash-x-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path class="xu-splash-x-base" d="M11 12 H25 L32 22 L39 12 H53 L39 32 L53 52 H39 L32 42 L25 52 H11 L25 32 Z" />
+    <div class="xu-splash-xu-box">
+      <span class="xu-splash-xu-aura"></span>
+      <svg class="xu-splash-xu-svg" viewBox="0 0 118 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path class="xu-splash-xu-base" d="M10 12 H24 L31 22 L38 12 H52 L38 32 L52 52 H38 L31 42 L24 52 H10 L24 32 Z" />
+        <path class="xu-splash-xu-base" d="M66 12 V31 A21 21 0 0 0 108 31 V12 H95 V31 A8 8 0 0 1 79 31 V12 Z" />
       </svg>
-      <div class="xu-splash-x-ring-mask">
-        <span class="xu-splash-x-spinner"></span>
+      <div class="xu-splash-xu-ring-mask">
+        <span class="xu-splash-xu-spinner"></span>
       </div>
     </div>
   </div>

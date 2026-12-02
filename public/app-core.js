@@ -395,13 +395,23 @@ function emitCommunityInitThrottled(forceNow = false) {
   socketClient.emit('community:init');
 }
 
-// kelola splash screen huruf x masuk dan keluar saat berpindah antarhalaman internal
+// kelola splash screen xu dengan failsafe otomatis bila navigasi dibatalkan pengguna
 function initSmoothPageTransitionSplash() {
   if (window._xuSplashTransitionBound) return;
   window._xuSplashTransitionBound = true;
 
   const splashEl = getEl('xuPageTransitionSplash');
+  let splashNavFailsafeTimer = null;
+
+  const clearFailsafeTimer = () => {
+    if (splashNavFailsafeTimer) {
+      clearTimeout(splashNavFailsafeTimer);
+      splashNavFailsafeTimer = null;
+    }
+  };
+
   const hideSplashSmoothly = () => {
+    clearFailsafeTimer();
     if (!splashEl) return;
     splashEl.classList.add('xu-splash-hidden');
   };
@@ -412,7 +422,7 @@ function initSmoothPageTransitionSplash() {
     }, 420);
   }
 
-  // tampilkan kembali splash sesaat sebelum pindah halaman internal agar nol kedip
+  // tampilkan splash saat pindah halaman internal dengan batas aman 3.5 detik
   document.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const linkEl = event.target instanceof Element ? event.target.closest('a[href]') : null;
@@ -433,7 +443,9 @@ function initSmoothPageTransitionSplash() {
 
     if (splashEl) {
       event.preventDefault();
+      clearFailsafeTimer();
       splashEl.classList.remove('xu-splash-hidden');
+      splashNavFailsafeTimer = setTimeout(hideSplashSmoothly, 3500);
       setTimeout(() => {
         window.location.href = targetUrl.href;
       }, 170);
@@ -441,8 +453,11 @@ function initSmoothPageTransitionSplash() {
   });
 
   window.addEventListener('pageshow', (event) => {
+    clearFailsafeTimer();
     if (event.persisted) hideSplashSmoothly();
   });
+
+  window.addEventListener('pagehide', clearFailsafeTimer);
 }
 
 // sinkronkan identitas profil ke header, tab profil, dan simpan ke boot hint lokal
@@ -782,7 +797,7 @@ function setupBroadcastTemplatePreviewListener() {
   updateBroadcastLivePreview();
 }
 
-// animasi teks brand xu core yang berhenti menggambar saat fase diam untuk hemat cpu saat scroll
+// animasi teks brand xu core dengan muat font sekali dan jeda penuh saat tab tersembunyi
 function initHeaderBrandTextCanvas(canvasEl, options) {
   if (!canvasEl || !canvasEl.getContext) return;
 
@@ -803,11 +818,19 @@ function initHeaderBrandTextCanvas(canvasEl, options) {
   let lastThemeAttr = document.documentElement.getAttribute('data-theme') || 'dark';
   let hasDrawnStaticHold = false;
   let lastOpacityStr = '1';
+  let rafId = null;
 
   const letterSpacing = 3;
   const brandText = 'XU CORE';
   const fontSize = options.fontSize || 27;
   const fontSpec = `700 ${fontSize}px Outfit, "Segoe UI", system-ui, sans-serif`;
+
+  // muat font outfit sekali di awal lalu picu gambar ulang begitu siap pada cold cache
+  if (document.fonts && typeof document.fonts.load === 'function') {
+    document.fonts.load(fontSpec).then(() => {
+      hasDrawnStaticHold = false;
+    }).catch(() => {});
+  }
 
   const timing = {
     textStart: 220,
@@ -864,13 +887,12 @@ function initHeaderBrandTextCanvas(canvasEl, options) {
 
   function animateLoop() {
     if (document.hidden) {
-      requestAnimationFrame(animateLoop);
+      rafId = null;
       return;
     }
 
     const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
-    const themeChanged = currentTheme !== lastThemeAttr;
-    if (themeChanged) {
+    if (currentTheme !== lastThemeAttr) {
       lastThemeAttr = currentTheme;
       brandInkColor = currentTheme === 'light' ? '#09090b' : '#fafafa';
       hasDrawnStaticHold = false;
@@ -893,10 +915,17 @@ function initHeaderBrandTextCanvas(canvasEl, options) {
       canvasEl.style.opacity = nextOpacityStr;
     }
 
-    requestAnimationFrame(animateLoop);
+    rafId = requestAnimationFrame(animateLoop);
   }
 
-  animateLoop();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && rafId === null) {
+      hasDrawnStaticHold = false;
+      rafId = requestAnimationFrame(animateLoop);
+    }
+  });
+
+  rafId = requestAnimationFrame(animateLoop);
 }
 
 // kompatibilitas sinkronisasi elemen profil lintas halaman
@@ -9072,7 +9101,7 @@ socketClient.on('plugin:error', (payload) => {
   pushRuntimeErrorToInspector(payload);
 });
 
-// aktifkan click spark 100 persen gpu compositor tanpa canvas raf dan tanpa layout reflow saat scroll
+// aktifkan click spark gpu compositor dengan sinkronisasi visualViewport presisi tanpa reflow saat sentuh
 function initGlobalViewportClickSpark() {
   if (window._xuGlobalClickSparkBound) return;
   window._xuGlobalClickSparkBound = true;
@@ -9089,21 +9118,36 @@ function initGlobalViewportClickSpark() {
   anchor.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;overflow:visible;pointer-events:none;z-index:2147483647;';
   document.documentElement.appendChild(anchor);
 
-  // simpan offset jangkar di luar pointerdown agar tidak pernah memicu forced layout saat scroll
+  // perbarui offset jangkar secara tergabung per frame agar akurat terhadap address bar chrome mobile
   let anchorOffsetX = 0;
   let anchorOffsetY = 0;
-  const syncAnchorOffset = () => {
+  let isOffsetSyncQueued = false;
+
+  const syncAnchorOffsetNow = () => {
+    isOffsetSyncQueued = false;
     const rect = anchor.getBoundingClientRect();
     anchorOffsetX = rect.left || 0;
     anchorOffsetY = rect.top || 0;
   };
-  syncAnchorOffset();
-  window.addEventListener('resize', syncAnchorOffset, { passive: true });
+
+  const scheduleAnchorOffsetSync = () => {
+    if (isOffsetSyncQueued) return;
+    isOffsetSyncQueued = true;
+    requestAnimationFrame(syncAnchorOffsetNow);
+  };
+
+  syncAnchorOffsetNow();
+  window.addEventListener('resize', scheduleAnchorOffsetSync, { passive: true });
+  window.addEventListener('orientationchange', () => setTimeout(scheduleAnchorOffsetSync, 120), { passive: true });
+  if ('onscrollend' in window) {
+    window.addEventListener('scrollend', scheduleAnchorOffsetSync, { passive: true });
+  }
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', syncAnchorOffset, { passive: true });
+    window.visualViewport.addEventListener('resize', scheduleAnchorOffsetSync, { passive: true });
+    window.visualViewport.addEventListener('scroll', scheduleAnchorOffsetSync, { passive: true });
   }
 
-  // bangun pool 6 wadah percikan sekali saja saat boot agar nol pembuatan dom saat disentuh
+  // bangun pool 6 wadah percikan sekali saat boot agar nol pembuatan dom saat disentuh
   const sparkPool = [];
   for (let p = 0; p < POOL_SIZE; p += 1) {
     const burstWrap = document.createElement('div');
