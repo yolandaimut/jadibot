@@ -893,10 +893,10 @@
     :root[data-theme="light"] #themeToggleBtn .theme-icon-sun { display: block; }
     :root[data-theme="light"] #themeToggleBtn .theme-icon-moon { display: none; }
 
-    /* animasi garis cahaya mengelilingi kontur luar monogram gabungan xu */
-    @keyframes xuMonogramTrace {
-      0% { stroke-dashoffset: 100; }
-      100% { stroke-dashoffset: 0; }
+    /* animasi cahaya orbit gpu pada kontur monogram gabungan xu anti-lag main thread */
+    @keyframes xuSplashGpuOrbit {
+      from { transform: rotate3d(0, 0, 1, 0deg); }
+      to { transform: rotate3d(0, 0, 1, 360deg); }
     }
 
     @keyframes xuSkeletonShimmer {
@@ -924,6 +924,7 @@
       align-items: center;
       justify-content: center;
       background-color: var(--bg-page, #09090b);
+      contain: layout style paint;
       opacity: 1;
       visibility: visible;
       will-change: opacity;
@@ -936,10 +937,11 @@
       pointer-events: none;
     }
 
+    /* wadah monogram rasio presisi 104:64 agar masker dan svg menyatu 1 banding 1 */
     .xu-splash-xu-box {
       position: relative;
-      width: 112px;
-      height: 68px;
+      width: 117px;
+      height: 72px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -954,10 +956,10 @@
     }
 
     .xu-splash-xu-svg {
-      position: relative;
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
-      overflow: visible;
     }
 
     /* garis dasar dan isi kaca tipis pada monogram xu */
@@ -969,28 +971,54 @@
       stroke-linecap: round;
     }
 
-    /* lapisan pendaran cahaya ringan tanpa filter drop-shadow */
-    .xu-splash-xu-halo {
-      fill: none;
-      stroke: rgba(255, 255, 255, 0.28);
-      stroke-width: 5.5;
-      stroke-linejoin: round;
-      stroke-linecap: round;
-      stroke-dasharray: 24 76;
-      stroke-dashoffset: 100;
-      animation: xuMonogramTrace 1.5s linear infinite;
+    /* lapisan pendaran halus bermasker kontur monogram xu */
+    .xu-splash-xu-halo-mask {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      opacity: 0.32;
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 64'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='5.2' stroke-linejoin='round' stroke-linecap='round' d='M10%2012H21L27.5%2023L34%2012H45L33%2032L39%2041Q44.5%2048%2050%2041V12H61V32A11%2010%200%200%200%2083%2032V12H94V32A22%2020%200%200%201%2072%2052H34L27.5%2041L21%2052H10L22%2032Z'/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 64'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='5.2' stroke-linejoin='round' stroke-linecap='round' d='M10%2012H21L27.5%2023L34%2012H45L33%2032L39%2041Q44.5%2048%2050%2041V12H61V32A11%2010%200%200%200%2083%2032V12H94V32A22%2020%200%200%201%2072%2052H34L27.5%2041L21%2052H10L22%2032Z'/%3E%3C/svg%3E");
+      -webkit-mask-size: 100% 100%;
+      mask-size: 100% 100%;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
     }
 
-    /* garis cahaya utama yang meluncur menyusuri tepi luar monogram xu */
-    .xu-splash-xu-beam {
-      fill: none;
-      stroke: #ffffff;
-      stroke-width: 2.3;
-      stroke-linejoin: round;
-      stroke-linecap: round;
-      stroke-dasharray: 24 76;
-      stroke-dashoffset: 100;
-      animation: xuMonogramTrace 1.5s linear infinite;
+    /* lapisan garis cahaya utama bermasker kontur monogram xu */
+    .xu-splash-xu-beam-mask {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 64'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.4' stroke-linejoin='round' stroke-linecap='round' d='M10%2012H21L27.5%2023L34%2012H45L33%2032L39%2041Q44.5%2048%2050%2041V12H61V32A11%2010%200%200%200%2083%2032V12H94V32A22%2020%200%200%201%2072%2052H34L27.5%2041L21%2052H10L22%2032Z'/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 64'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.4' stroke-linejoin='round' stroke-linecap='round' d='M10%2012H21L27.5%2023L34%2012H45L33%2032L39%2041Q44.5%2048%2050%2041V12H61V32A11%2010%200%200%200%2083%2032V12H94V32A22%2020%200%200%201%2072%2052H34L27.5%2041L21%2052H10L22%2032Z'/%3E%3C/svg%3E");
+      -webkit-mask-size: 100% 100%;
+      mask-size: 100% 100%;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+    }
+
+    /* sorotan cahaya murni gpu transform yang terus berputar mulus meski skrip sedang dimuat */
+    .xu-splash-xu-spinner {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 180px;
+      height: 180px;
+      margin-left: -90px;
+      margin-top: -90px;
+      background: conic-gradient(
+        from 0deg,
+        transparent 0deg,
+        transparent 215deg,
+        rgba(255, 255, 255, 0.18) 265deg,
+        rgba(255, 255, 255, 0.72) 318deg,
+        #ffffff 342deg,
+        rgba(255, 255, 255, 0.35) 354deg,
+        transparent 360deg
+      );
+      will-change: transform;
+      animation: xuSplashGpuOrbit 1.3s linear infinite;
     }
 
     :root[data-theme="light"] .xu-splash-xu-aura {
@@ -1002,12 +1030,17 @@
       stroke: rgba(9, 9, 11, 0.18);
     }
 
-    :root[data-theme="light"] .xu-splash-xu-halo {
-      stroke: rgba(9, 9, 11, 0.2);
-    }
-
-    :root[data-theme="light"] .xu-splash-xu-beam {
-      stroke: #09090b;
+    :root[data-theme="light"] .xu-splash-xu-spinner {
+      background: conic-gradient(
+        from 0deg,
+        transparent 0deg,
+        transparent 215deg,
+        rgba(9, 9, 11, 0.18) 265deg,
+        rgba(9, 9, 11, 0.72) 318deg,
+        #09090b 342deg,
+        rgba(9, 9, 11, 0.35) 354deg,
+        transparent 360deg
+      );
     }
 
     /* efek kilau shimmer halus pada skeleton */
@@ -1045,15 +1078,19 @@
 </head>
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
 
-  <!-- splash screen transisi halaman dengan monogram gabungan xu dan cahaya kontur luar -->
+  <!-- splash screen transisi halaman dengan monogram gabungan xu berbasis gpu compositor -->
   <div id="xuPageTransitionSplash" class="xu-page-splash" aria-hidden="true">
     <div class="xu-splash-xu-box">
       <span class="xu-splash-xu-aura"></span>
       <svg class="xu-splash-xu-svg" viewBox="0 0 104 64" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path class="xu-splash-xu-base" d="M 10 12 H 21 L 27.5 23 L 34 12 H 45 L 33 32 L 39 41 Q 44.5 48 50 41 V 12 H 61 V 32 A 11 10 0 0 0 83 32 V 12 H 94 V 32 A 22 20 0 0 1 72 52 H 34 L 27.5 41 L 21 52 H 10 L 22 32 Z" />
-        <path class="xu-splash-xu-halo" pathLength="100" d="M 10 12 H 21 L 27.5 23 L 34 12 H 45 L 33 32 L 39 41 Q 44.5 48 50 41 V 12 H 61 V 32 A 11 10 0 0 0 83 32 V 12 H 94 V 32 A 22 20 0 0 1 72 52 H 34 L 27.5 41 L 21 52 H 10 L 22 32 Z" />
-        <path class="xu-splash-xu-beam" pathLength="100" d="M 10 12 H 21 L 27.5 23 L 34 12 H 45 L 33 32 L 39 41 Q 44.5 48 50 41 V 12 H 61 V 32 A 11 10 0 0 0 83 32 V 12 H 94 V 32 A 22 20 0 0 1 72 52 H 34 L 27.5 41 L 21 52 H 10 L 22 32 Z" />
       </svg>
+      <div class="xu-splash-xu-halo-mask">
+        <span class="xu-splash-xu-spinner"></span>
+      </div>
+      <div class="xu-splash-xu-beam-mask">
+        <span class="xu-splash-xu-spinner"></span>
+      </div>
     </div>
   </div>
 
