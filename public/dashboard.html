@@ -921,7 +921,7 @@
       position: fixed;
       inset: 0;
       z-index: 99990;
-      background-color: var(--bg-page, #09090b);
+      background-color: #09090b;
       contain: layout style paint;
       opacity: 1;
       visibility: visible;
@@ -971,6 +971,7 @@
       width: 100%;
       height: 100%;
       display: block;
+      opacity: 0;
     }
 
     .xu-splash-xu-svg {
@@ -1077,7 +1078,7 @@
     </div>
   </div>
   <script>
-    // --- jalankan animasi kontur luar monogram xu di thread terpisah agar tetap 60fps ---
+    // --- jalankan animasi kontur luar monogram xu di thread terpisah tanpa blank frame ---
     (function () {
       var splashEl = document.getElementById('xuPageTransitionSplash');
       var canvasEl = document.getElementById('xuSplashCanvas');
@@ -1090,7 +1091,6 @@
       }
 
       try {
-        if (svgEl) svgEl.style.display = 'none';
         var pathD = pathEl.getAttribute('d') || '';
         var totalLen = typeof pathEl.getTotalLength === 'function' ? pathEl.getTotalLength() : 358;
         var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1143,9 +1143,11 @@
 
         splashWorker.onmessage = function (ev) {
           if (ev.data && ev.data.type === 'ready') {
+            canvasEl.style.opacity = '1';
             if (svgEl) svgEl.style.display = 'none';
             URL.revokeObjectURL(blobUrl);
           } else if (ev.data && ev.data.type === 'fail') {
+            canvasEl.style.opacity = '0';
             if (svgEl) svgEl.style.display = '';
             splashWorker.terminate();
             URL.revokeObjectURL(blobUrl);
@@ -1159,10 +1161,10 @@
 
         window._xuSplashWorkerCtl = {
           setActive: function (active, lightMode) {
-            try { splashWorker.postMessage({ type: 'state', active: Boolean(active), isLight: lightMode }); } catch {}
+            try { splashWorker.postMessage({ type: 'state', active: Boolean(active), isLight: lightMode }); } catch (e) {}
           }
         };
-      } catch {
+      } catch (err) {
         if (svgEl) svgEl.style.display = '';
       }
     })();
