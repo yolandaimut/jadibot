@@ -916,20 +916,25 @@
       }
     }
 
-    /* lapisan splash transisi layar penuh anti-flicker */
+    /* --- lapisan splash transisi layar penuh anti-flicker --- */
     .xu-page-splash {
       position: fixed;
       inset: 0;
       z-index: 99990;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       background-color: var(--bg-page, #09090b);
       contain: layout style paint;
       opacity: 1;
       visibility: visible;
       will-change: opacity;
-      transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), visibility 240ms ease;
+      transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 200ms ease;
+    }
+
+    :root[data-theme="light"] .xu-page-splash {
+      background-color: #f4f4f5;
+    }
+
+    .xu-page-splash.xu-splash-entering {
+      transition: opacity 110ms ease-out, visibility 110ms ease-out;
     }
 
     .xu-page-splash.xu-splash-hidden {
@@ -938,9 +943,13 @@
       pointer-events: none;
     }
 
-    /* wadah monogram rasio presisi 104:64 untuk kanvas worker dan svg fallback */
+    /* --- kunci posisi monogram di 50svh x 50vw agar tidak geser antar halaman --- */
     .xu-splash-xu-box {
-      position: relative;
+      position: absolute;
+      top: 50vh;
+      top: 50svh;
+      left: 50vw;
+      transform: translate3d(-50%, -50%, 0);
       width: 117px;
       height: 72px;
       display: flex;
@@ -1068,7 +1077,7 @@
     </div>
   </div>
   <script>
-    // jalankan animasi kontur luar monogram xu di thread terpisah agar tetap 60fps saat skrip dimuat
+    // --- jalankan animasi kontur luar monogram xu di thread terpisah agar tetap 60fps ---
     (function () {
       var splashEl = document.getElementById('xuPageTransitionSplash');
       var canvasEl = document.getElementById('xuSplashCanvas');
@@ -1081,20 +1090,19 @@
       }
 
       try {
+        if (svgEl) svgEl.style.display = 'none';
         var pathD = pathEl.getAttribute('d') || '';
         var totalLen = typeof pathEl.getTotalLength === 'function' ? pathEl.getTotalLength() : 358;
         var dpr = Math.min(window.devicePixelRatio || 1, 2);
         var isLight = document.documentElement.getAttribute('data-theme') === 'light';
 
         var workerSource = [
-          'var ctx=null,xuPath=null,totalLen=358,isLight=false,isActive=true,rafId=null,scaleX=1,scaleY=1,dpr=1;',
+          'var ctx=null,xuPath=null,totalLen=358,isLight=false,isActive=true,rafId=null;',
           'var reqFrame=self.requestAnimationFrame||function(cb){return setTimeout(cb,16);};',
           'var cancelFrame=self.cancelAnimationFrame||clearTimeout;',
           'function draw(){',
           '  if(!isActive||!ctx||!xuPath){rafId=null;return;}',
-          '  ctx.setTransform(dpr*scaleX,0,0,dpr*scaleY,0,0);',
           '  ctx.clearRect(0,0,104,64);',
-          '  ctx.lineJoin="round";ctx.lineCap="round";',
           '  ctx.setLineDash([]);',
           '  ctx.fillStyle=isLight?"rgba(9,9,11,0.04)":"rgba(255,255,255,0.035)";',
           '  ctx.fill(xuPath);',
@@ -1113,11 +1121,12 @@
           '  var m=ev.data||{};',
           '  if(m.type==="init"){',
           '    if(typeof Path2D==="undefined"){self.postMessage({type:"fail"});return;}',
-          '    var c=m.canvas;dpr=m.dpr||1;totalLen=m.totalLen||358;isLight=Boolean(m.isLight);',
+          '    var c=m.canvas;var dpr=m.dpr||1;totalLen=m.totalLen||358;isLight=Boolean(m.isLight);',
           '    c.width=Math.round(m.width*dpr);c.height=Math.round(m.height*dpr);',
-          '    scaleX=m.width/104;scaleY=m.height/64;',
           '    ctx=c.getContext("2d");xuPath=new Path2D(m.pathD);',
           '    if(!ctx){self.postMessage({type:"fail"});return;}',
+          '    ctx.setTransform(dpr*(m.width/104),0,0,dpr*(m.height/64),0,0);',
+          '    ctx.lineJoin="round";ctx.lineCap="round";',
           '    isActive=true;draw();self.postMessage({type:"ready"});',
           '  }else if(m.type==="state"){',
           '    isActive=Boolean(m.active);',
@@ -1137,6 +1146,7 @@
             if (svgEl) svgEl.style.display = 'none';
             URL.revokeObjectURL(blobUrl);
           } else if (ev.data && ev.data.type === 'fail') {
+            if (svgEl) svgEl.style.display = '';
             splashWorker.terminate();
             URL.revokeObjectURL(blobUrl);
           }
@@ -1149,10 +1159,12 @@
 
         window._xuSplashWorkerCtl = {
           setActive: function (active, lightMode) {
-            try { splashWorker.postMessage({ type: 'state', active: Boolean(active), isLight: lightMode }); } catch (e) {}
+            try { splashWorker.postMessage({ type: 'state', active: Boolean(active), isLight: lightMode }); } catch {}
           }
         };
-      } catch {}
+      } catch {
+        if (svgEl) svgEl.style.display = '';
+      }
     })();
   </script>
 

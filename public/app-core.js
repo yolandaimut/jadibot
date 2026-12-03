@@ -395,7 +395,7 @@ function emitCommunityInitThrottled(forceNow = false) {
   socketClient.emit('community:init');
 }
 
-// kelola splash screen xu beserta kontrol jeda otomatis pada web worker
+// --- kelola splash screen xu beserta kontrol jeda otomatis pada web worker ---
 function initSmoothPageTransitionSplash() {
   if (window._xuSplashTransitionBound) return;
   window._xuSplashTransitionBound = true;
@@ -418,10 +418,11 @@ function initSmoothPageTransitionSplash() {
   const hideSplashSmoothly = () => {
     clearFailsafeTimer();
     if (!splashEl) return;
+    splashEl.classList.remove('xu-splash-entering');
     splashEl.classList.add('xu-splash-hidden');
     workerPauseTimer = setTimeout(() => {
       if (window._xuSplashWorkerCtl) window._xuSplashWorkerCtl.setActive(false);
-    }, 280);
+    }, 240);
   };
 
   if (splashEl) {
@@ -430,7 +431,6 @@ function initSmoothPageTransitionSplash() {
     }, 340);
   }
 
-  // hidupkan kembali worker splash sesaat sebelum navigasi antarhalaman internal
   document.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const linkEl = event.target instanceof Element ? event.target.closest('a[href]') : null;
@@ -455,11 +455,12 @@ function initSmoothPageTransitionSplash() {
       const isLightDash = activePageName === 'dashboard' && document.documentElement.getAttribute('data-theme') === 'light';
       if (window._xuSplashWorkerCtl) window._xuSplashWorkerCtl.setActive(true, isLightDash);
       splashEl.style.setProperty('--xu-splash-delay', `-${Date.now() % 1400}ms`);
+      splashEl.classList.add('xu-splash-entering');
       splashEl.classList.remove('xu-splash-hidden');
       splashNavFailsafeTimer = setTimeout(hideSplashSmoothly, 3500);
       setTimeout(() => {
         window.location.href = targetUrl.href;
-      }, 110);
+      }, 130);
     }
   });
 
@@ -471,7 +472,7 @@ function initSmoothPageTransitionSplash() {
   window.addEventListener('pagehide', clearFailsafeTimer);
 }
 
-// sinkronkan identitas profil ke header, tab profil, dan simpan ke boot hint lokal
+// --- sinkronkan identitas profil ke header, tab profil, boot hint, dan modul musik ---
 function applyProfileIdentityToHeader(profileObj) {
   if (!profileObj) return;
   const resolvedName = String(profileObj.displayName || profileObj.fullName || profileObj.givenName || 'User').trim();
@@ -485,11 +486,16 @@ function applyProfileIdentityToHeader(profileObj) {
   if (typeof profileObj.handle === 'string') currentUserHandle = profileObj.handle;
   if (typeof profileObj.email === 'string' && profileObj.email) currentUserEmail = profileObj.email;
 
+  const resolvedUid = String(currentGoogleUserId || profileObj.userId || profileObj.googleId || '').trim();
   saveUiBootHint({
-    uid: currentGoogleUserId || profileObj.userId || profileObj.googleId || '',
+    uid: resolvedUid,
     displayName: resolvedName,
     avatarUrl: resolvedAvatar
   });
+
+  if (resolvedUid && window.XuCoreMusic && typeof window.XuCoreMusic.syncAccount === 'function') {
+    window.XuCoreMusic.syncAccount(resolvedUid);
+  }
 
   if (getEl('navGoogleAvatar')) getEl('navGoogleAvatar').src = resolvedAvatar;
   if (getEl('communityNavAvatar')) getEl('communityNavAvatar').src = resolvedAvatar;
@@ -808,7 +814,7 @@ function setupBroadcastTemplatePreviewListener() {
   updateBroadcastLivePreview();
 }
 
-// animasi teks brand xu core dengan muat font sekali dan jeda penuh saat tab tersembunyi
+// --- animasi teks brand xu core dengan penundaan loop sampai splash memudar ---
 function initHeaderBrandTextCanvas(canvasEl, options) {
   if (!canvasEl || !canvasEl.getContext) return;
 
@@ -836,7 +842,6 @@ function initHeaderBrandTextCanvas(canvasEl, options) {
   const fontSize = options.fontSize || 27;
   const fontSpec = `700 ${fontSize}px Outfit, "Segoe UI", system-ui, sans-serif`;
 
-  // muat font outfit sekali di awal lalu picu gambar ulang begitu siap pada cold cache
   if (document.fonts && typeof document.fonts.load === 'function') {
     document.fonts.load(fontSpec).then(() => {
       hasDrawnStaticHold = false;
@@ -936,7 +941,12 @@ function initHeaderBrandTextCanvas(canvasEl, options) {
     }
   });
 
-  rafId = requestAnimationFrame(animateLoop);
+  renderFrame(timing.animEnd);
+  setTimeout(() => {
+    if (!document.hidden && rafId === null) {
+      rafId = requestAnimationFrame(animateLoop);
+    }
+  }, 460);
 }
 
 // kompatibilitas sinkronisasi elemen profil lintas halaman
@@ -2510,10 +2520,16 @@ function triggerManualSessionSync() {
   showCyberToast('Sinkronisasi', 'Memuat ulang status sesi dan statistik...', 'info');
 }
 
-// keluar akun tanpa menghapus cache riwayat, hanya reset penanda akun terakhir
+// --- keluar akun, reset ui musik mengambang, tanpa menghapus cache musik 24 jam ---
 async function logoutGoogleAccount() {
   try {
     localStorage.removeItem(LAST_CHAT_CACHE_USER_KEY);
+    localStorage.removeItem(UI_BOOT_HINT_KEY);
+  } catch {}
+  try {
+    if (window.XuCoreMusic && typeof window.XuCoreMusic.clearPlaybackUiOnLogout === 'function') {
+      window.XuCoreMusic.clearPlaybackUiOnLogout();
+    }
   } catch {}
   try {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
