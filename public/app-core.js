@@ -395,83 +395,6 @@ function emitCommunityInitThrottled(forceNow = false) {
   socketClient.emit('community:init');
 }
 
-// --- kelola splash screen xu beserta kontrol jeda otomatis pada web worker ---
-function initSmoothPageTransitionSplash() {
-  if (window._xuSplashTransitionBound) return;
-  window._xuSplashTransitionBound = true;
-
-  const splashEl = getEl('xuPageTransitionSplash');
-  let splashNavFailsafeTimer = null;
-  let workerPauseTimer = null;
-
-  const clearFailsafeTimer = () => {
-    if (splashNavFailsafeTimer) {
-      clearTimeout(splashNavFailsafeTimer);
-      splashNavFailsafeTimer = null;
-    }
-    if (workerPauseTimer) {
-      clearTimeout(workerPauseTimer);
-      workerPauseTimer = null;
-    }
-  };
-
-  const hideSplashSmoothly = () => {
-    clearFailsafeTimer();
-    if (!splashEl) return;
-    splashEl.classList.remove('xu-splash-entering');
-    splashEl.classList.add('xu-splash-hidden');
-    workerPauseTimer = setTimeout(() => {
-      if (window._xuSplashWorkerCtl) window._xuSplashWorkerCtl.setActive(false);
-    }, 240);
-  };
-
-  if (splashEl) {
-    setTimeout(() => {
-      requestAnimationFrame(hideSplashSmoothly);
-    }, 340);
-  }
-
-  document.addEventListener('click', (event) => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const linkEl = event.target instanceof Element ? event.target.closest('a[href]') : null;
-    if (!linkEl) return;
-    if (linkEl.target === '_blank' || linkEl.hasAttribute('download')) return;
-
-    const rawHref = String(linkEl.getAttribute('href') || '').trim();
-    if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:') || rawHref.startsWith('mailto:')) return;
-
-    let targetUrl;
-    try {
-      targetUrl = new URL(linkEl.href, window.location.origin);
-    } catch {
-      return;
-    }
-    if (targetUrl.origin !== window.location.origin) return;
-    if (targetUrl.pathname === window.location.pathname && targetUrl.search === window.location.search) return;
-
-    if (splashEl) {
-      event.preventDefault();
-      clearFailsafeTimer();
-      const isLightDash = activePageName === 'dashboard' && document.documentElement.getAttribute('data-theme') === 'light';
-      if (window._xuSplashWorkerCtl) window._xuSplashWorkerCtl.setActive(true, isLightDash);
-      splashEl.style.setProperty('--xu-splash-delay', `-${Date.now() % 1400}ms`);
-      splashEl.classList.add('xu-splash-entering');
-      splashEl.classList.remove('xu-splash-hidden');
-      splashNavFailsafeTimer = setTimeout(hideSplashSmoothly, 3500);
-      setTimeout(() => {
-        window.location.href = targetUrl.href;
-      }, 130);
-    }
-  });
-
-  window.addEventListener('pageshow', (event) => {
-    clearFailsafeTimer();
-    if (event.persisted) hideSplashSmoothly();
-  });
-
-  window.addEventListener('pagehide', clearFailsafeTimer);
-}
-
 // --- sinkronkan identitas profil ke header, tab profil, boot hint, dan modul musik ---
 function applyProfileIdentityToHeader(profileObj) {
   if (!profileObj) return;
@@ -1688,14 +1611,14 @@ function applyGroupWelcomePreset(presetKey) {
   showCyberToast('Preset Welcome', 'Template pesan selamat datang diterapkan.', 'info');
 }
 
-// command palette (ctrl + k) dan hotkeys global
+// --- daftar aksi cepat command palette (ctrl + k) selaras rute /sewabot ---
 function getCommandPaletteActions() {
   const actions = [
-    { id: 'tab-dash', group: 'Navigasi', title: 'Buka Tab Dashboard', desc: 'Lihat metrik, koneksi WA, grafik & terminal CLI', run: () => switchWorkspaceTab('dashboard') },
+    { id: 'tab-dash', group: 'Navigasi', title: 'Buka Tab Home', desc: 'Lihat metrik, koneksi WA, grafik & terminal CLI', run: () => switchWorkspaceTab('dashboard') },
     { id: 'tab-manage', group: 'Navigasi', title: 'Buka Tab Kelola Bot & Config', desc: 'Auto-Reply, Pesan Sistem, Prefix, Menu, Limit & User', run: () => switchWorkspaceTab('manage') },
     { id: 'go-community', group: 'Komunitas', title: 'Buka Xu Core Community (/chat)', desc: 'Ruang live chat komunitas, stiker Supabase & reaksi emoji', run: () => { window.location.href = '/chat'; } },
     { id: 'open-profile', group: 'Akun', title: 'Buka Settings Profile', desc: 'Ubah nama akun, foto profil, atau tutup akun', run: () => openProfileSettingsModal() },
-    { id: 'open-wa-inbox', group: 'Live Chat', title: 'Buka WA Live Chat Inbox (Layar Penuh)', desc: 'Pantau dan balas pesan WhatsApp langsung dari browser', run: () => openLiveChatFullscreen('community') },
+    { id: 'open-wa-inbox', group: 'Live Chat', title: 'Buka WA Live Chat Inbox', desc: 'Pantau dan balas pesan WhatsApp langsung dari browser', run: () => openLiveChatFullscreen('community') },
     { id: 'tab-api', group: 'Navigasi', title: 'Buka Tab API Gateway & Webhook', desc: 'Kelola API Key, Webhook Forwarder & Delivery Logs', run: () => switchWorkspaceTab('gateway') }
   ];
 
@@ -1719,7 +1642,7 @@ function getCommandPaletteActions() {
     { id: 'restart-bot', group: 'Sesi WA', title: 'Soft Restart Koneksi Bot', desc: 'Hubungkan ulang sesi WhatsApp tanpa logout', run: () => triggerSoftRestartSession() },
     { id: 'clear-prekeys', group: 'Sesi WA', title: 'Bersihkan Cache Sesi (Clear Pre-Keys)', desc: 'Ringankan sesi tanpa menghapus creds.json', run: () => triggerClearPreKeys() },
     { id: 'theme-toggle', group: 'Tema', title: 'Ganti Tema Monokrom (Hitam / Putih)', desc: 'Beralih antara mode gelap dan terang dengan animasi', run: () => { if (typeof window.toggleMonochromeTheme === 'function') window.toggleMonochromeTheme(); } },
-    { id: 'go-pricing', group: 'Halaman', title: 'Halaman Sewa / Beli Paket (QRIS)', desc: 'Buka katalog paket & riwayat transaksi QRIS', run: () => { window.location.href = '/sewa-beli-paket'; } },
+    { id: 'go-pricing', group: 'Halaman', title: 'Halaman Sewa Bot (QRIS)', desc: 'Pilih paket Free, Plus, Pro, Elite, Core & riwayat QRIS', run: () => { window.location.href = '/sewabot'; } },
     { id: 'go-docs', group: 'Halaman', title: 'Buka Dokumentasi Xu Core', desc: 'Panduan lengkap API & fitur', run: () => { window.location.href = '/dokumentasi'; } }
   );
 
@@ -2434,23 +2357,24 @@ function updateTrafficHistoryChart(trafficInput) {
   }
 }
 
+// --- terapkan tema monokrom hitam / putih seragam di dashboard & chat ---
 function applyAccentTheme(themeName, notify = false) {
+  const normalizedTheme = themeName === 'light' ? 'light' : 'dark';
+
   if (window.XU_CORE_PAGE_CONTEXT?.page === 'dashboard') {
     if ((themeName === 'light' || themeName === 'dark') && typeof window.toggleMonochromeTheme === 'function') {
       const currentTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-      if (currentTheme !== themeName) window.toggleMonochromeTheme();
+      if (currentTheme !== normalizedTheme) window.toggleMonochromeTheme();
     }
     return;
   }
 
   const executeApply = () => {
-    document.documentElement.setAttribute('data-theme', themeName);
-    try { localStorage.setItem('jadibot_theme_pref', themeName); } catch {}
-    if (cpuChartInstance) {
-      const accentColor = getActiveAccentColor();
-      cpuChartInstance.data.datasets[0].borderColor = accentColor;
-      cpuChartInstance.data.datasets[0].backgroundColor = buildCpuGradient(cpuChartInstance.ctx, accentColor);
-      cpuChartInstance.update('none');
+    document.documentElement.setAttribute('data-theme', normalizedTheme);
+    document.documentElement.classList.toggle('dark', normalizedTheme === 'dark');
+    try { localStorage.setItem('xucore_theme_pref', normalizedTheme); } catch {}
+    if (window.XuCoreSplash && typeof window.XuCoreSplash.syncTheme === 'function') {
+      window.XuCoreSplash.syncTheme();
     }
   };
 
@@ -2462,14 +2386,16 @@ function applyAccentTheme(themeName, notify = false) {
     transition.ready.then(() => {
       document.documentElement.animate(
         { clipPath: [`circle(0px at ${centerX}px ${centerY}px)`, `circle(${endRadius}px at ${centerX}px ${centerY}px)`] },
-        { duration: 500, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' }
+        { duration: 480, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' }
       );
     }).catch(() => {});
   } else {
     executeApply();
   }
 
-  // if (notify) showCyberToast('Tema Diubah', `Tema aksen aktif: ${themeName.toUpperCase()}`, 'info');
+  /*if (notify) {
+    showCyberToast('Tema Diubah', `Tema aktif: ${normalizedTheme === 'light' ? 'Putih (Light)' : 'Hitam (Dark)'}`, 'info');
+  }*/
 }
 
 // notifikasi browser & dropdown menu akun
@@ -3398,15 +3324,15 @@ async function submitGatewayTestMessage() {
   }
 }
 
-// tampilkan detail masa aktif di strip atas dan sisakan nama paket utama saja di kartu profil
+// --- tampilkan detail masa aktif di strip atas dan nama paket utama di kartu profil ---
 function renderSubscriptionCountdown(subscriptionOrExpiresAt) {
   const pill = getEl('subscriptionCountdownPill');
   const hubPlan = getEl('profileHubPlanLabel');
 
   const isObj = subscriptionOrExpiresAt && typeof subscriptionOrExpiresAt === 'object';
   const expiresAtMs = isObj ? Number(subscriptionOrExpiresAt.expiresAt || 0) : Number(subscriptionOrExpiresAt || 0);
-  const rawPlanName = isObj && subscriptionOrExpiresAt.plan ? String(subscriptionOrExpiresAt.plan) : 'Starter';
-  const cleanPlanName = rawPlanName.split('•')[0].trim() || 'Starter';
+  const rawPlanName = isObj && subscriptionOrExpiresAt.plan ? String(subscriptionOrExpiresAt.plan) : 'Free';
+  const cleanPlanName = rawPlanName.split('•')[0].trim() || 'Free';
   const isReseller = Boolean(isObj && subscriptionOrExpiresAt.isReseller);
   const maxSlots = isObj && subscriptionOrExpiresAt.maxSlots ? Number(subscriptionOrExpiresAt.maxSlots) : 1;
 
@@ -9275,7 +9201,6 @@ function initXuCoreUnifiedPage(requestedPage) {
   dashboardBootStartedAtMs = Date.now();
   chatBootStartedAtMs = Date.now();
   applyCachedUiBootHintImmediately();
-  initSmoothPageTransitionSplash();
 
   safeExecute(() => {
     window.addEventListener('click', () => {

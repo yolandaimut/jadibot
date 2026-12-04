@@ -1,316 +1,441 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id" class="dark" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dokumentasi Teknis Platform — Xu Core</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Dokumentasi — Xu Core</title>
+  <script>
+    // --- terapkan tema monokrom tersimpan sebelum splash dan konten dirender ---
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('xucore_theme_pref'); } catch (err) {}
+      if (!saved) {
+        saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      document.documentElement.setAttribute('data-theme', saved);
+      document.documentElement.classList.toggle('dark', saved === 'dark');
+    })();
+  </script>
+  <script src="/xu-splash.js?v=1"></script>
   <script src="/tailwind.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    /* --- variabel tema dinamis selaras dashboard xu core --- */
     :root,
-    :root[data-theme="emerald"] {
-      --accent-main: #10b981;
-      --accent-hover: #059669;
-      --accent-soft: rgba(16, 185, 129, 0.14);
-      --accent-border: rgba(16, 185, 129, 0.35);
-      --grid-line: rgba(16, 185, 129, 0.038);
+    :root[data-theme="dark"] {
+      --bg-page: #09090b;
+      --bg-ambient: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 255, 255, 0.045), transparent 70%);
+      --bg-header: rgba(9, 9, 11, 0.88);
+      --bg-subbar: #101013;
+      --bg-card: #111114;
+      --bg-input: #0c0c0f;
+      --bg-hover: #1c1c21;
+      --ink-primary: #fafafa;
+      --ink-secondary: #a1a1aa;
+      --ink-muted: #71717a;
+      --border-subtle: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --accent-main: #fafafa;
+      --accent-hover: #e4e4e7;
+      --accent-ink: #09090b;
+      --accent-soft: rgba(255, 255, 255, 0.08);
+      --accent-border: rgba(255, 255, 255, 0.18);
+      --card-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.72);
     }
 
-    :root[data-theme="cyan"] {
-      --accent-main: #06b6d4;
-      --accent-hover: #0891b2;
-      --accent-soft: rgba(6, 182, 212, 0.14);
-      --accent-border: rgba(6, 182, 212, 0.35);
-      --grid-line: rgba(6, 182, 212, 0.038);
+    :root[data-theme="light"] {
+      --bg-page: #f6f6f7;
+      --bg-ambient: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(9, 9, 11, 0.03), transparent 70%);
+      --bg-header: rgba(246, 246, 247, 0.9);
+      --bg-subbar: #ffffff;
+      --bg-card: #ffffff;
+      --bg-input: #f4f4f5;
+      --bg-hover: #ebebee;
+      --ink-primary: #09090b;
+      --ink-secondary: #52525b;
+      --ink-muted: #71717a;
+      --border-subtle: rgba(9, 9, 11, 0.09);
+      --border-strong: rgba(9, 9, 11, 0.2);
+      --accent-main: #09090b;
+      --accent-hover: #27272a;
+      --accent-ink: #ffffff;
+      --accent-soft: rgba(9, 9, 11, 0.06);
+      --accent-border: rgba(9, 9, 11, 0.16);
+      --card-shadow: 0 1px 2px rgba(9, 9, 11, 0.04), 0 8px 24px -14px rgba(9, 9, 11, 0.09);
     }
 
-    :root[data-theme="violet"] {
-      --accent-main: #8b5cf6;
-      --accent-hover: #7c3aed;
-      --accent-soft: rgba(139, 92, 246, 0.14);
-      --accent-border: rgba(139, 92, 246, 0.35);
-      --grid-line: rgba(139, 92, 246, 0.04);
+    ::view-transition-new(root),
+    ::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+    ::view-transition-old(root) { z-index: 1; }
+    ::view-transition-new(root) { z-index: 9999; }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 76px;
     }
 
+    html,
     body {
-      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-      background-color: #050810;
-      color: #f1f5f9;
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: clip;
+      font-family: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
     }
 
-    /* --- latar belakang cyber mesh grid --- */
-    .bg-animated-cyber-grid {
-      background-color: #050810;
-      background-image:
-        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-      background-size: 40px 40px;
+    .bg-monochrome-surface {
+      background-color: var(--bg-page);
+      background-image: var(--bg-ambient);
+      background-repeat: no-repeat;
     }
 
-    .font-heading-modern {
-      font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
-    }
+    .font-heading-modern { font-family: Outfit, 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
+    .font-mono-code { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; }
 
-    .font-mono-code {
-      font-family: 'JetBrains Mono', monospace;
+    .header-shell { background-color: var(--bg-header); border-bottom: 1px solid var(--border-subtle); }
+    .header-action-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-secondary);
+      transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
     }
+    .header-action-icon:hover { background-color: var(--bg-hover); border-color: var(--border-strong); color: var(--ink-primary); }
+    .header-action-icon:active { transform: scale(0.93); }
 
-    .saas-glass-card {
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(7, 11, 22, 0.84) 100%);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+    .saas-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--card-shadow);
+      transition: border-color 0.2s ease;
     }
+    .surface-inset { background-color: var(--bg-input); border: 1px solid var(--border-subtle); }
+    .surface-footer { background-color: var(--bg-subbar); border-top: 1px solid var(--border-subtle); }
+    .toc-link {
+      display: block;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.65rem;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-secondary);
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+    .toc-link:hover { background-color: var(--bg-hover); border-color: var(--border-strong); color: var(--ink-primary); }
 
-    .accent-bg { background-color: var(--accent-main); }
+    .accent-bg { background-color: var(--accent-main); color: var(--accent-ink); }
     .accent-bg:hover { background-color: var(--accent-hover); }
     .accent-text { color: var(--accent-main); }
     .accent-border { border-color: var(--accent-border); }
     .accent-soft-bg { background-color: var(--accent-soft); }
 
+    .ink-primary { color: var(--ink-primary); }
+    .ink-secondary { color: var(--ink-secondary); }
+    .ink-muted { color: var(--ink-muted); }
+
+    .code-terminal { background-color: #0c0c0f; border: 1px solid rgba(255, 255, 255, 0.1); color: #e4e4e7; }
+
+    #pageThemeToggleBtn .theme-icon-sun { display: none; }
+    #pageThemeToggleBtn .theme-icon-moon { display: block; }
+    :root[data-theme="light"] #pageThemeToggleBtn .theme-icon-sun { display: block; }
+    :root[data-theme="light"] #pageThemeToggleBtn .theme-icon-moon { display: none; }
+
+    :root[data-theme="light"] .badge-emerald { background-color: #ecfdf5; border-color: rgba(5, 150, 105, 0.3); color: #065f46; }
+    :root[data-theme="dark"] .badge-emerald { background-color: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.3); color: #34d399; }
+    :root[data-theme="light"] .badge-sky { background-color: #f0f9ff; border-color: rgba(2, 132, 199, 0.3); color: #075985; }
+    :root[data-theme="dark"] .badge-sky { background-color: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.3); color: #38bdf8; }
+    :root[data-theme="light"] .badge-amber { background-color: #fffbeb; border-color: rgba(217, 119, 6, 0.32); color: #92400e; }
+    :root[data-theme="dark"] .badge-amber { background-color: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.3); color: #fbbf24; }
+    :root[data-theme="light"] .badge-rose { background-color: #fff1f2; border-color: rgba(225, 29, 72, 0.3); color: #be123c; }
+    :root[data-theme="dark"] .badge-rose { background-color: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.3); color: #fb7185; }
+
     ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #52525b; border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--accent-main); }
   </style>
 </head>
-<body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased overflow-x-hidden">
+<body class="bg-monochrome-surface min-h-screen flex flex-col antialiased">
 
-  <!-- --- navbar publik konsisten dengan panel xu core --- -->
-  <header class="sticky top-0 z-40 w-full bg-slate-950/85 backdrop-blur-xl border-b border-slate-800/80 shadow-[0_4px_24px_rgba(0,0,0,0.4)]">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-      <a href="/dashboard" class="flex items-center gap-2.5 shrink-0 select-none">
-        <div class="w-8 h-8 rounded-xl bg-slate-900 border accent-border flex items-center justify-center relative overflow-hidden shrink-0">
-          <div class="absolute inset-0 accent-soft-bg opacity-35"></div>
-          <svg class="w-4 h-4 accent-text relative z-10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <!-- --- header monokrom dengan tombol tema dan kembali ke dashboard --- -->
+  <header class="header-shell sticky top-0 z-40 w-full backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+      <a href="/dashboard" class="flex items-center gap-2 shrink-0 select-none">
+        <div class="w-8 h-8 rounded-xl surface-inset flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4 accent-text" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <path d="M12 2.5V5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            <rect x="4" y="6" width="16" height="13" rx="3" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.16" />
+            <rect x="4" y="6" width="16" height="13" rx="3" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.14" />
             <path d="M2 11.5V14.5M22 11.5V14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            <rect x="7.5" y="10" width="9" height="3.2" rx="1" fill="#ffffff" />
+            <rect x="7.5" y="10" width="9" height="3.2" rx="1" fill="currentColor" />
             <path d="M9.5 16H14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           </svg>
         </div>
-        <span class="font-heading-modern text-base font-extrabold tracking-wider text-white uppercase">XU CORE</span>
+        <span class="font-heading-modern text-sm sm:text-base font-extrabold tracking-wider ink-primary uppercase">XU CORE</span>
       </a>
 
-      <nav class="hidden md:flex items-center gap-1 bg-slate-900/90 border border-slate-800/90 rounded-xl p-1 text-xs font-semibold">
-        <a href="/sewabot" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors">Paket &amp; Harga</a>
-        <a href="/dokumentasi" class="px-3 py-1.5 rounded-lg accent-bg text-slate-950 font-bold">Dokumentasi</a>
-        <a href="/tutorial" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors">Tutorial</a>
-        <a href="/terms-of-service" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors">Syarat &amp; Ketentuan</a>
-        <a href="/privacy-policy" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors">Privasi</a>
+      <nav class="hidden md:flex items-center gap-1 surface-inset rounded-xl p-1 text-xs font-semibold">
+        <a href="/sewabot" class="px-3 py-1.5 rounded-lg ink-secondary hover:opacity-100 transition-opacity">Sewa Bot</a>
+        <a href="/dokumentasi" class="px-3 py-1.5 rounded-lg accent-bg font-bold">Dokumentasi</a>
+        <a href="/tutorial" class="px-3 py-1.5 rounded-lg ink-secondary hover:opacity-100 transition-opacity">Tutorial</a>
+        <a href="/terms-of-service" class="px-3 py-1.5 rounded-lg ink-secondary hover:opacity-100 transition-opacity">Ketentuan</a>
+        <a href="/privacy-policy" class="px-3 py-1.5 rounded-lg ink-secondary hover:opacity-100 transition-opacity">Privasi</a>
       </nav>
 
-      <div class="flex items-center gap-2 shrink-0">
-        <a href="/dashboard" class="px-3.5 py-2 rounded-xl accent-bg text-slate-950 font-bold text-xs transition-all active:scale-95 whitespace-nowrap">
-          Buka Dashboard
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="pageThemeToggleBtn" type="button" onclick="togglePageTheme(event)" title="Ganti Tema Hitam / Putih" aria-label="Ganti Tema Hitam / Putih" class="header-action-icon cursor-pointer">
+          <svg class="theme-icon-moon w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <svg class="theme-icon-sun w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" />
+            <line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+        </button>
+
+        <a href="/dashboard" title="Kembali ke Dashboard" class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg accent-bg font-bold text-[11px] transition-all active:scale-95 whitespace-nowrap">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 12H5m0 0l6 6m-6-6l6-6" />
+          </svg>
+          <span>Dashboard</span>
         </a>
       </div>
     </div>
   </header>
 
-  <!-- --- konten utama dokumentasi teknis dengan sidebar navigasi --- -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
+  <!-- --- konten utama dokumentasi teknis --- -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-      <!-- --- sidebar daftar topik dokumentasi --- -->
-      <aside class="lg:col-span-3 lg:sticky lg:top-20 saas-glass-card rounded-2xl border border-slate-800/90 p-4 space-y-3">
-        <p class="text-[11px] font-mono-code font-bold uppercase tracking-wider text-slate-400 px-2">Daftar Isi Teknis</p>
-        <nav class="space-y-1 text-xs">
-          <a href="#arsitektur" class="block px-3 py-2 rounded-xl bg-slate-950/70 hover:bg-slate-900 border border-slate-800/80 text-slate-200 hover:text-white transition-colors">1. Arsitektur &amp; Cara Kerja</a>
-          <a href="#struktur-menu" class="block px-3 py-2 rounded-xl bg-slate-950/70 hover:bg-slate-900 border border-slate-800/80 text-slate-200 hover:text-white transition-colors">2. Struktur Menu Dashboard</a>
-          <a href="#terminal-log" class="block px-3 py-2 rounded-xl bg-slate-950/70 hover:bg-slate-900 border border-slate-800/80 text-slate-200 hover:text-white transition-colors">3. Membaca RealTime CLI Log</a>
-          <a href="#manajemen-memori" class="block px-3 py-2 rounded-xl bg-slate-950/70 hover:bg-slate-900 border border-slate-800/80 text-slate-200 hover:text-white transition-colors">4. Memori, CPU &amp; Disk Server</a>
-          <a href="#anti-banned" class="block px-3 py-2 rounded-xl bg-slate-950/70 hover:bg-slate-900 border border-slate-800/80 text-slate-200 hover:text-white transition-colors">5. Keamanan Nomor &amp; Anti-Ban</a>
+      <!-- --- sidebar daftar isi --- -->
+      <aside class="lg:col-span-3 lg:sticky lg:top-20 saas-card rounded-2xl p-4 space-y-3">
+        <p class="text-[10px] font-mono-code font-bold uppercase tracking-wider ink-muted px-1">Daftar Topik</p>
+        <nav class="space-y-1.5 text-xs">
+          <a href="#arsitektur" class="toc-link">1. Arsitektur &amp; Mesin Bot</a>
+          <a href="#navigasi-menu" class="toc-link">2. Menu &amp; Fitur Dashboard</a>
+          <a href="#api-gateway" class="toc-link">3. API Gateway &amp; Webhook</a>
+          <a href="#terminal-log" class="toc-link">4. Membaca CLI Terminal</a>
+          <a href="#pemeliharaan" class="toc-link">5. Cache Sesi &amp; Kesehatan Sistem</a>
+          <a href="#anti-banned" class="toc-link">6. Menjaga Nomor Tetap Aman</a>
         </nav>
 
-        <div class="pt-2 border-t border-slate-800/80 px-2 space-y-1.5">
-          <p class="text-[10px] font-mono-code text-slate-500 uppercase">Butuh Panduan Awal?</p>
+        <div class="pt-2.5 border-t px-1 space-y-1" style="border-color: var(--border-subtle);">
+          <p class="text-[10px] font-mono-code ink-muted uppercase">Baru pertama kali?</p>
           <a href="/tutorial" class="inline-flex items-center gap-1 text-xs font-semibold accent-text hover:underline">
-            Buka Tutorial Step-by-Step &rarr;
+            Buka Panduan Pemula &rarr;
           </a>
         </div>
       </aside>
 
-      <!-- --- kolom utama isi dokumentasi --- -->
-      <div class="lg:col-span-9 space-y-6">
+      <!-- --- kolom isi dokumentasi --- -->
+      <div class="lg:col-span-9 space-y-5">
 
-        <!-- --- tajuk dokumentasi --- -->
-        <section class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-3">
-          <span class="inline-block px-2.5 py-1 rounded-md accent-soft-bg accent-text border accent-border font-mono-code text-[10px] font-bold uppercase tracking-wider">Technical Reference v2.0</span>
-          <h1 class="font-heading-modern text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Dokumentasi Teknis Platform Xu Core
+        <section class="saas-card rounded-2xl p-6 sm:p-7 space-y-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-md accent-soft-bg border accent-border font-mono-code text-[10px] font-bold accent-text uppercase">Referensi Teknis</span>
+            <span class="px-2.5 py-0.5 rounded-md surface-inset font-mono-code text-[10px] ink-muted">Update Desember 2026</span>
+          </div>
+          <h1 class="font-heading-modern text-2xl sm:text-3xl font-extrabold ink-primary">
+            Dokumentasi Teknis Xu Core
           </h1>
-          <p class="text-sm text-slate-300 leading-relaxed">
-            Panduan referensi menyeluruh mengenai mekanisme kerja inti panel otomatisi <strong class="text-white">Xu Core</strong>, pemetaan komponen dashboard, interpretasi log terminal langsung, pemantauan kesehatan sumber daya server, serta praktik terbaik melindungi nomor WhatsApp dari pembatasan otomatis.
+          <p class="text-sm ink-secondary leading-relaxed">
+            Halaman ini merangkum cara kerja mesin Xu Core, pemetaan menu di dashboard, integrasi API Gateway dan Webhook, pembacaan log terminal, hingga langkah menjaga performa dan keamanan nomor WhatsApp Anda.
           </p>
         </section>
 
-        <!-- --- bagian 1: arsitektur panel --- -->
-        <article id="arsitektur" class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-          <h2 class="font-heading-modern text-xl font-bold text-white border-b border-slate-800/80 pb-3">
-            1. Cara Kerja &amp; Arsitektur Panel Xu Core
+        <!-- --- bagian 1: arsitektur --- -->
+        <article id="arsitektur" class="saas-card rounded-2xl p-6 sm:p-7 space-y-4">
+          <h2 class="font-heading-modern text-lg sm:text-xl font-bold ink-primary border-b pb-3" style="border-color: var(--border-subtle);">
+            1. Arsitektur &amp; Mesin Bot
           </h2>
-          <p class="text-sm text-slate-300 leading-relaxed">
-            Xu Core dibangun di atas arsitektur backend <strong class="text-white">Node.js (ECMAScript Modules)</strong> menggunakan <span class="font-mono-code text-xs text-emerald-300">Express.js</span> untuk melayani antarmuka web serta <span class="font-mono-code text-xs text-cyan-300">Socket.io</span> sebagai kanal komunikasi dua arah berlatensi rendah antara peramban Anda dan proses mesin bot.
+          <p class="text-sm ink-secondary leading-relaxed">
+            Xu Core berjalan di atas <strong class="ink-primary">Node.js (ESM)</strong> dengan <span class="font-mono-code text-xs ink-primary">Express.js</span> untuk web server dan <span class="font-mono-code text-xs ink-primary">Socket.io</span> untuk komunikasi real-time antara browser dan proses bot.
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-1.5">
-              <p class="font-mono-code font-bold text-emerald-400">Engine Baileys Multi-Device</p>
-              <p class="text-slate-400 leading-relaxed">Menghubungkan nomor WhatsApp langsung melalui WebSocket terenkripsi tanpa memerlukan peramban headless (Chromium/Puppeteer), sehingga konsumsi RAM jauh lebih efisien dan respon perintah berlangsung dalam hitungan milidetik.</p>
+            <div class="rounded-xl surface-inset p-4 space-y-1.5">
+              <p class="font-mono-code font-bold ink-primary">Baileys Multi-Device</p>
+              <p class="ink-secondary leading-relaxed">Terhubung langsung ke server WhatsApp lewat WebSocket terenkripsi tanpa browser headless. Konsumsi RAM tetap ringan dan eksekusi perintah jauh lebih cepat.</p>
             </div>
-            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-1.5">
-              <p class="font-mono-code font-bold text-cyan-400">Secure Container Persistent Storage &amp; Atomic DB</p>
-              <p class="text-slate-400 leading-relaxed">Kredensial <span class="font-mono-code text-slate-200">creds.json</span> disimpan pada direktori sesi terpisah di Penyimpanan Server Terisolasi. Konfigurasi, metrik, dan jadwal disimpan ke <span class="font-mono-code text-slate-200">database.json</span> menggunakan atomic write untuk mencegah kerusakan berkas.</p>
+            <div class="rounded-xl surface-inset p-4 space-y-1.5">
+              <p class="font-mono-code font-bold ink-primary">Local Session &amp; Atomic DB</p>
+              <p class="ink-secondary leading-relaxed">Setiap akun memiliki folder sesi sendiri (<span class="font-mono-code ink-primary">creds.json</span>) di volume kontainer. Data pengaturan dan statistik ditulis ke <span class="font-mono-code ink-primary">database.json</span> secara atomic agar aman dari korup.</p>
             </div>
-            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-1.5">
-              <p class="font-mono-code font-bold text-emerald-400">Boot Auto-Restore &amp; Scheduler</p>
-              <p class="text-slate-400 leading-relaxed">Saat server dinyalakan ulang, Xu Core memindai seluruh sesi terdaftar secara bertahap (staggered boot) dan memulihkan koneksi otomatis, sementara worker latar belakang memeriksa jadwal pesan setiap 15 detik pada zona waktu WIB.</p>
+            <div class="rounded-xl surface-inset p-4 space-y-1.5">
+              <p class="font-mono-code font-bold ink-primary">Auto-Restore &amp; Vault Sync</p>
+              <p class="ink-secondary leading-relaxed">Saat server restart, sesi aktif dipulihkan otomatis secara bertahap. Cadangan database dan sesi juga disinkronkan secara terenkripsi ke Supabase Private Vault.</p>
             </div>
-            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-1.5">
-              <p class="font-mono-code font-bold text-cyan-400">Autoreload Plugin Dinamis</p>
-              <p class="text-slate-400 leading-relaxed">Perubahan atau penambahan berkas modul perintah pada direktori <span class="font-mono-code text-slate-200">plugins/</span> langsung divalidasi sintaksnya dan dimuat ulang secara langsung (hot-reload) tanpa memutus sesi WhatsApp yang sedang berjalan.</p>
+            <div class="rounded-xl surface-inset p-4 space-y-1.5">
+              <p class="font-mono-code font-bold ink-primary">Hot-Reload Plugin &amp; Scheduler</p>
+              <p class="ink-secondary leading-relaxed">Perubahan file di folder <span class="font-mono-code ink-primary">plugins/</span> langsung dimuat ulang tanpa memutus bot. Worker jadwal mengecek pengingat otomatis setiap 15 detik sesuai waktu WIB.</p>
             </div>
           </div>
         </article>
 
-        <!-- --- bagian 2: struktur menu dashboard --- -->
-        <article id="struktur-menu" class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-          <h2 class="font-heading-modern text-xl font-bold text-white border-b border-slate-800/80 pb-3">
-            2. Penjelasan Struktur Menu Dashboard
+        <!-- --- bagian 2: navigasi dan fitur dashboard --- -->
+        <article id="navigasi-menu" class="saas-card rounded-2xl p-6 sm:p-7 space-y-4">
+          <h2 class="font-heading-modern text-lg sm:text-xl font-bold ink-primary border-b pb-3" style="border-color: var(--border-subtle);">
+            2. Menu &amp; Fitur Dashboard
           </h2>
-          <p class="text-sm text-slate-300 leading-relaxed">
-            Antarmuka dashboard Xu Core disusun secara modular agar seluruh operasional harian dapat diakses cepat dari perangkat desktop maupun mobile:
+          <p class="text-sm ink-secondary leading-relaxed">
+            Seluruh kontrol utama sekarang dipusatkan pada <strong class="ink-primary">Bottom Navigation Bar</strong> agar nyaman diakses dari HP maupun desktop:
           </p>
           <div class="space-y-3 text-xs">
-            <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-4 space-y-1.5">
+            <div class="rounded-xl surface-inset p-4 space-y-1">
               <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-bold text-white">Tab Dash (Dashboard Utama)</h3>
-                <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono-code text-[10px]">Monitoring &amp; Koneksi</span>
+                <h3 class="text-sm font-bold ink-primary">Home</h3>
+                <span class="px-2 py-0.5 rounded border font-mono-code text-[10px] badge-emerald">Koneksi &amp; Monitor</span>
               </div>
-              <p class="text-slate-400 leading-relaxed">Menampilkan kartu metrik real-time (Pesan Masuk, Pesan Terkirim, User Aktif, Bot Uptime), kartu Status Koneksi &amp; Profil (QR Code, Phone Pairing, tombol Restart Koneksi, Hapus Sesi, toggle Auto Read &amp; Public Mode), Top 5 Perintah Populer, grafik Request Velocity, grafik System CPU/RAM/Disk, grafik Trafik 7 Hari, dan RealTime CLI Terminal.</p>
+              <p class="ink-secondary leading-relaxed">Menampilkan status koneksi WhatsApp (QR Code &amp; 8-Digit Pairing), profil bot, saklar cepat (Auto Read, Public Mode, AI Persona), tombol Restart Koneksi, Bersihkan Cache Sesi, metrik pesan &amp; uptime, Top 5 Perintah, grafik Request Velocity, CPU/RAM/Disk, Trafik 7 Hari, serta RealTime CLI Terminal.</p>
             </div>
 
-            <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-4 space-y-1.5">
+            <div class="rounded-xl surface-inset p-4 space-y-1">
               <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-bold text-white">Tab Kelola (Manajemen &amp; Otomatisi)</h3>
-                <span class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono-code text-[10px]">Konfigurasi Bot</span>
+                <h3 class="text-sm font-bold ink-primary">Kelola</h3>
+                <span class="px-2 py-0.5 rounded border font-mono-code text-[10px] badge-sky">Pengaturan Bot</span>
               </div>
-              <p class="text-slate-400 leading-relaxed">Menyediakan formulir Konfigurasi Bot (Nama Bot, Nomor Owner Tambahan, Sticker Packname/Author, Filter Kata Terlarang, Auto-Reply mode <span class="font-mono-code text-slate-200">exact|contains|starts</span>, Mode Tanpa Prefix), modul Broadcast Grup Anti-Spam, Kirim Pesan Langsung (dengan opsi Mention All), Pesan Terjadwal &amp; Reminder (Sekali/Harian/Interval), Katalog Fitur &amp; Toggle Kategori, serta Manajemen User (termasuk pemisahan status Premium Reseller) &amp; Grup Aktif.</p>
+              <p class="ink-secondary leading-relaxed">Tempat mengatur identitas bot, Export/Import konfigurasi JSON, Visual Auto-Reply Builder (teks, gambar, stiker, dokumen), AI Persona dengan preset 1-klik, Editor Pesan Sistem (<span class="font-mono-code ink-primary">cfg.mess</span>), Prefix &amp; Limit Harian, Broadcast Grup Anti-Ban (spintax), Foto Profil Bot, Pesan Langsung, Pesan Terjadwal, Katalog Fitur, serta Manajemen User (termasuk status Premium Reseller yang terpisah dari role &amp; Export CSV) dan Grup.</p>
             </div>
 
-            <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-4 space-y-1.5">
+            <div class="rounded-xl surface-inset p-4 space-y-1">
               <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-bold text-white">Navbar Kanan: Pusat Notifikasi &amp; Menu Akun</h3>
-                <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-code text-[10px]">Utilitas &amp; Akses</span>
+                <h3 class="text-sm font-bold ink-primary">API</h3>
+                <span class="px-2 py-0.5 rounded border font-mono-code text-[10px] badge-amber">Integrasi Eksternal</span>
               </div>
-              <p class="text-slate-400 leading-relaxed">Ikon lonceng membuka Pusat Pemberitahuan &amp; Notifikasi resmi sistem. Dropdown avatar profil menyediakan pintasan Salin Google Sub ID, Sync Session manual, aktivasi Alert Putus (Notifikasi Browser), pemilih tema aksen (Emerald, Cyan, Violet), tombol Backup ZIP &amp; Panel Admin (khusus Admin), serta tombol Logout akun panel.</p>
+              <p class="ink-secondary leading-relaxed">Mengelola API Key pribadi, menguji kirim pesan multi-media lewat Gateway Tester, memasang URL Webhook Forwarder, dan memantau 15 log pengiriman webhook terakhir beserta status HTTP dan latensinya.</p>
+            </div>
+
+            <div class="rounded-xl surface-inset p-4 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold ink-primary">Musik, Chat &amp; Profil</h3>
+                <span class="px-2 py-0.5 rounded border font-mono-code text-[10px] surface-inset ink-secondary">Workspace</span>
+              </div>
+              <p class="ink-secondary leading-relaxed"><strong class="ink-primary">Musik</strong> membuka pemutar audio terintegrasi; <strong class="ink-primary">Chat</strong> membuka ruang Community Chat &amp; DM antar pengguna di <span class="font-mono-code ink-primary">/chat</span>; <strong class="ink-primary">Profil</strong> merangkum edit profil, keamanan sandi &amp; OTP WhatsApp, akses paket QRIS (<span class="font-mono-code ink-primary">/sewabot</span>), klaim voucher, dan tombol tema. Untuk navigasi cepat dari keyboard, tekan <span class="font-mono-code ink-primary">Ctrl + K</span>.</p>
             </div>
           </div>
         </article>
 
-        <!-- --- bagian 3: membaca log aktivitas real-time --- -->
-        <article id="terminal-log" class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-          <h2 class="font-heading-modern text-xl font-bold text-white border-b border-slate-800/80 pb-3">
-            3. Cara Membaca Log Aktivitas Bot Secara Real-Time (CLI Terminal)
+        <!-- --- bagian 3: api gateway dan webhook --- -->
+        <article id="api-gateway" class="saas-card rounded-2xl p-6 sm:p-7 space-y-4">
+          <h2 class="font-heading-modern text-lg sm:text-xl font-bold ink-primary border-b pb-3" style="border-color: var(--border-subtle);">
+            3. WhatsApp API Gateway &amp; Webhook Forwarder
           </h2>
-          <p class="text-sm text-slate-300 leading-relaxed">
-            Panel <strong class="text-white">RealTime CLI Terminal</strong> merekam setiap kejadian penting pada instance bot Anda secara langsung dengan penanda waktu WIB (<span class="font-mono-code text-xs text-slate-200">[HH:MM:SS]</span>). Gunakan tombol filter di atas jendela terminal untuk menyaring kategori pesan berikut:
+          <p class="text-sm ink-secondary leading-relaxed">
+            Anda bisa mengirim pesan WhatsApp langsung dari aplikasi, toko online, atau server pribadi melalui endpoint <span class="font-mono-code text-xs ink-primary">POST /api/v1/gateway/send</span> menggunakan header <span class="font-mono-code text-xs ink-primary">x-api-key</span> (atau <span class="font-mono-code text-xs ink-primary">Authorization: Bearer &lt;key&gt;</span>).
+          </p>
+          <div class="rounded-xl code-terminal p-4 font-mono-code text-[11px] leading-relaxed overflow-x-auto">
+<pre>curl -X POST https://domain-anda/api/v1/gateway/send \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: API_KEY_ANDA" \
+  -d '{
+    "to": "6281234567890",
+    "mediaType": "text",
+    "message": "Halo, pesanan Anda sudah diproses."
+  }'</pre>
+          </div>
+          <p class="text-xs ink-secondary leading-relaxed">
+            Tipe <span class="font-mono-code ink-primary">mediaType</span> yang didukung meliputi <span class="font-mono-code ink-primary">text</span>, <span class="font-mono-code ink-primary">image</span>, <span class="font-mono-code ink-primary">video</span>, <span class="font-mono-code ink-primary">audio</span> (dengan opsi <span class="font-mono-code ink-primary">ptt: true</span>), <span class="font-mono-code ink-primary">sticker</span>, <span class="font-mono-code ink-primary">document</span>, <span class="font-mono-code ink-primary">location</span>, dan <span class="font-mono-code ink-primary">contact</span>. Anda juga bisa mengaktifkan <strong class="ink-primary">Webhook Forwarder</strong> di tab API agar setiap pesan masuk diteruskan dalam format JSON (lengkap dengan header opsional <span class="font-mono-code ink-primary">x-webhook-secret</span>).
+          </p>
+        </article>
+
+        <!-- --- bagian 4: membaca cli terminal --- -->
+        <article id="terminal-log" class="saas-card rounded-2xl p-6 sm:p-7 space-y-4">
+          <h2 class="font-heading-modern text-lg sm:text-xl font-bold ink-primary border-b pb-3" style="border-color: var(--border-subtle);">
+            4. Membaca RealTime CLI Terminal
+          </h2>
+          <p class="text-sm ink-secondary leading-relaxed">
+            Terminal di tab Home mencatat aktivitas bot secara langsung dengan stempel waktu WIB (<span class="font-mono-code text-xs ink-primary">[HH:MM:SS]</span>). Gunakan filter di bagian atas terminal untuk memfokuskan log yang sedang Anda periksa:
           </p>
 
-          <div class="overflow-x-auto rounded-xl border border-slate-800">
+          <div class="overflow-x-auto rounded-xl border" style="border-color: var(--border-subtle);">
             <table class="w-full text-left text-xs border-collapse">
-              <thead class="bg-slate-950/90 text-slate-400 font-mono-code uppercase text-[10px]">
+              <thead class="font-mono-code uppercase text-[10px] ink-muted" style="background-color: var(--bg-input);">
                 <tr>
-                  <th class="px-4 py-3 border-b border-slate-800">Level Filter</th>
-                  <th class="px-4 py-3 border-b border-slate-800">Kode Warna</th>
-                  <th class="px-4 py-3 border-b border-slate-800">Arti &amp; Contoh Kejadian</th>
+                  <th class="px-4 py-2.5 border-b" style="border-color: var(--border-subtle);">Filter</th>
+                  <th class="px-4 py-2.5 border-b" style="border-color: var(--border-subtle);">Keterangan</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-800/70 bg-slate-900/40 text-slate-300">
+              <tbody class="divide-y ink-secondary" style="border-color: var(--border-subtle);">
                 <tr>
-                  <td class="px-4 py-2.5 font-mono-code font-bold text-slate-200">INFO</td>
-                  <td class="px-4 py-2.5 text-slate-300">Abu-abu Terang</td>
-                  <td class="px-4 py-2.5">Inisialisasi koneksi Baileys, pemuatan QR Code, perubahan pengaturan toggle, dan dimulainya proses broadcast.</td>
+                  <td class="px-4 py-2.5 font-mono-code font-bold ink-primary">INFO</td>
+                  <td class="px-4 py-2.5">Proses inisialisasi koneksi, QR Code baru, perubahan toggle, dan awal proses broadcast.</td>
                 </tr>
                 <tr>
-                  <td class="px-4 py-2.5 font-mono-code font-bold text-emerald-400">OK (SUCCESS)</td>
-                  <td class="px-4 py-2.5 text-emerald-400">Hijau Emerald</td>
-                  <td class="px-4 py-2.5">Bot berhasil tersambung (<span class="font-mono-code">Connected as ...</span>), kode pairing terbit, pesan langsung/jadwal terkirim, atau konfigurasi berhasil disimpan.</td>
+                  <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded border font-mono-code text-[10px] font-bold badge-emerald">OK</span></td>
+                  <td class="px-4 py-2.5">Bot tersambung (<span class="font-mono-code ink-primary">Connected</span>), pairing code terbit, jadwal terkirim, atau pengaturan tersimpan.</td>
                 </tr>
                 <tr>
-                  <td class="px-4 py-2.5 font-mono-code font-bold text-cyan-400">MSG</td>
-                  <td class="px-4 py-2.5 text-cyan-400">Biru Cyan</td>
-                  <td class="px-4 py-2.5">Lalu lintas pesan masuk (<span class="font-mono-code">[IN]</span>) maupun pesan keluar (<span class="font-mono-code">[OUT]</span>) lengkap dengan nomor pengirim dan cuplikan isi pesan.</td>
+                  <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded border font-mono-code text-[10px] font-bold badge-sky">MSG</span></td>
+                  <td class="px-4 py-2.5">Pesan masuk (<span class="font-mono-code ink-primary">[IN]</span>) dan keluar (<span class="font-mono-code ink-primary">[OUT]</span>) beserta nomor pengirim dan ringkasan isi pesan.</td>
                 </tr>
                 <tr>
-                  <td class="px-4 py-2.5 font-mono-code font-bold text-amber-300">WARN</td>
-                  <td class="px-4 py-2.5 text-amber-300">Kuning Amber</td>
-                  <td class="px-4 py-2.5">Koneksi terputus sementara (sedang mencoba reconnect), sesi dihapus, kategori fitur dinonaktifkan, atau jadwal pesan dihapus.</td>
+                  <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded border font-mono-code text-[10px] font-bold badge-amber">WARN</span></td>
+                  <td class="px-4 py-2.5">Koneksi terputus sementara (otomatis menyambung ulang), kategori dimatikan, atau jadwal dihapus.</td>
                 </tr>
                 <tr>
-                  <td class="px-4 py-2.5 font-mono-code font-bold text-rose-400">ERR (ERROR)</td>
-                  <td class="px-4 py-2.5 text-rose-400">Merah Rose</td>
-                  <td class="px-4 py-2.5">Masa aktif habis, sesi logged out dari ponsel, kegagalan pengiriman pesan, atau error sintaks/runtime pada eksekusi plugin.</td>
+                  <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded border font-mono-code text-[10px] font-bold badge-rose">ERR</span></td>
+                  <td class="px-4 py-2.5">Masa aktif habis, sesi ter-logout dari HP, gagal kirim pesan, atau kendala eksekusi plugin.</td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          <div class="rounded-xl bg-black/85 border border-slate-800 p-4 font-mono-code text-[11px] space-y-1 overflow-x-auto">
-            <p class="text-slate-300"><span class="text-slate-500">[14:20:01]</span> Menyiapkan koneksi Baileys [RECONNECT] sesi: 6281234567890</p>
-            <p class="text-emerald-400"><span class="text-slate-500">[14:20:04]</span> Connected as Xu Core Assistant (+6281234567890)</p>
-            <p class="text-cyan-400"><span class="text-slate-500">[14:20:19]</span> [IN] 6285711223344: .menu</p>
-            <p class="text-amber-300"><span class="text-slate-500">[14:21:05]</span> Koneksi terputus (restartRequired). Statistik tetap disimpan.</p>
-          </div>
-          <p class="text-xs text-slate-400 leading-relaxed">
-            <strong class="text-slate-200">Tip Navigasi Terminal:</strong> Menggulir ke atas akan menjeda pengguliran otomatis (muncul indikator <span class="font-mono-code text-amber-300">Scroll Paused</span>) agar Anda dapat membaca log lama dengan tenang. Klik indikator tersebut untuk kembali mengikuti log terbaru.
+          <p class="text-xs ink-muted leading-relaxed">
+            Jika Anda menggulir log ke atas, pengguliran otomatis akan berhenti sementara (<span class="font-mono-code ink-primary">Scroll Paused</span>) supaya posisi baca tidak lompat. Klik indikator tersebut untuk kembali mengikuti log terbaru.
           </p>
         </article>
 
-        <!-- --- bagian 4: manajemen penggunaan memori --- -->
-        <article id="manajemen-memori" class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-          <h2 class="font-heading-modern text-xl font-bold text-white border-b border-slate-800/80 pb-3">
-            4. Manajemen Penggunaan Memori, CPU &amp; Penyimpanan Server
+        <!-- --- bagian 5: pemeliharaan cache sesi & sistem --- -->
+        <article id="pemeliharaan" class="saas-card rounded-2xl p-6 sm:p-7 space-y-4">
+          <h2 class="font-heading-modern text-lg sm:text-xl font-bold ink-primary border-b pb-3" style="border-color: var(--border-subtle);">
+            5. Cache Sesi &amp; Kesehatan Sistem
           </h2>
-          <p class="text-sm text-slate-300 leading-relaxed">
-            Kartu <strong class="text-white">REAL-TIME SYSTEM</strong> pada dashboard memancarkan telemetri kontainer setiap 1 detik dan memindai kapasitas Penyimpanan Server Terisolasi secara berkala setiap 15 detik untuk menjaga efisiensi komputasi:
-          </p>
-          <ul class="list-disc pl-5 space-y-2.5 text-sm text-slate-300 leading-relaxed">
-            <li><strong class="text-white">Indikator RAM (RSS &amp; Heap):</strong> Menampilkan total memori aktif proses Node.js dalam satuan MB. Arahkan kursor pada nilai RAM untuk melihat perbandingan <em>Heap Used</em> terhadap total memori OS kontainer. Untuk menjaga RAM tetap ringan, nonaktifkan kategori fitur media berat yang tidak digunakan pada tab <strong class="text-white">Kelola &rarr; Katalog Fitur</strong>.</li>
-            <li><strong class="text-white">Indikator CPU &amp; Request Velocity:</strong> Grafik detak jantung CPU (%) dan <span class="font-mono-code text-xs text-emerald-300">REQ/S</span> membantu Anda mendeteksi lonjakan perintah mendadak atau grup yang melakukan spam perintah berulang.</li>
-            <li><strong class="text-white">Indikator DISK (Secure Container Persistent Storage):</strong> Menampilkan akumulasi ukuran seluruh berkas sesi dan <span class="font-mono-code text-xs text-slate-200">database.json</span>. Lakukan pembersihan pengumuman lama atau hapus entri user tidak aktif pada tab <strong class="text-white">Manajemen User</strong> secara berkala agar ukuran database tetap ramping dan cepat dibaca.</li>
-            <li><strong class="text-white">Soft Restart Koneksi:</strong> Apabila respon bot melambat akibat antrean socket yang menumpuk, gunakan tombol <strong class="text-amber-300">Restart Koneksi</strong> alih-alih menghapus sesi. Tindakan ini menyegarkan instans socket Baileys tanpa mengharuskan Anda memindai ulang Kode QR.</li>
+          <ul class="list-disc pl-5 space-y-2.5 text-sm ink-secondary leading-relaxed">
+            <li><strong class="ink-primary">Bersihkan Cache Sesi:</strong> Seiring waktu, file <em>pre-key</em> Baileys akan menumpuk dan memperbesar ukuran folder sesi. Gunakan tombol <strong class="ink-primary">Bersihkan Cache Sesi</strong> di tab Home untuk menghapus file cache tersebut secara aman tanpa menghapus <span class="font-mono-code text-xs ink-primary">creds.json</span> dan tanpa perlu scan ulang QR.</li>
+            <li><strong class="ink-primary">Restart Koneksi:</strong> Jika respon bot terasa melambat atau antrean pesan tersendat, tekan <strong class="ink-primary">Restart Koneksi</strong> untuk menyegarkan socket tanpa memutus sesi login WhatsApp Anda.</li>
+            <li><strong class="ink-primary">Pantau CPU, RAM &amp; Disk:</strong> Kartu <em>Real-Time System</em> menampilkan beban kontainer tiap detik. Matikan kategori fitur yang tidak terpakai di menu Katalog Fitur agar pemakaian RAM tetap ringan.</li>
+            <li><strong class="ink-primary">Cadangan Pengaturan JSON:</strong> Sebelum mengubah konfigurasi secara besar-besaran, gunakan tombol <strong class="ink-primary">Export JSON</strong> di tab Kelola agar aturan Auto-Reply, AI Persona, dan pesan sistem bisa dipulihkan kapan saja.</li>
           </ul>
         </article>
 
-        <!-- --- bagian 5: mengamankan nomor whatsapp dari pemblokiran --- -->
-        <article id="anti-banned" class="saas-glass-card rounded-2xl border border-emerald-500/30 p-6 sm:p-8 space-y-4">
-          <h2 class="font-heading-modern text-xl font-bold text-white border-b border-slate-800/80 pb-3">
-            5. Praktik Terbaik Mengamankan Nomor WhatsApp dari Pemblokiran
+        <!-- --- bagian 6: keamanan nomor --- -->
+        <article id="anti-banned" class="saas-card rounded-2xl p-6 sm:p-7 space-y-4">
+          <h2 class="font-heading-modern text-lg sm:text-xl font-bold ink-primary border-b pb-3" style="border-color: var(--border-subtle);">
+            6. Menjaga Nomor WhatsApp Tetap Aman
           </h2>
-          <p class="text-sm text-slate-300 leading-relaxed">
-            Sistem deteksi otomatis WhatsApp memantau pola pengiriman pesan yang tidak wajar. Terapkan konfigurasi berikut pada panel Xu Core untuk meminimalkan risiko pembatasan sementara maupun pemblokiran nomor:
+          <p class="text-sm ink-secondary leading-relaxed">
+            WhatsApp memiliki sistem deteksi otomatis untuk pola pengiriman pesan yang agresif. Agar nomor bot Anda awet dan minim risiko pembatasan, terapkan kebiasaan berikut:
           </p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-1.5">
-              <p class="font-bold text-emerald-400 font-mono-code">1. Atur Jeda Broadcast 5–15 Detik</p>
-              <p class="text-slate-300 leading-relaxed">Hindari menggunakan jeda minimum 2 detik jika jumlah grup aktif Anda melebihi 15 grup. Gunakan interval <strong class="text-white">6 hingga 12 detik per grup</strong> agar ritme pengiriman menyerupai interaksi manusia normal.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="rounded-xl surface-inset p-4 space-y-1">
+              <p class="font-bold ink-primary">Gunakan Preset Jeda Aman (6–10 detik)</p>
+              <p class="ink-secondary leading-relaxed">Saat broadcast ke banyak grup, pilih preset <strong class="ink-primary">Aman (10s)</strong> atau minimal 6 detik per grup agar ritme pengiriman tetap wajar.</p>
             </div>
-            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-1.5">
-              <p class="font-bold text-emerald-400 font-mono-code">2. Gunakan Variabel Dinamis Pesan</p>
-              <p class="text-slate-300 leading-relaxed">Sisipkan variabel <span class="font-mono-code text-cyan-300">{botName}</span>, <span class="font-mono-code text-cyan-300">{date}</span>, dan <span class="font-mono-code text-cyan-300">{time}</span> pada pesan broadcast maupun jadwal rutin agar setiap pesan memiliki sidik teks yang berbeda.</p>
+            <div class="rounded-xl surface-inset p-4 space-y-1">
+              <p class="font-bold ink-primary">Manfaatkan Spintax &amp; Variabel</p>
+              <p class="ink-secondary leading-relaxed">Gunakan variasi kalimat seperti <span class="font-mono-code ink-primary">{Halo|Hai|Permisi}</span> bersama <span class="font-mono-code ink-primary">{botName}</span>, <span class="font-mono-code ink-primary">{date}</span>, dan <span class="font-mono-code ink-primary">{time}</span> agar isi pesan tidak seragam persis.</p>
             </div>
-            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-1.5">
-              <p class="font-bold text-emerald-400 font-mono-code">3. Lakukan Pemanasan Nomor Baru</p>
-              <p class="text-slate-300 leading-relaxed">Jangan langsung menjalankan broadcast massal pada nomor WhatsApp yang baru didaftarkan. Gunakan nomor untuk percakapan dua arah secara alami minimal selama 7–14 hari sebelum diotomatisasi penuh.</p>
+            <div class="rounded-xl surface-inset p-4 space-y-1">
+              <p class="font-bold ink-primary">Hangatkan Nomor Baru</p>
+              <p class="ink-secondary leading-relaxed">Untuk nomor baru, pakai dulu untuk obrolan dua arah biasa selama 7–14 hari sebelum dipakai broadcast atau auto-reply massal.</p>
             </div>
-            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-1.5">
-              <p class="font-bold text-emerald-400 font-mono-code">4. Batasi Mention All &amp; Filter Spam</p>
-              <p class="text-slate-300 leading-relaxed">Gunakan fitur <em>Mention Semua Anggota Grup</em> secara bijak hanya untuk pengumuman penting agar tidak memicu laporan (Report) dari anggota grup, serta manfaatkan fitur Ban Grup/User bagi pengirim spam perintah.</p>
+            <div class="rounded-xl surface-inset p-4 space-y-1">
+              <p class="font-bold ink-primary">Bijak Memakai Mention All &amp; Anti-Spam</p>
+              <p class="ink-secondary leading-relaxed">Pakai <em>Mention All</em> hanya untuk informasi penting agar tidak memicu laporan dari anggota grup, serta atur cooldown perintah di tab Kelola.</p>
             </div>
           </div>
         </article>
@@ -319,53 +444,93 @@
     </div>
   </main>
 
-  <!-- --- footer panel presisi konsisten --- -->
-  <footer class="w-full border-t border-slate-800/80 bg-[#050810]/95 backdrop-blur-xl mt-auto">
+  <!-- --- footer halaman dokumentasi --- -->
+  <footer class="surface-footer w-full mt-auto">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6">
       <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
         <div class="md:col-span-5 space-y-2">
           <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full accent-bg"></span>
-            <span class="font-heading-modern text-sm font-extrabold tracking-wide text-white uppercase">Xu Core</span>
+            <span class="font-heading-modern text-sm font-extrabold tracking-tight ink-primary uppercase">Xu Core</span>
+            <span class="px-1.5 py-0.5 rounded-md accent-soft-bg border accent-border font-mono-code text-[9px] font-semibold ink-secondary">DOCS</span>
           </div>
-          <p class="text-xs text-slate-400 leading-relaxed max-w-sm">
-            Platform panel otomatisi bot WhatsApp modern dengan isolasi sesi kontainer server, penjadwalan otomatis, dan pemantauan trafik real-time.
+          <p class="text-xs ink-secondary leading-relaxed max-w-sm">
+            Panel otomatisasi bot WhatsApp dengan isolasi sesi lokal, AI Persona, API Gateway, dan pemantauan trafik real-time.
           </p>
         </div>
 
         <div class="md:col-span-4 space-y-2">
-          <h3 class="text-[11px] font-mono-code font-bold uppercase tracking-wider text-slate-300">NAVIGASI</h3>
-          <ul class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-slate-400">
-            <li><a href="/dashboard" class="hover:text-white transition-colors">Dashboard</a></li>
-            <li><a href="/dokumentasi" class="text-white font-semibold">Dokumentasi</a></li>
-            <li><a href="/tutorial" class="hover:text-white transition-colors">Tutorial</a></li>
-            <li><a href="/sewabot" class="hover:text-white transition-colors">Sewa/Beli Paket</a></li>
+          <h3 class="text-[10px] font-mono-code font-bold uppercase tracking-wider ink-muted">Navigasi</h3>
+          <ul class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs ink-secondary">
+            <li><a href="/dashboard" class="hover:underline">Dashboard</a></li>
+            <li><a href="/dokumentasi" class="ink-primary font-semibold">Dokumentasi</a></li>
+            <li><a href="/tutorial" class="hover:underline">Tutorial</a></li>
+            <li><a href="/sewabot" class="hover:underline">Sewa Bot</a></li>
           </ul>
         </div>
 
         <div class="md:col-span-3 space-y-2">
-          <h3 class="text-[11px] font-mono-code font-bold uppercase tracking-wider text-slate-300">LEGAL &amp; BANTUAN</h3>
-          <ul class="space-y-1.5 text-xs text-slate-400">
-            <li><a href="/terms-of-service" class="hover:text-white transition-colors">Terms of Service</a></li>
-            <li><a href="/privacy-policy" class="hover:text-white transition-colors">Privacy Policy</a></li>
-            <li><a href="https://wa.me/6285126904781?text=Halo%20Admin%20Xu%20Core%2C%20saya%20butuh%20bantuan%20teknis%20dokumentasi." target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">Kontak Owner</a></li>
+          <h3 class="text-[10px] font-mono-code font-bold uppercase tracking-wider ink-muted">Legal &amp; Bantuan</h3>
+          <ul class="space-y-1.5 text-xs ink-secondary">
+            <li><a href="/terms-of-service" class="hover:underline">Terms of Service</a></li>
+            <li><a href="/privacy-policy" class="hover:underline">Privacy Policy</a></li>
+            <li><a href="https://wa.me/6285126904781?text=Halo%20Admin%20Xu%20Core%2C%20saya%20butuh%20bantuan%20teknis%20dokumentasi." target="_blank" rel="noopener noreferrer" class="hover:underline">Kontak Owner</a></li>
           </ul>
         </div>
       </div>
 
-      <div class="mt-5 pt-4 border-t border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono-code text-slate-500">
+      <div class="mt-5 pt-4 border-t flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono-code ink-muted" style="border-color: var(--border-subtle);">
         <p>&copy; 2026 Xu Core. All rights reserved.</p>
-        <p class="text-slate-400">Built with Express.js Node</p>
+        <p>Built with Express.js Node</p>
       </div>
     </div>
   </footer>
 
   <script>
-    // --- sinkronkan tema aksen tersimpan dari dashboard ---
-    (function syncSavedAccentTheme() {
-      const savedTheme = localStorage.getItem('jadibot_theme_pref') || 'emerald';
-      document.documentElement.setAttribute('data-theme', savedTheme);
-    })();
+    // --- ganti tema monokrom hitam / putih sinkron dengan dashboard dan splash ---
+    let isPageThemeTransitionRunning = false;
+
+    function applyPageTheme(nextTheme) {
+      const resolved = nextTheme === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', resolved);
+      document.documentElement.classList.toggle('dark', resolved === 'dark');
+      try { localStorage.setItem('xucore_theme_pref', resolved); } catch {}
+      if (window.XuCoreSplash && typeof window.XuCoreSplash.syncTheme === 'function') {
+        window.XuCoreSplash.syncTheme();
+      }
+    }
+
+    function togglePageTheme(ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      if (isPageThemeTransitionRunning) return;
+
+      const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (typeof document.startViewTransition !== 'function' || reducedMotion) {
+        applyPageTheme(next);
+        return;
+      }
+
+      isPageThemeTransitionRunning = true;
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      const endRadius = Math.hypot(cx, cy) + 2;
+
+      try {
+        const transition = document.startViewTransition(() => applyPageTheme(next));
+        transition.ready.then(() => {
+          document.documentElement.animate(
+            { clipPath: [`circle(0px at ${cx}px ${cy}px)`, `circle(${endRadius}px at ${cx}px ${cy}px)`] },
+            { duration: 480, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' }
+          );
+        }).catch(() => {});
+        transition.finished.catch(() => {}).finally(() => { isPageThemeTransitionRunning = false; });
+      } catch {
+        applyPageTheme(next);
+        isPageThemeTransitionRunning = false;
+      }
+    }
   </script>
 </body>
 </html>

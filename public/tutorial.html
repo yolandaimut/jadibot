@@ -1,296 +1,422 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id" class="dark" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tutorial Langkah demi Langkah — Xu Core</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Tutorial — Xu Core</title>
+  <script>
+    // --- terapkan tema monokrom tersimpan sebelum splash dan konten dirender ---
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('xucore_theme_pref'); } catch (err) {}
+      if (!saved) {
+        saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      document.documentElement.setAttribute('data-theme', saved);
+      document.documentElement.classList.toggle('dark', saved === 'dark');
+    })();
+  </script>
+  <script src="/xu-splash.js?v=1"></script>
   <script src="/tailwind.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    /* --- variabel tema dinamis selaras dashboard xu core --- */
     :root,
-    :root[data-theme="emerald"] {
-      --accent-main: #10b981;
-      --accent-hover: #059669;
-      --accent-soft: rgba(16, 185, 129, 0.14);
-      --accent-border: rgba(16, 185, 129, 0.35);
-      --grid-line: rgba(16, 185, 129, 0.038);
+    :root[data-theme="dark"] {
+      --bg-page: #09090b;
+      --bg-ambient: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 255, 255, 0.045), transparent 70%);
+      --bg-header: rgba(9, 9, 11, 0.88);
+      --bg-subbar: #101013;
+      --bg-card: #111114;
+      --bg-input: #0c0c0f;
+      --bg-hover: #1c1c21;
+      --ink-primary: #fafafa;
+      --ink-secondary: #a1a1aa;
+      --ink-muted: #71717a;
+      --border-subtle: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --accent-main: #fafafa;
+      --accent-hover: #e4e4e7;
+      --accent-ink: #09090b;
+      --accent-soft: rgba(255, 255, 255, 0.08);
+      --accent-border: rgba(255, 255, 255, 0.18);
+      --card-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.72);
     }
 
-    :root[data-theme="cyan"] {
-      --accent-main: #06b6d4;
-      --accent-hover: #0891b2;
-      --accent-soft: rgba(6, 182, 212, 0.14);
-      --accent-border: rgba(6, 182, 212, 0.35);
-      --grid-line: rgba(6, 182, 212, 0.038);
+    :root[data-theme="light"] {
+      --bg-page: #f6f6f7;
+      --bg-ambient: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(9, 9, 11, 0.03), transparent 70%);
+      --bg-header: rgba(246, 246, 247, 0.9);
+      --bg-subbar: #ffffff;
+      --bg-card: #ffffff;
+      --bg-input: #f4f4f5;
+      --bg-hover: #ebebee;
+      --ink-primary: #09090b;
+      --ink-secondary: #52525b;
+      --ink-muted: #71717a;
+      --border-subtle: rgba(9, 9, 11, 0.09);
+      --border-strong: rgba(9, 9, 11, 0.2);
+      --accent-main: #09090b;
+      --accent-hover: #27272a;
+      --accent-ink: #ffffff;
+      --accent-soft: rgba(9, 9, 11, 0.06);
+      --accent-border: rgba(9, 9, 11, 0.16);
+      --card-shadow: 0 1px 2px rgba(9, 9, 11, 0.04), 0 8px 24px -14px rgba(9, 9, 11, 0.09);
     }
 
-    :root[data-theme="violet"] {
-      --accent-main: #8b5cf6;
-      --accent-hover: #7c3aed;
-      --accent-soft: rgba(139, 92, 246, 0.14);
-      --accent-border: rgba(139, 92, 246, 0.35);
-      --grid-line: rgba(139, 92, 246, 0.04);
-    }
+    ::view-transition-new(root),
+    ::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+    ::view-transition-old(root) { z-index: 1; }
+    ::view-transition-new(root) { z-index: 9999; }
 
+    html,
     body {
-      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-      background-color: #050810;
-      color: #f1f5f9;
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: clip;
+      font-family: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
     }
 
-    /* --- latar belakang cyber mesh grid --- */
-    .bg-animated-cyber-grid {
-      background-color: #050810;
-      background-image:
-        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-      background-size: 40px 40px;
+    .bg-monochrome-surface {
+      background-color: var(--bg-page);
+      background-image: var(--bg-ambient);
+      background-repeat: no-repeat;
     }
 
-    .font-heading-modern {
-      font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
-    }
+    .font-heading-modern { font-family: Outfit, 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
+    .font-mono-code { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; }
 
-    .font-mono-code {
-      font-family: 'JetBrains Mono', monospace;
+    .header-shell { background-color: var(--bg-header); border-bottom: 1px solid var(--border-subtle); }
+    .header-action-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-secondary);
+      transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
     }
+    .header-action-icon:hover { background-color: var(--bg-hover); border-color: var(--border-strong); color: var(--ink-primary); }
+    .header-action-icon:active { transform: scale(0.93); }
 
-    .saas-glass-card {
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(7, 11, 22, 0.84) 100%);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+    .saas-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--card-shadow);
     }
+    .surface-inset { background-color: var(--bg-input); border: 1px solid var(--border-subtle); }
+    .surface-footer { background-color: var(--bg-subbar); border-top: 1px solid var(--border-subtle); }
 
-    .accent-bg { background-color: var(--accent-main); }
+    .accent-bg { background-color: var(--accent-main); color: var(--accent-ink); }
     .accent-bg:hover { background-color: var(--accent-hover); }
     .accent-text { color: var(--accent-main); }
     .accent-border { border-color: var(--accent-border); }
     .accent-soft-bg { background-color: var(--accent-soft); }
 
+    .ink-primary { color: var(--ink-primary); }
+    .ink-secondary { color: var(--ink-secondary); }
+    .ink-muted { color: var(--ink-muted); }
+
+    :root[data-theme="light"] .btn-neutral { background-color: #f4f4f5; border-color: rgba(9, 9, 11, 0.14); color: #09090b; }
+    :root[data-theme="light"] .btn-neutral:hover { background-color: #e4e4e7; }
+    :root[data-theme="dark"] .btn-neutral { background-color: #18181b; border-color: rgba(255, 255, 255, 0.14); color: #fafafa; }
+    :root[data-theme="dark"] .btn-neutral:hover { background-color: #27272a; }
+
+    #pageThemeToggleBtn .theme-icon-sun { display: none; }
+    #pageThemeToggleBtn .theme-icon-moon { display: block; }
+    :root[data-theme="light"] #pageThemeToggleBtn .theme-icon-sun { display: block; }
+    :root[data-theme="light"] #pageThemeToggleBtn .theme-icon-moon { display: none; }
+
     ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #52525b; border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--accent-main); }
   </style>
 </head>
-<body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased overflow-x-hidden">
+<body class="bg-monochrome-surface min-h-screen flex flex-col antialiased">
 
-  <!-- --- navbar publik konsisten dengan panel xu core --- -->
-  <header class="sticky top-0 z-40 w-full bg-slate-950/85 backdrop-blur-xl border-b border-slate-800/80 shadow-[0_4px_24px_rgba(0,0,0,0.4)]">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-      <a href="/dashboard" class="flex items-center gap-2.5 shrink-0 select-none">
-        <div class="w-8 h-8 rounded-xl bg-slate-900 border accent-border flex items-center justify-center relative overflow-hidden shrink-0">
-          <div class="absolute inset-0 accent-soft-bg opacity-35"></div>
-          <svg class="w-4 h-4 accent-text relative z-10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <!-- --- header monokrom dengan tombol tema dan kembali ke dashboard --- -->
+  <header class="header-shell sticky top-0 z-40 w-full backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+      <a href="/dashboard" class="flex items-center gap-2 shrink-0 select-none">
+        <div class="w-8 h-8 rounded-xl surface-inset flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4 accent-text" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <path d="M12 2.5V5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            <rect x="4" y="6" width="16" height="13" rx="3" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.16" />
+            <rect x="4" y="6" width="16" height="13" rx="3" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.14" />
             <path d="M2 11.5V14.5M22 11.5V14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            <rect x="7.5" y="10" width="9" height="3.2" rx="1" fill="#ffffff" />
+            <rect x="7.5" y="10" width="9" height="3.2" rx="1" fill="currentColor" />
             <path d="M9.5 16H14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           </svg>
         </div>
-        <span class="font-heading-modern text-base font-extrabold tracking-wider text-white uppercase">XU CORE</span>
+        <span class="font-heading-modern text-sm sm:text-base font-extrabold tracking-wider ink-primary uppercase">XU CORE</span>
       </a>
 
-      <nav class="hidden md:flex items-center gap-1 bg-slate-900/90 border border-slate-800/90 rounded-xl p-1 text-xs font-semibold">
-        <a href="/sewabot" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors">Paket &amp; Harga</a>
-        <a href="/dokumentasi" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors">Dokumentasi</a>
-        <a href="/tutorial" class="px-3 py-1.5 rounded-lg accent-bg text-slate-950 font-bold">Tutorial</a>
-        <a href="/terms-of-service" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors">Syarat &amp; Ketentuan</a>
-        <a href="/privacy-policy" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors">Privasi</a>
+      <nav class="hidden md:flex items-center gap-1 surface-inset rounded-xl p-1 text-xs font-semibold">
+        <a href="/sewabot" class="px-3 py-1.5 rounded-lg ink-secondary hover:opacity-100 transition-opacity">Sewa Bot</a>
+        <a href="/dokumentasi" class="px-3 py-1.5 rounded-lg ink-secondary hover:opacity-100 transition-opacity">Dokumentasi</a>
+        <a href="/tutorial" class="px-3 py-1.5 rounded-lg accent-bg font-bold">Tutorial</a>
+        <a href="/terms-of-service" class="px-3 py-1.5 rounded-lg ink-secondary hover:opacity-100 transition-opacity">Ketentuan</a>
+        <a href="/privacy-policy" class="px-3 py-1.5 rounded-lg ink-secondary hover:opacity-100 transition-opacity">Privasi</a>
       </nav>
 
-      <div class="flex items-center gap-2 shrink-0">
-        <a href="/dashboard" class="px-3.5 py-2 rounded-xl accent-bg text-slate-950 font-bold text-xs transition-all active:scale-95 whitespace-nowrap">
-          Buka Dashboard
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="pageThemeToggleBtn" type="button" onclick="togglePageTheme(event)" title="Ganti Tema Hitam / Putih" aria-label="Ganti Tema Hitam / Putih" class="header-action-icon cursor-pointer">
+          <svg class="theme-icon-moon w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <svg class="theme-icon-sun w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" />
+            <line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+        </button>
+
+        <a href="/dashboard" title="Kembali ke Dashboard" class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg accent-bg font-bold text-[11px] transition-all active:scale-95 whitespace-nowrap">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 12H5m0 0l6 6m-6-6l6-6" />
+          </svg>
+          <span>Dashboard</span>
         </a>
       </div>
     </div>
   </header>
 
   <!-- --- konten utama panduan langkah demi langkah --- -->
-  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6">
 
-    <!-- --- tajuk halaman tutorial --- -->
-    <section class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
+    <section class="saas-card rounded-2xl p-6 sm:p-7 space-y-3">
       <div class="flex flex-wrap items-center gap-2">
-        <span class="px-2.5 py-1 rounded-md accent-soft-bg accent-text border accent-border font-mono-code text-[10px] font-bold uppercase tracking-wider">Quick Start Guide</span>
-        <span class="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-400 font-mono-code text-[10px]">Estimasi Waktu: 3 Menit</span>
+        <span class="px-2.5 py-0.5 rounded-md accent-soft-bg border accent-border font-mono-code text-[10px] font-bold accent-text uppercase">Panduan Cepat</span>
+        <span class="px-2.5 py-0.5 rounded-md surface-inset font-mono-code text-[10px] ink-muted">Sekitar 3 Menit</span>
       </div>
-      <h1 class="font-heading-modern text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-        Panduan Langkah demi Langkah Pengguna Baru
+      <h1 class="font-heading-modern text-2xl sm:text-3xl font-extrabold ink-primary">
+        Panduan Memulai di Xu Core
       </h1>
-      <p class="text-sm text-slate-300 leading-relaxed max-w-3xl">
-        Ikuti tahapan terstruktur berikut untuk memulai penggunaan panel <strong class="text-white">Xu Core</strong> dari proses autentikasi pertama kali, penautan WhatsApp hingga status aktif <span class="font-mono-code text-emerald-400">Connected</span>, perpanjangan masa aktif, sampai pengunduhan arsip cadangan platform (<span class="font-mono-code text-cyan-300">Backup ZIP</span>).
+      <p class="text-sm ink-secondary leading-relaxed">
+        Ikuti lima langkah singkat berikut untuk menghubungkan WhatsApp pertama kali, menyetel balasan otomatis dan AI Persona, sampai memperpanjang masa aktif lewat QRIS atau kode voucher.
       </p>
     </section>
 
-    <!-- --- daftar langkah terstruktur --- -->
-    <div class="space-y-6">
+    <div class="space-y-5">
 
-      <!-- --- langkah 1: login google auth --- -->
-      <article class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-        <div class="flex items-start gap-4">
-          <div class="w-10 h-10 rounded-xl accent-bg text-slate-950 font-mono-code text-sm font-black flex items-center justify-center shrink-0 shadow-lg">01</div>
-          <div class="space-y-1">
-            <p class="text-[11px] font-mono-code accent-text uppercase font-bold">Autentikasi Aman Tanpa Password</p>
-            <h2 class="font-heading-modern text-lg sm:text-xl font-bold text-white">Login Pertama Kali Melalui Google Auth</h2>
+      <!-- --- langkah 1: login akun --- -->
+      <article class="saas-card rounded-2xl p-6 sm:p-7 space-y-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-9 h-9 rounded-xl accent-bg font-mono-code text-xs font-extrabold flex items-center justify-center shrink-0">01</div>
+          <div>
+            <p class="text-[10px] font-mono-code ink-muted uppercase font-semibold">Langkah Pertama</p>
+            <h2 class="font-heading-modern text-lg font-bold ink-primary">Masuk dengan Google atau Email</h2>
           </div>
         </div>
 
-        <ol class="list-decimal pl-5 sm:pl-14 space-y-2.5 text-sm text-slate-300 leading-relaxed">
-          <li>Buka halaman masuk resmi Xu Core pada alamat <span class="font-mono-code text-xs text-cyan-300">/login</span> melalui peramban Chrome, Safari, atau Firefox versi terbaru.</li>
-          <li>Klik tombol <strong class="text-white">Sign in with Google</strong> dan pilih akun Google yang ingin Anda jadikan identitas utama pemilik bot.</li>
-          <li>Sistem akan memverifikasi token identitas secara otomatis di server, menerbitkan cookie sesi terenkripsi, dan mengalihkan Anda ke halaman <span class="font-mono-code text-xs text-emerald-300">/dashboard</span>.</li>
-          <li>Setelah dashboard termuat, ruang Penyimpanan Server Terisolasi pribadi Anda serta catatan awal pada <span class="font-mono-code text-xs text-slate-200">database.json</span> otomatis terbentuk dengan pengenal unik <span class="font-mono-code text-xs text-cyan-300">Google Sub ID</span>.</li>
+        <ol class="list-decimal pl-5 sm:pl-12 space-y-2 text-sm ink-secondary leading-relaxed">
+          <li>Buka halaman <span class="font-mono-code text-xs ink-primary">/login</span> dari browser di HP atau laptop Anda.</li>
+          <li>Pilih <strong class="ink-primary">Sign in with Google</strong> untuk masuk instan tanpa kata sandi, atau daftar dengan <strong class="ink-primary">Email &amp; Kata Sandi</strong> lokal jika tidak ingin menautkan akun Google.</li>
+          <li>Setelah masuk ke <span class="font-mono-code text-xs ink-primary">/dashboard</span>, ruang sesi pribadi dan <span class="font-mono-code text-xs ink-primary">User ID</span> akun Anda langsung aktif.</li>
         </ol>
 
-        <div class="sm:ml-14 rounded-xl bg-slate-950/80 border border-slate-800 p-3.5 text-xs text-slate-400">
-          <strong class="text-emerald-400">Catatan:</strong> Anda dapat menyalin Google Sub ID kapan saja dengan mengeklik foto avatar profil di pojok kanan atas navbar lalu memilih menu <strong class="text-slate-200">Salin Google Sub ID</strong>.
+        <div class="sm:ml-12 rounded-xl surface-inset p-3.5 text-xs ink-secondary">
+          <strong class="ink-primary">Tips keamanan:</strong> Untuk akun email lokal, Anda bisa mengubah sandi atau meminta reset via <strong class="ink-primary">OTP WhatsApp</strong> kapan saja lewat menu <strong class="ink-primary">Profil &rarr; Keamanan Sandi</strong>.
         </div>
       </article>
 
-      <!-- --- langkah 2: scan qr code whatsapp --- -->
-      <article class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-        <div class="flex items-start gap-4">
-          <div class="w-10 h-10 rounded-xl accent-bg text-slate-950 font-mono-code text-sm font-black flex items-center justify-center shrink-0 shadow-lg">02</div>
-          <div class="space-y-1">
-            <p class="text-[11px] font-mono-code accent-text uppercase font-bold">Penautan Perangkat WhatsApp</p>
-            <h2 class="font-heading-modern text-lg sm:text-xl font-bold text-white">Memindai Kode QR Hingga Status Berubah Menjadi "Connected"</h2>
+      <!-- --- langkah 2: hubungkan whatsapp --- -->
+      <article class="saas-card rounded-2xl p-6 sm:p-7 space-y-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-9 h-9 rounded-xl accent-bg font-mono-code text-xs font-extrabold flex items-center justify-center shrink-0">02</div>
+          <div>
+            <p class="text-[10px] font-mono-code ink-muted uppercase font-semibold">Penautan Perangkat</p>
+            <h2 class="font-heading-modern text-lg font-bold ink-primary">Tautkan Nomor WhatsApp (QR atau Pairing Code)</h2>
           </div>
         </div>
 
-        <ol class="list-decimal pl-5 sm:pl-14 space-y-2.5 text-sm text-slate-300 leading-relaxed">
-          <li>Pada tab <strong class="text-white">Dash</strong>, temukan kartu <strong class="text-white">Status Koneksi &amp; Profil</strong> di sisi kiri. Pastikan tab autentikasi berada pada mode <strong class="text-white">QR Code Box</strong>.</li>
-          <li>Klik tombol <strong class="text-emerald-400">Generate / Refresh QR Code</strong>. Status akan berubah menjadi <span class="font-mono-code text-xs text-amber-300">Connecting...</span> dan gambar Kode QR akan muncul dalam beberapa detik.</li>
-          <li>Buka aplikasi WhatsApp di ponsel Anda, masuk ke menu <strong class="text-white">Setelan / Titik Tiga &rarr; Perangkat Tertaut &rarr; Tautkan Perangkat</strong>.</li>
-          <li>Arahkan kamera ponsel ke Kode QR yang tampil di layar dashboard hingga pemindaian selesai.</li>
-          <li>Tunggu 3–5 detik hingga sesi tersinkronisasi. Lencana status merah <span class="font-mono-code text-xs text-rose-400">Disconnected</span> akan berubah menjadi hijau <span class="font-mono-code text-xs text-emerald-400">Connected</span>, kartu profil WhatsApp Anda muncul, dan tanda <span class="font-mono-code text-xs text-emerald-400">Server Container Auth Active</span> menyala.</li>
-        </ol>
-
-        <div class="sm:ml-14 rounded-xl bg-slate-950/80 border border-cyan-500/25 p-3.5 text-xs text-slate-300 space-y-1">
-          <p class="font-bold text-cyan-300">Alternatif Tanpa Kamera (Phone Pairing 8-Digit):</p>
-          <p class="text-slate-400 leading-relaxed">Jika Anda membuka dashboard dari ponsel yang sama dengan WhatsApp, pilih tab <strong class="text-white">Phone Pairing</strong>, masukkan nomor internasional diawali kode negara (contoh: <span class="font-mono-code text-slate-200">6281234567890</span>), lalu klik <strong class="text-white">Request 8-Digit Pairing Code</strong> dan masukkan kode tersebut di menu <em>Tautkan dengan nomor telepon</em> pada WhatsApp.</p>
-        </div>
-      </article>
-
-      <!-- --- langkah 3: perpanjang masa aktif --- -->
-      <article class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-        <div class="flex items-start gap-4">
-          <div class="w-10 h-10 rounded-xl accent-bg text-slate-950 font-mono-code text-sm font-black flex items-center justify-center shrink-0 shadow-lg">03</div>
-          <div class="space-y-1">
-            <p class="text-[11px] font-mono-code accent-text uppercase font-bold">Manajemen Langganan</p>
-            <h2 class="font-heading-modern text-lg sm:text-xl font-bold text-white">Memperpanjang Masa Aktif Menggunakan Tombol "Perpanjang"</h2>
-          </div>
-        </div>
-
-        <ol class="list-decimal pl-5 sm:pl-14 space-y-2.5 text-sm text-slate-300 leading-relaxed">
-          <li>Perhatikan strip informasi di bagian atas dashboard tepat di bawah navbar. Di sana tertera status sisa hari langganan Anda (misalnya <span class="font-mono-code text-xs text-emerald-300">Starter • 1 Slot • Sisa 3 Hari</span>).</li>
-          <li>Klik tombol <strong class="text-emerald-400">Perpanjang</strong> yang berada tepat di samping indikator masa aktif tersebut.</li>
-          <li>Jendela modal <strong class="text-white">Perpanjang Masa Aktif Bot</strong> akan terbuka menampilkan paket aktif Anda saat ini beserta pilihan durasi (7 Hari, 30 Hari, atau 90 Hari). Untuk melihat paket khusus seperti <strong class="text-white">Paket Elite 127 Hari</strong>, Anda juga dapat mengunjungi halaman <a href="/sewabot" class="accent-text underline">Sewa/Beli Paket</a>.</li>
-          <li>Klik kartu durasi paket yang diinginkan. Browser akan otomatis membuka WhatsApp Admin Xu Core dengan format pesan yang sudah terisi nama paket dan <span class="font-mono-code text-xs text-cyan-300">Google Sub ID</span> akun Anda secara akurat.</li>
-          <li>Setelah konfirmasi pembayaran diverifikasi Admin, masa aktif akun Anda diperbarui secara langsung. Klik <strong class="text-white">Sync Session</strong> pada menu dropdown profil untuk melihat pembaruan sisa hari secara instan.</li>
+        <ol class="list-decimal pl-5 sm:pl-12 space-y-2 text-sm ink-secondary leading-relaxed">
+          <li>Di tab <strong class="ink-primary">Home</strong>, lihat kartu <strong class="ink-primary">Status Koneksi &amp; Profil</strong>.</li>
+          <li>Untuk menautkan lewat kamera, pilih tab <strong class="ink-primary">QR Code</strong> lalu tekan <strong class="ink-primary">Generate / Refresh QR Code</strong>, kemudian pindai dari menu <em>Perangkat Tertaut</em> di aplikasi WhatsApp Anda.</li>
+          <li>Jika Anda membuka dashboard di HP yang sama dengan WhatsApp, pindah ke tab <strong class="ink-primary">Phone Pairing</strong>, isi nomor dengan kode negara (contoh: <span class="font-mono-code text-xs ink-primary">6281234567890</span>), lalu tekan <strong class="ink-primary">Request 8-Digit Pairing Code</strong>.</li>
+          <li>Masukkan 8 digit kode tersebut di WhatsApp (<em>Tautkan dengan nomor telepon</em>). Dalam beberapa detik, status akan berubah menjadi <span class="font-mono-code text-xs ink-primary font-semibold">ONLINE</span>.</li>
         </ol>
       </article>
 
-      <!-- --- langkah 4: mengunduh cadangan platform (backup zip) --- -->
-      <article class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-        <div class="flex items-start gap-4">
-          <div class="w-10 h-10 rounded-xl bg-sky-500 text-slate-950 font-mono-code text-sm font-black flex items-center justify-center shrink-0 shadow-lg">04</div>
-          <div class="space-y-1">
-            <p class="text-[11px] font-mono-code text-sky-400 uppercase font-bold">Keamanan &amp; Arsip Data (Akses Admin)</p>
-            <h2 class="font-heading-modern text-lg sm:text-xl font-bold text-white">Mengunduh Cadangan Platform (Backup ZIP)</h2>
+      <!-- --- langkah 3: konfigurasi awal & ai persona --- -->
+      <article class="saas-card rounded-2xl p-6 sm:p-7 space-y-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-9 h-9 rounded-xl accent-bg font-mono-code text-xs font-extrabold flex items-center justify-center shrink-0">03</div>
+          <div>
+            <p class="text-[10px] font-mono-code ink-muted uppercase font-semibold">Personalisasi</p>
+            <h2 class="font-heading-modern text-lg font-bold ink-primary">Atur Auto-Reply, AI Persona &amp; Identitas Bot</h2>
           </div>
         </div>
 
-        <p class="text-sm text-slate-300 leading-relaxed sm:pl-14">
-          Untuk menjaga keamanan konfigurasi seluruh akun dan kode plugin sebelum melakukan pembaruan besar atau migrasi Infrastruktur Hosting/VPS, pengelola dengan hak akses Admin dapat mengunduh cadangan penuh platform dalam satu berkas arsip terkompresi (<span class="font-mono-code text-xs text-sky-300">.zip</span>):
-        </p>
+        <ol class="list-decimal pl-5 sm:pl-12 space-y-2 text-sm ink-secondary leading-relaxed">
+          <li>Buka tab <strong class="ink-primary">Kelola</strong> di navigasi bawah.</li>
+          <li>Sesuaikan nama bot, nomor owner tambahan, serta packname/author stiker, lalu buat aturan balasan otomatis lewat <strong class="ink-primary">Visual Auto-Reply Builder</strong> (mendukung teks, gambar, stiker, dan dokumen).</li>
+          <li>Ingin bot menjawab pesan harian secara natural? Aktifkan <strong class="ink-primary">AI Persona</strong>, pilih salah satu preset 1-klik (<em>CS Toko Online</em>, <em>Admin Komunitas</em>, atau <em>Asisten Pribadi</em>), lalu klik simpan.</li>
+          <li>Anda juga bisa mengatur <strong class="ink-primary">Broadcast Grup Anti-Ban</strong> dengan spintax dan <strong class="ink-primary">Pesan Terjadwal</strong> di halaman yang sama.</li>
+        </ol>
+      </article>
 
-        <ol class="list-decimal pl-5 sm:pl-14 space-y-2.5 text-sm text-slate-300 leading-relaxed">
-          <li>Pastikan Anda masuk ke dashboard menggunakan akun Admin resmi yang terverifikasi.</li>
-          <li>Klik ikon <strong class="text-white">Avatar Profil</strong> di pojok kanan atas navbar untuk membuka menu dropdown akun, lalu pilih tombol <strong class="text-sky-300">Backup ZIP</strong>.</li>
-          <li>Sebagai alternatif, Anda juga dapat membuka tab <strong class="text-white">IDE</strong> (Plugin IDE) pada navbar, lalu menekan tombol <strong class="text-sky-300">Backup ZIP</strong> di sudut kanan atas daftar plugin.</li>
-          <li>Server akan mengemas berkas <span class="font-mono-code text-xs text-slate-200">database.json</span> beserta seluruh isi direktori <span class="font-mono-code text-xs text-slate-200">plugins/</span> melalui endpoint <span class="font-mono-code text-xs text-sky-300">/api/backup/download</span>.</li>
-          <li>Peramban Anda akan mengunduh berkas bernama <span class="font-mono-code text-xs text-emerald-300">jadibot-backup-YYYY-MM-DDTHH-MM-SS.zip</span> secara otomatis. Simpan arsip ini pada penyimpanan luring (offline) atau cloud pribadi yang aman.</li>
+      <!-- --- langkah 4: sewa paket qris & klaim voucher --- -->
+      <article class="saas-card rounded-2xl p-6 sm:p-7 space-y-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-9 h-9 rounded-xl accent-bg font-mono-code text-xs font-extrabold flex items-center justify-center shrink-0">04</div>
+          <div>
+            <p class="text-[10px] font-mono-code ink-muted uppercase font-semibold">Masa Aktif &amp; Pembayaran</p>
+            <h2 class="font-heading-modern text-lg font-bold ink-primary">Perpanjang via QRIS Tako atau Klaim Voucher</h2>
+          </div>
+        </div>
+
+        <ol class="list-decimal pl-5 sm:pl-12 space-y-2 text-sm ink-secondary leading-relaxed">
+          <li>Buka halaman <a href="/sewabot" class="accent-text font-semibold underline">Sewa Bot</a> lewat tab <strong class="ink-primary">Profil &rarr; Paket &amp; QRIS</strong> atau menu dropdown kanan atas.</li>
+          <li>Pilih paket yang sesuai kebutuhan Anda: <strong class="ink-primary">Free</strong>, <strong class="ink-primary">Plus</strong> (7 Hari), <strong class="ink-primary">Pro</strong> (30 Hari), <strong class="ink-primary">Elite</strong> (90 Hari), atau <strong class="ink-primary">Core</strong> (180 Hari).</li>
+          <li>Klik tombol pembayaran QRIS, lalu selesaikan pembayaran di halaman Tako. Begitu terkonfirmasi lunas, masa aktif akun bertambah otomatis secara akumulatif tanpa menghilangkan sisa hari sebelumnya.</li>
+          <li>Jika punya kode promo atau trial, buka menu <strong class="ink-primary">Profil &rarr; Redeem Voucher</strong>, masukkan kodenya, lalu klik <strong class="ink-primary">Klaim Sekarang</strong>.</li>
         </ol>
 
-        <div class="sm:ml-14 rounded-xl bg-slate-950/80 border border-amber-500/25 p-3.5 text-xs text-slate-400">
-          <strong class="text-amber-300">Informasi Akses:</strong> Demi melindungi isolasi privasi multi-pengguna, tombol dan endpoint <span class="font-mono-code text-slate-200">Backup ZIP</span> hanya tersedia bagi akun Admin platform. Pengguna reguler yang membutuhkan salinan data konfigurasi pribadinya dapat menghubungi Admin resmi melalui kontak WhatsApp.
+        <div class="sm:ml-12 rounded-xl surface-inset p-3.5 text-xs ink-secondary">
+          <strong class="ink-primary">Tagihan tertunda?</strong> Klik ikon jam (<em>Riwayat Transaksi</em>) di header halaman Sewa Bot untuk melanjutkan pembayaran atau membatalkan tagihan yang belum dibayar.
         </div>
+      </article>
+
+      <!-- --- langkah 5: cadangan konfigurasi & perawatan --- -->
+      <article class="saas-card rounded-2xl p-6 sm:p-7 space-y-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-9 h-9 rounded-xl accent-bg font-mono-code text-xs font-extrabold flex items-center justify-center shrink-0">05</div>
+          <div>
+            <p class="text-[10px] font-mono-code ink-muted uppercase font-semibold">Perawatan Rutin</p>
+            <h2 class="font-heading-modern text-lg font-bold ink-primary">Export Pengaturan, Cache Sesi &amp; Backup ZIP</h2>
+          </div>
+        </div>
+
+        <ol class="list-decimal pl-5 sm:pl-12 space-y-2 text-sm ink-secondary leading-relaxed">
+          <li>Untuk mencadangkan aturan bot pribadi, klik <strong class="ink-primary">Export JSON</strong> di tab <strong class="ink-primary">Kelola</strong>. File JSON tersebut bisa diimpor ulang kapan saja lewat <strong class="ink-primary">Import JSON</strong>.</li>
+          <li>Jika ukuran sesi mulai membesar, tekan <strong class="ink-primary">Bersihkan Cache Sesi</strong> di tab <strong class="ink-primary">Home</strong> untuk menghapus file pre-key yang tidak terpakai tanpa memutus koneksi WhatsApp.</li>
+          <li>Khusus pengelola dengan akses <strong class="ink-primary">Admin</strong>, arsip cadangan penuh (<span class="font-mono-code text-xs ink-primary">database.json</span> + folder <span class="font-mono-code text-xs ink-primary">plugins/</span>) tersedia lewat tombol <strong class="ink-primary">Backup ZIP</strong> di dropdown profil atau tab <strong class="ink-primary">IDE</strong>.</li>
+        </ol>
       </article>
 
     </div>
 
-    <!-- --- ajakan tindakan menuju dashboard --- -->
-    <section class="saas-glass-card rounded-2xl border accent-border p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+    <!-- --- blok ajakan aksi --- -->
+    <section class="saas-card rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
       <div class="space-y-1 text-center sm:text-left">
-        <h2 class="font-heading-modern text-lg sm:text-xl font-bold text-white">Siap Menjalankan Bot WhatsApp Anda?</h2>
-        <p class="text-xs sm:text-sm text-slate-400">Masuk ke dashboard sekarang atau konsultasikan kebutuhan paket Anda bersama tim Xu Core.</p>
+        <h2 class="font-heading-modern text-base sm:text-lg font-bold ink-primary">Siap Menjalankan Bot Anda?</h2>
+        <p class="text-xs ink-secondary">Kembali ke dashboard untuk mulai menautkan WhatsApp atau cek pilihan paket di Sewa Bot.</p>
       </div>
-      <div class="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
-        <a href="/sewabot" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 transition-all">
-          Lihat Paket Harga
+      <div class="flex flex-wrap items-center justify-center gap-2 shrink-0">
+        <a href="/sewabot" class="btn-neutral px-3.5 py-2 rounded-xl border text-xs font-bold transition-all">
+          Lihat Paket
         </a>
-        <a href="/dashboard" class="px-5 py-2.5 rounded-xl accent-bg text-slate-950 font-extrabold text-xs transition-all active:scale-95">
-          Buka Dashboard Sekarang
+        <a href="/dashboard" class="px-4 py-2 rounded-xl accent-bg font-bold text-xs transition-all active:scale-95">
+          Buka Dashboard
         </a>
       </div>
     </section>
 
   </main>
 
-  <!-- --- footer panel presisi konsisten --- -->
-  <footer class="w-full border-t border-slate-800/80 bg-[#050810]/95 backdrop-blur-xl mt-auto">
+  <!-- --- footer halaman tutorial --- -->
+  <footer class="surface-footer w-full mt-auto">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6">
       <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
         <div class="md:col-span-5 space-y-2">
           <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full accent-bg"></span>
-            <span class="font-heading-modern text-sm font-extrabold tracking-wide text-white uppercase">Xu Core</span>
+            <span class="font-heading-modern text-sm font-extrabold tracking-tight ink-primary uppercase">Xu Core</span>
+            <span class="px-1.5 py-0.5 rounded-md accent-soft-bg border accent-border font-mono-code text-[9px] font-semibold ink-secondary">GUIDE</span>
           </div>
-          <p class="text-xs text-slate-400 leading-relaxed max-w-sm">
-            Platform panel otomatisi bot WhatsApp modern dengan isolasi sesi kontainer server, penjadwalan otomatis, dan pemantauan trafik real-time.
+          <p class="text-xs ink-secondary leading-relaxed max-w-sm">
+            Panel otomatisasi bot WhatsApp dengan isolasi sesi lokal, AI Persona, API Gateway, dan pemantauan trafik real-time.
           </p>
         </div>
 
         <div class="md:col-span-4 space-y-2">
-          <h3 class="text-[11px] font-mono-code font-bold uppercase tracking-wider text-slate-300">NAVIGASI</h3>
-          <ul class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-slate-400">
-            <li><a href="/dashboard" class="hover:text-white transition-colors">Dashboard</a></li>
-            <li><a href="/dokumentasi" class="hover:text-white transition-colors">Dokumentasi</a></li>
-            <li><a href="/tutorial" class="text-white font-semibold">Tutorial</a></li>
-            <li><a href="/sewabot" class="hover:text-white transition-colors">Sewa/Beli Paket</a></li>
+          <h3 class="text-[10px] font-mono-code font-bold uppercase tracking-wider ink-muted">Navigasi</h3>
+          <ul class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs ink-secondary">
+            <li><a href="/dashboard" class="hover:underline">Dashboard</a></li>
+            <li><a href="/dokumentasi" class="hover:underline">Dokumentasi</a></li>
+            <li><a href="/tutorial" class="ink-primary font-semibold">Tutorial</a></li>
+            <li><a href="/sewabot" class="hover:underline">Sewa Bot</a></li>
           </ul>
         </div>
 
         <div class="md:col-span-3 space-y-2">
-          <h3 class="text-[11px] font-mono-code font-bold uppercase tracking-wider text-slate-300">LEGAL &amp; BANTUAN</h3>
-          <ul class="space-y-1.5 text-xs text-slate-400">
-            <li><a href="/terms-of-service" class="hover:text-white transition-colors">Terms of Service</a></li>
-            <li><a href="/privacy-policy" class="hover:text-white transition-colors">Privacy Policy</a></li>
-            <li><a href="https://wa.me/6285126904781?text=Halo%20Admin%20Xu%20Core%2C%20saya%20butuh%20panduan%20penggunaan%20bot." target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">Kontak Owner</a></li>
+          <h3 class="text-[10px] font-mono-code font-bold uppercase tracking-wider ink-muted">Legal &amp; Bantuan</h3>
+          <ul class="space-y-1.5 text-xs ink-secondary">
+            <li><a href="/terms-of-service" class="hover:underline">Terms of Service</a></li>
+            <li><a href="/privacy-policy" class="hover:underline">Privacy Policy</a></li>
+            <li><a href="https://wa.me/6285126904781?text=Halo%20Admin%20Xu%20Core%2C%20saya%20butuh%20panduan%20penggunaan%20bot." target="_blank" rel="noopener noreferrer" class="hover:underline">Kontak Owner</a></li>
           </ul>
         </div>
       </div>
 
-      <div class="mt-5 pt-4 border-t border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono-code text-slate-500">
+      <div class="mt-5 pt-4 border-t flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono-code ink-muted" style="border-color: var(--border-subtle);">
         <p>&copy; 2026 Xu Core. All rights reserved.</p>
-        <p class="text-slate-400">Built with Express.js Node</p>
+        <p>Built with Express.js Node</p>
       </div>
     </div>
   </footer>
 
   <script>
-    // --- sinkronkan tema aksen tersimpan dari dashboard ---
-    (function syncSavedAccentTheme() {
-      const savedTheme = localStorage.getItem('jadibot_theme_pref') || 'emerald';
-      document.documentElement.setAttribute('data-theme', savedTheme);
-    })();
+    // --- ganti tema monokrom hitam / putih sinkron dengan dashboard dan splash ---
+    let isPageThemeTransitionRunning = false;
+
+    function applyPageTheme(nextTheme) {
+      const resolved = nextTheme === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', resolved);
+      document.documentElement.classList.toggle('dark', resolved === 'dark');
+      try { localStorage.setItem('xucore_theme_pref', resolved); } catch {}
+      if (window.XuCoreSplash && typeof window.XuCoreSplash.syncTheme === 'function') {
+        window.XuCoreSplash.syncTheme();
+      }
+    }
+
+    function togglePageTheme(ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      if (isPageThemeTransitionRunning) return;
+
+      const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (typeof document.startViewTransition !== 'function' || reducedMotion) {
+        applyPageTheme(next);
+        return;
+      }
+
+      isPageThemeTransitionRunning = true;
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      const endRadius = Math.hypot(cx, cy) + 2;
+
+      try {
+        const transition = document.startViewTransition(() => applyPageTheme(next));
+        transition.ready.then(() => {
+          document.documentElement.animate(
+            { clipPath: [`circle(0px at ${cx}px ${cy}px)`, `circle(${endRadius}px at ${cx}px ${cy}px)`] },
+            { duration: 480, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' }
+          );
+        }).catch(() => {});
+        transition.finished.catch(() => {}).finally(() => { isPageThemeTransitionRunning = false; });
+      } catch {
+        applyPageTheme(next);
+        isPageThemeTransitionRunning = false;
+      }
+    }
   </script>
 </body>
 </html>

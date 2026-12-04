@@ -1,239 +1,301 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id" class="dark" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kebijakan Privasi Data — Xu Core</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Kebijakan Privasi — Xu Core</title>
+  <script>
+    // --- terapkan tema monokrom tersimpan sebelum splash dan konten dirender ---
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('xucore_theme_pref'); } catch (err) {}
+      if (!saved) {
+        saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      document.documentElement.setAttribute('data-theme', saved);
+      document.documentElement.classList.toggle('dark', saved === 'dark');
+    })();
+  </script>
+  <script src="/xu-splash.js?v=1"></script>
   <script src="/tailwind.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    /* --- variabel tema dinamis selaras dashboard xu core --- */
     :root,
-    :root[data-theme="emerald"] {
-      --accent-main: #10b981;
-      --accent-hover: #059669;
-      --accent-soft: rgba(16, 185, 129, 0.14);
-      --accent-border: rgba(16, 185, 129, 0.35);
-      --grid-line: rgba(16, 185, 129, 0.038);
+    :root[data-theme="dark"] {
+      --bg-page: #09090b;
+      --bg-ambient: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 255, 255, 0.045), transparent 70%);
+      --bg-header: rgba(9, 9, 11, 0.88);
+      --bg-subbar: #101013;
+      --bg-card: #111114;
+      --bg-input: #0c0c0f;
+      --bg-hover: #1c1c21;
+      --ink-primary: #fafafa;
+      --ink-secondary: #a1a1aa;
+      --ink-muted: #71717a;
+      --border-subtle: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --accent-main: #fafafa;
+      --accent-hover: #e4e4e7;
+      --accent-ink: #09090b;
+      --accent-soft: rgba(255, 255, 255, 0.08);
+      --accent-border: rgba(255, 255, 255, 0.18);
+      --card-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.72);
     }
 
-    :root[data-theme="cyan"] {
-      --accent-main: #06b6d4;
-      --accent-hover: #0891b2;
-      --accent-soft: rgba(6, 182, 212, 0.14);
-      --accent-border: rgba(6, 182, 212, 0.35);
-      --grid-line: rgba(6, 182, 212, 0.038);
+    :root[data-theme="light"] {
+      --bg-page: #f6f6f7;
+      --bg-ambient: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(9, 9, 11, 0.03), transparent 70%);
+      --bg-header: rgba(246, 246, 247, 0.9);
+      --bg-subbar: #ffffff;
+      --bg-card: #ffffff;
+      --bg-input: #f4f4f5;
+      --bg-hover: #ebebee;
+      --ink-primary: #09090b;
+      --ink-secondary: #52525b;
+      --ink-muted: #71717a;
+      --border-subtle: rgba(9, 9, 11, 0.09);
+      --border-strong: rgba(9, 9, 11, 0.2);
+      --accent-main: #09090b;
+      --accent-hover: #27272a;
+      --accent-ink: #ffffff;
+      --accent-soft: rgba(9, 9, 11, 0.06);
+      --accent-border: rgba(9, 9, 11, 0.16);
+      --card-shadow: 0 1px 2px rgba(9, 9, 11, 0.04), 0 8px 24px -14px rgba(9, 9, 11, 0.09);
     }
 
-    :root[data-theme="violet"] {
-      --accent-main: #8b5cf6;
-      --accent-hover: #7c3aed;
-      --accent-soft: rgba(139, 92, 246, 0.14);
-      --accent-border: rgba(139, 92, 246, 0.35);
-      --grid-line: rgba(139, 92, 246, 0.04);
-    }
+    ::view-transition-new(root),
+    ::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+    ::view-transition-old(root) { z-index: 1; }
+    ::view-transition-new(root) { z-index: 9999; }
 
+    html,
     body {
-      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-      background-color: #050810;
-      color: #f1f5f9;
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: clip;
+      font-family: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
     }
 
-    /* --- latar belakang cyber mesh grid --- */
-    .bg-animated-cyber-grid {
-      background-color: #050810;
-      background-image:
-        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-      background-size: 40px 40px;
+    .bg-monochrome-surface {
+      background-color: var(--bg-page);
+      background-image: var(--bg-ambient);
+      background-repeat: no-repeat;
     }
 
-    .font-heading-modern {
-      font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
-    }
+    .font-heading-modern { font-family: Outfit, 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
+    .font-mono-code { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; }
 
-    .font-mono-code {
-      font-family: 'JetBrains Mono', monospace;
+    .header-shell { background-color: var(--bg-header); border-bottom: 1px solid var(--border-subtle); }
+    .header-action-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-secondary);
+      transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
     }
+    .header-action-icon:hover { background-color: var(--bg-hover); border-color: var(--border-strong); color: var(--ink-primary); }
+    .header-action-icon:active { transform: scale(0.93); }
 
-    .saas-glass-card {
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(7, 11, 22, 0.82) 100%);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+    .saas-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--card-shadow);
     }
+    .surface-inset { background-color: var(--bg-input); border: 1px solid var(--border-subtle); }
+    .surface-footer { background-color: var(--bg-subbar); border-top: 1px solid var(--border-subtle); }
 
-    .accent-bg { background-color: var(--accent-main); }
+    .accent-bg { background-color: var(--accent-main); color: var(--accent-ink); }
     .accent-bg:hover { background-color: var(--accent-hover); }
     .accent-text { color: var(--accent-main); }
     .accent-border { border-color: var(--accent-border); }
     .accent-soft-bg { background-color: var(--accent-soft); }
 
+    .ink-primary { color: var(--ink-primary); }
+    .ink-secondary { color: var(--ink-secondary); }
+    .ink-muted { color: var(--ink-muted); }
+
+    #pageThemeToggleBtn .theme-icon-sun { display: none; }
+    #pageThemeToggleBtn .theme-icon-moon { display: block; }
+    :root[data-theme="light"] #pageThemeToggleBtn .theme-icon-sun { display: block; }
+    :root[data-theme="light"] #pageThemeToggleBtn .theme-icon-moon { display: none; }
+
     ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #52525b; border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--accent-main); }
   </style>
 </head>
-<body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased overflow-x-hidden">
+<body class="bg-monochrome-surface min-h-screen flex flex-col antialiased">
 
-  <!-- --- navbar publik konsisten dengan panel xu core --- -->
-  <header class="sticky top-0 z-40 w-full bg-slate-950/85 backdrop-blur-xl border-b border-slate-800/80 shadow-[0_4px_24px_rgba(0,0,0,0.4)]">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-      <a href="/dashboard" class="flex items-center gap-2.5 shrink-0 select-none">
-        <div class="w-8 h-8 rounded-xl bg-slate-900 border accent-border flex items-center justify-center relative overflow-hidden shrink-0">
-          <div class="absolute inset-0 accent-soft-bg opacity-35"></div>
-          <svg class="w-4 h-4 accent-text relative z-10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <!-- --- header monokrom dengan tombol tema dan kembali ke dashboard --- -->
+  <header class="header-shell sticky top-0 z-40 w-full backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+      <a href="/dashboard" class="flex items-center gap-2 shrink-0 select-none">
+        <div class="w-8 h-8 rounded-xl surface-inset flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4 accent-text" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <path d="M12 2.5V5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            <rect x="4" y="6" width="16" height="13" rx="3" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.16" />
+            <rect x="4" y="6" width="16" height="13" rx="3" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.14" />
             <path d="M2 11.5V14.5M22 11.5V14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            <rect x="7.5" y="10" width="9" height="3.2" rx="1" fill="#ffffff" />
+            <rect x="7.5" y="10" width="9" height="3.2" rx="1" fill="currentColor" />
             <path d="M9.5 16H14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           </svg>
         </div>
-        <span class="font-heading-modern text-base font-extrabold tracking-wider text-white uppercase">XU CORE</span>
+        <span class="font-heading-modern text-sm sm:text-base font-extrabold tracking-wider ink-primary uppercase">XU CORE</span>
       </a>
 
-      <nav class="hidden md:flex items-center gap-1 bg-slate-900/90 border border-slate-800/90 rounded-xl p-1 text-xs font-semibold">
-        <a href="/sewabot" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors">Paket &amp; Harga</a>
-        <a href="/dokumentasi" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors">Dokumentasi</a>
-        <a href="/tutorial" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors">Tutorial</a>
-        <a href="/terms-of-service" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors">Syarat &amp; Ketentuan</a>
-        <a href="/privacy-policy" class="px-3 py-1.5 rounded-lg accent-bg text-slate-950 font-bold">Privasi</a>
+      <nav class="hidden md:flex items-center gap-1 surface-inset rounded-xl p-1 text-xs font-semibold">
+        <a href="/sewabot" class="px-3 py-1.5 rounded-lg ink-secondary hover:opacity-100 transition-opacity">Sewa Bot</a>
+        <a href="/dokumentasi" class="px-3 py-1.5 rounded-lg ink-secondary hover:opacity-100 transition-opacity">Dokumentasi</a>
+        <a href="/tutorial" class="px-3 py-1.5 rounded-lg ink-secondary hover:opacity-100 transition-opacity">Tutorial</a>
+        <a href="/terms-of-service" class="px-3 py-1.5 rounded-lg ink-secondary hover:opacity-100 transition-opacity">Ketentuan</a>
+        <a href="/privacy-policy" class="px-3 py-1.5 rounded-lg accent-bg font-bold">Privasi</a>
       </nav>
 
-      <div class="flex items-center gap-2 shrink-0">
-        <a href="/dashboard" class="px-3.5 py-2 rounded-xl accent-bg text-slate-950 font-bold text-xs transition-all active:scale-95 whitespace-nowrap">
-          Buka Dashboard
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="pageThemeToggleBtn" type="button" onclick="togglePageTheme(event)" title="Ganti Tema Hitam / Putih" aria-label="Ganti Tema Hitam / Putih" class="header-action-icon cursor-pointer">
+          <svg class="theme-icon-moon w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <svg class="theme-icon-sun w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" />
+            <line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+        </button>
+
+        <a href="/dashboard" title="Kembali ke Dashboard" class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg accent-bg font-bold text-[11px] transition-all active:scale-95 whitespace-nowrap">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 12H5m0 0l6 6m-6-6l6-6" />
+          </svg>
+          <span>Dashboard</span>
         </a>
       </div>
     </div>
   </header>
 
-  <!-- --- konten utama kebijakan privasi data --- -->
-  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
+  <!-- --- konten utama kebijakan privasi --- -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6">
 
-    <!-- --- tajuk dokumen privasi --- -->
-    <section class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
+    <section class="saas-card rounded-2xl p-6 sm:p-7 space-y-4">
       <div class="flex flex-wrap items-center gap-2">
-        <span class="px-2.5 py-1 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-mono-code text-[10px] font-bold uppercase tracking-wider">Arsitektur Keamanan &amp; Privasi</span>
-        <span class="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-400 font-mono-code text-[10px]">Berlaku Efektif: 23 November 2026</span>
+        <span class="px-2.5 py-0.5 rounded-md accent-soft-bg border accent-border font-mono-code text-[10px] font-bold accent-text uppercase">Privasi &amp; Keamanan</span>
+        <span class="px-2.5 py-0.5 rounded-md surface-inset font-mono-code text-[10px] ink-muted">Berlaku: 4 Desember 2026</span>
       </div>
-      <h1 class="font-heading-modern text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-        Kebijakan Privasi Data (Privacy Policy)
+      <h1 class="font-heading-modern text-2xl sm:text-3xl font-extrabold ink-primary">
+        Kebijakan Privasi Data
       </h1>
-      <p class="text-sm text-slate-300 leading-relaxed max-w-3xl">
-        Privasi dan keamanan kredensial operasional Anda merupakan prioritas inti dalam perancangan arsitektur <strong class="text-white">Xu Core</strong>. Kebijakan Privasi ini menjelaskan secara transparan bagaimana kami mengumpulkan, menyimpan, mengisolasi, melindungi, dan menghapus data akun serta kredensial sesi otomatisi bot WhatsApp Anda di dalam infrastruktur server kami.
+      <p class="text-sm ink-secondary leading-relaxed">
+        Halaman ini menjelaskan data apa saja yang diproses oleh <strong class="ink-primary">Xu Core</strong>, bagaimana kredensial sesi bot dan akun Anda dilindungi, serta cara Anda menghapus data kapan saja.
       </p>
 
-      <!-- --- ringkasan pilar keamanan data --- -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-1">
-          <p class="font-mono-code text-[11px] font-bold text-emerald-400 uppercase">Zero Password Storage</p>
-          <p class="text-xs text-slate-400 leading-relaxed">Autentikasi 100% menggunakan Google OAuth 2.0 berbasis Google Sub ID tanpa pernah merekam kata sandi Anda.</p>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
+        <div class="rounded-xl surface-inset p-4 space-y-1">
+          <p class="font-mono-code font-bold ink-primary uppercase text-[11px]">Autentikasi Aman</p>
+          <p class="ink-secondary leading-relaxed">Dukung Google OAuth 2.0 dan akun email lokal dengan hash kata sandi serta signed cookie.</p>
         </div>
-        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-1">
-          <p class="font-mono-code text-[11px] font-bold text-cyan-400 uppercase">Container Storage Isolation</p>
-          <p class="text-xs text-slate-400 leading-relaxed">Setiap kredensial sesi Baileys dipisahkan pada direktori khusus di dalam Secure Container Persistent Storage per akun.</p>
+        <div class="rounded-xl surface-inset p-4 space-y-1">
+          <p class="font-mono-code font-bold ink-primary uppercase text-[11px]">Isolasi Sesi Per Akun</p>
+          <p class="ink-secondary leading-relaxed">Kredensial Baileys, room Socket.io, dan data user/grup dipisahkan ketat per User ID.</p>
         </div>
-        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-1">
-          <p class="font-mono-code text-[11px] font-bold text-emerald-400 uppercase">Atomic Local Persistence</p>
-          <p class="text-xs text-slate-400 leading-relaxed">Data konfigurasi di <span class="font-mono-code text-slate-200">database.json</span> ditulis secara atomic untuk mencegah korupsi data.</p>
+        <div class="rounded-xl surface-inset p-4 space-y-1">
+          <p class="font-mono-code font-bold ink-primary uppercase text-[11px]">Hapus Mandiri</p>
+          <p class="ink-secondary leading-relaxed">Anda dapat menghapus sesi WhatsApp atau menutup akun permanen langsung dari dashboard.</p>
         </div>
       </div>
     </section>
 
-    <!-- --- isi detail kebijakan privasi --- -->
-    <div class="space-y-6">
+    <div class="space-y-5">
 
-      <!-- --- bagian 1: autentikasi google oauth --- -->
-      <article class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-        <div class="flex items-center gap-3 border-b border-slate-800/80 pb-3">
-          <span class="w-7 h-7 rounded-lg accent-soft-bg accent-text border accent-border font-mono-code text-xs font-bold flex items-center justify-center shrink-0">01</span>
-          <h2 class="font-heading-modern text-lg sm:text-xl font-bold text-white">Pengumpulan Data Login Berbasis Google OAuth &amp; Google Sub ID</h2>
+      <!-- --- bagian 1: data akun --- -->
+      <article class="saas-card rounded-2xl p-6 sm:p-7 space-y-3.5">
+        <div class="flex items-center gap-3 border-b pb-3" style="border-color: var(--border-subtle);">
+          <span class="w-7 h-7 rounded-lg accent-soft-bg border accent-border font-mono-code text-xs font-bold accent-text flex items-center justify-center shrink-0">01</span>
+          <h2 class="font-heading-modern text-lg font-bold ink-primary">Data Akun &amp; Autentikasi</h2>
         </div>
-        <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
-          <p>
-            Untuk menghindari risiko kebocoran kredensial kata sandi tradisional, Xu Core tidak menyediakan formulir pendaftaran kata sandi konvensional. Seluruh proses masuk panel menggunakan verifikasi token kriptografi resmi dari <strong class="text-white">Google Identity Services (Google OAuth 2.0)</strong>.
-          </p>
-          <ul class="list-disc pl-5 space-y-2 text-slate-300">
-            <li><strong class="text-white">Data Profil Minimum:</strong> Kami hanya menerima dan memproses informasi identitas dasar yang diberikan Google, meliputi pengenal unik akun (<span class="font-mono-code text-xs text-cyan-300">Google Sub ID</span>), nama depan/tampilan, alamat email terverifikasi, dan tautan foto avatar profil.</li>
-            <li><strong class="text-white">Tanpa Penyimpanan Kata Sandi:</strong> Xu Core tidak pernah melihat, meminta, mencegat, atau merekam kata sandi akun Google Anda maupun kode PIN verifikasi dua langkah WhatsApp Anda.</li>
-            <li><strong class="text-white">Keamanan Cookie Sesi:</strong> Setelah token Google terverifikasi di sisi server, sistem menerbitkan cookie sesi bertanda tangan kriptografi (<span class="font-mono-code text-xs text-emerald-300">Signed Session Token</span>) untuk memproteksi seluruh jalur HTTP dan koneksi WebSocket Socket.io Anda.</li>
+        <div class="space-y-2.5 text-sm ink-secondary leading-relaxed">
+          <p>Kami hanya menyimpan data minimum yang diperlukan agar akun dan panel Anda berjalan normal:</p>
+          <ul class="list-disc pl-5 space-y-2">
+            <li><strong class="ink-primary">Login Google OAuth:</strong> Pengenal unik (<span class="font-mono-code text-xs ink-primary">Google Sub ID</span>), nama, alamat email terverifikasi, dan tautan foto profil. Kami tidak pernah mengakses kata sandi Google Anda.</li>
+            <li><strong class="ink-primary">Login Email &amp; Sandi Lokal:</strong> Alamat email dan kata sandi yang disimpan dalam bentuk hash kriptografi satu arah (bukan teks biasa), ditambah OTP sementara jika Anda meminta reset sandi lewat WhatsApp.</li>
+            <li><strong class="ink-primary">Profil Komunitas:</strong> Nama tampilan, handle sosmed opsional, dan foto profil yang Anda ubah sendiri di <em>Settings Profile</em>.</li>
           </ul>
         </div>
       </article>
 
-      <!-- --- bagian 2: pengamanan kredensial sesi baileys --- -->
-      <article class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-        <div class="flex items-center gap-3 border-b border-slate-800/80 pb-3">
-          <span class="w-7 h-7 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-mono-code text-xs font-bold flex items-center justify-center shrink-0">02</span>
-          <h2 class="font-heading-modern text-lg sm:text-xl font-bold text-white">Pengamanan Kredensial Enkripsi Sesi WhatsApp (Baileys / Web)</h2>
+      <!-- --- bagian 2: kredensial sesi baileys & api key --- -->
+      <article class="saas-card rounded-2xl p-6 sm:p-7 space-y-3.5">
+        <div class="flex items-center gap-3 border-b pb-3" style="border-color: var(--border-subtle);">
+          <span class="w-7 h-7 rounded-lg accent-soft-bg border accent-border font-mono-code text-xs font-bold accent-text flex items-center justify-center shrink-0">02</span>
+          <h2 class="font-heading-modern text-lg font-bold ink-primary">Kredensial Sesi WhatsApp, API Key &amp; Webhook</h2>
         </div>
-        <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
-          <p>
-            Saat Anda menautkan akun WhatsApp melalui pemindaian Kode QR atau 8-Digit Phone Pairing, pustaka <span class="font-mono-code text-xs text-emerald-300">@whiskeysockets/baileys</span> menghasilkan pasangan kunci enkripsi perangkat tertaut (Signal Protocol Noise Keys, Pre-Keys, dan identitas perangkat) yang disimpan ke berkas <span class="font-mono-code text-xs text-slate-200">creds.json</span> serta berkas kunci sesi terpisah.
-          </p>
-          <ul class="list-disc pl-5 space-y-2 text-slate-300">
-            <li><strong class="text-white">Enkripsi Transport End-to-End:</strong> Komunikasi antara instance bot Xu Core dengan server WhatsApp tetap berjalan di atas protokol enkripsi ujung-ke-ujung (Signal Protocol) standar WhatsApp Multi-Device.</li>
-            <li><strong class="text-white">Pembatasan Akses Berkas Kredensial:</strong> Direktori penyimpanan sesi berada di luar folder publik web (<span class="font-mono-code text-xs text-slate-200">public/</span>), sehingga mustahil diakses secara langsung melalui peramban (browser) maupun permintaan HTTP eksternal.</li>
-            <li><strong class="text-white">Tanpa Penyimpanan Riwayat Chat Permanen:</strong> Pesan masuk hanya diproses di memori secara sementara (transient) untuk mengeksekusi perintah plugin, pencocokan auto-reply, dan menayangkan cuplikan ringkas pada RealTime CLI Terminal pribadi Anda (dibatasi maksimal 100 baris di memori sementara).</li>
+        <div class="space-y-2.5 text-sm ink-secondary leading-relaxed">
+          <ul class="list-disc pl-5 space-y-2">
+            <li><strong class="ink-primary">Kunci Sesi Terisolasi:</strong> File <span class="font-mono-code text-xs ink-primary">creds.json</span> dan kunci enkripsi Baileys disimpan di direktori volume di luar folder publik web (<span class="font-mono-code text-xs ink-primary">public/</span>), sehingga tidak bisa diakses langsung dari browser.</li>
+            <li><strong class="ink-primary">Isolasi Jalur Real-Time:</strong> QR Code, kode pairing 8 digit, status bot, log terminal, dan statistik trafik dikirim hanya ke ruang Socket.io pribadi akun Anda (<span class="font-mono-code text-xs ink-primary">user_&lt;id&gt;</span>).</li>
+            <li><strong class="ink-primary">API Key &amp; Webhook:</strong> API Key dan Webhook Secret yang Anda buat di tab API dapat dicabut atau diganti kapan saja secara instan.</li>
           </ul>
         </div>
       </article>
 
-      <!-- --- bagian 3: isolasi secure container persistent storage --- -->
-      <article class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-        <div class="flex items-center gap-3 border-b border-slate-800/80 pb-3">
-          <span class="w-7 h-7 rounded-lg accent-soft-bg accent-text border accent-border font-mono-code text-xs font-bold flex items-center justify-center shrink-0">03</span>
-          <h2 class="font-heading-modern text-lg sm:text-xl font-bold text-white">Isolasi Secure Container Persistent Storage (Anti-Kebocoran Data)</h2>
+      <!-- --- bagian 3: pesan bot, media & community chat --- -->
+      <article class="saas-card rounded-2xl p-6 sm:p-7 space-y-3.5">
+        <div class="flex items-center gap-3 border-b pb-3" style="border-color: var(--border-subtle);">
+          <span class="w-7 h-7 rounded-lg accent-soft-bg border accent-border font-mono-code text-xs font-bold accent-text flex items-center justify-center shrink-0">03</span>
+          <h2 class="font-heading-modern text-lg font-bold ink-primary">Pemrosesan Pesan, Media &amp; Community Chat</h2>
         </div>
-        <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
-          <p>
-            Infrastruktur Xu Core memanfaatkan <strong class="text-white">Secure Container Persistent Storage</strong> yang terpasang secara persisten pada kontainer Docker di Infrastruktur Hosting/VPS kami. Untuk menjamin integritas lingkungan multi-penyewa (multi-tenant), kami menerapkan mekanisme isolasi berlapis:
-          </p>
-          <ul class="list-disc pl-5 space-y-2 text-slate-300">
-            <li><strong class="text-white">Pemisahan Direktori &amp; Metadata Kepemilikan:</strong> Setiap sesi bot ditempatkan dalam sub-direktori tersendiri pada Penyimpanan Server Terisolasi dan dilengkapi berkas metadata pemilik (<span class="font-mono-code text-xs text-cyan-300">.owner.json</span>) yang diikat langsung ke <span class="font-mono-code text-xs text-cyan-300">Google Sub ID</span> sah.</li>
-            <li><strong class="text-white">Ruang Socket Terisolasi (Room Isolation):</strong> Seluruh pembaruan status, QR Code, kode pairing, log terminal, dan statistik trafik dikirim secara eksklusif ke ruang WebSocket terisolasi (<span class="font-mono-code text-xs text-emerald-300">user_&lt;googleId&gt;</span>), sehingga data antar pengguna tidak dapat saling melihat atau bocor.</li>
-            <li><strong class="text-white">Sanitasi Jalur Berkas:</strong> Nama direktori sesi dan pengenal akun selalu melalui sanitasi karakter ketat di sisi server guna mencegah celah manipulasi jalur direktori (path traversal).</li>
+        <div class="space-y-2.5 text-sm ink-secondary leading-relaxed">
+          <ul class="list-disc pl-5 space-y-2">
+            <li><strong class="ink-primary">Pesan Bot Bersifat Sementara:</strong> Pesan WhatsApp yang masuk diproses di memori untuk menjalankan perintah, Auto-Reply, AI Persona, atau diteruskan ke Webhook Anda. Cuplikan di CLI Terminal hanya disimpan sementara di memori (maksimal 100 baris).</li>
+            <li><strong class="ink-primary">Media di Community Chat &amp; Stiker:</strong> Avatar, stiker, dan foto/video yang Anda unggah di ruang chat disimpan pada Supabase Storage. File yang sudah dihapus dari pesan dan daftar favorit akan dibersihkan otomatis oleh sistem <em>Media Garbage Collector</em>.</li>
+            <li><strong class="ink-primary">Riwayat Transaksi:</strong> Data order QRIS Tako (ID transaksi, paket, nominal, waktu, dan status) dicatat di <span class="font-mono-code text-xs ink-primary">qris_orders.json</span> untuk keperluan aktivasi paket dan riwayat transaksi Anda.</li>
           </ul>
         </div>
       </article>
 
-      <!-- --- bagian 4: proteksi local session & database.json --- -->
-      <article class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-        <div class="flex items-center gap-3 border-b border-slate-800/80 pb-3">
-          <span class="w-7 h-7 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-mono-code text-xs font-bold flex items-center justify-center shrink-0">04</span>
-          <h2 class="font-heading-modern text-lg sm:text-xl font-bold text-white">Keamanan Berkas Local Session &amp; Integritas <span class="font-mono-code text-emerald-400">database.json</span></h2>
+      <!-- --- bagian 4: penyimpanan lokal & vault --- -->
+      <article class="saas-card rounded-2xl p-6 sm:p-7 space-y-3.5">
+        <div class="flex items-center gap-3 border-b pb-3" style="border-color: var(--border-subtle);">
+          <span class="w-7 h-7 rounded-lg accent-soft-bg border accent-border font-mono-code text-xs font-bold accent-text flex items-center justify-center shrink-0">04</span>
+          <h2 class="font-heading-modern text-lg font-bold ink-primary">Penyimpanan Lokal &amp; Cadangan Terenkripsi</h2>
         </div>
-        <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
+        <div class="space-y-2.5 text-sm ink-secondary leading-relaxed">
           <p>
-            Xu Core dirancang secara mandiri menggunakan sistem penyimpanan berkas lokal terproteksi (<span class="font-mono-code text-xs text-slate-200">database.json</span>) dan manajemen state lokal di dalam volume kontainer server, tanpa memaparkan data Anda ke server cache eksternal pihak ketiga yang terbuka.
+            Pengaturan bot, jadwal pesan, dan data akun disimpan pada <span class="font-mono-code text-xs ink-primary">database.json</span> menggunakan metode penulisan atomic (menulis file sementara sebelum mengganti file utama) untuk mencegah kerusakan data.
           </p>
-          <ul class="list-disc pl-5 space-y-2 text-slate-300">
-            <li><strong class="text-white">Metode Atomic Write Anti-Corrupt:</strong> Setiap pembaruan konfigurasi bot, daftar jadwal pesan, dan metrik pesan ditulis terlebih dahulu ke berkas sementara terisolasi (<span class="font-mono-code text-xs text-slate-200">.tmp</span>) sebelum dipindahkan secara atomik ke <span class="font-mono-code text-xs text-slate-200">database.json</span>, menjaga keutuhan struktur data meski terjadi restart mendadak.</li>
-            <li><strong class="text-white">Enkripsi Volume di Tingkat Infrastruktur:</strong> Seluruh berkas local session, kunci Baileys, dan <span class="font-mono-code text-xs text-slate-200">database.json</span> yang tersimpan di dalam Penyimpanan Server Terisolasi dilindungi oleh lapisan enkripsi disk penyimpanan (encryption-at-rest) dari Infrastruktur Hosting/VPS serta akses berkas terbatas pada tingkat sistem operasi kontainer.</li>
-            <li><strong class="text-white">Pemisahan Hak Akses Administratif:</strong> Endpoint pencadangan arsip (<span class="font-mono-code text-xs text-slate-200">/api/backup/download</span>) dan editor plugin dikunci ketat melalui middleware verifikasi identitas admin utama di sisi server.</li>
-          </ul>
+          <p>
+            Agar data tidak hilang saat server mengalami restart atau perpindahan kontainer, salinan terenkripsi disinkronkan secara berkala ke <strong class="ink-primary">Supabase Private Vault</strong>. Kami tidak pernah menjual atau membagikan data akun maupun nomor kontak Anda kepada pihak ketiga untuk keperluan iklan.
+          </p>
         </div>
       </article>
 
-      <!-- --- bagian 5: hak pengguna & penghapusan data --- -->
-      <article class="saas-glass-card rounded-2xl border border-slate-800/90 p-6 sm:p-8 space-y-4">
-        <div class="flex items-center gap-3 border-b border-slate-800/80 pb-3">
-          <span class="w-7 h-7 rounded-lg accent-soft-bg accent-text border accent-border font-mono-code text-xs font-bold flex items-center justify-center shrink-0">05</span>
-          <h2 class="font-heading-modern text-lg sm:text-xl font-bold text-white">Hak Kendali Pengguna, Retensi &amp; Penghapusan Permanen</h2>
+      <!-- --- bagian 5: kendali penuh & penghapusan data --- -->
+      <article class="saas-card rounded-2xl p-6 sm:p-7 space-y-3.5">
+        <div class="flex items-center gap-3 border-b pb-3" style="border-color: var(--border-subtle);">
+          <span class="w-7 h-7 rounded-lg accent-soft-bg border accent-border font-mono-code text-xs font-bold accent-text flex items-center justify-center shrink-0">05</span>
+          <h2 class="font-heading-modern text-lg font-bold ink-primary">Kendali &amp; Penghapusan Data Permanen</h2>
         </div>
-        <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
-          <p>
-            Anda memegang kendali penuh atas kredensial sesi WhatsApp yang ditautkan pada platform Xu Core. Kami tidak pernah menjual, menyewakan, atau membagikan data pengguna maupun daftar kontak WhatsApp Anda kepada pihak ketiga mana pun untuk kepentingan pemasaran.
-          </p>
-          <ul class="list-disc pl-5 space-y-2 text-slate-300">
-            <li><strong class="text-white">Penghapusan Sesi Instan:</strong> Anda dapat memutus koneksi bot dan menghapus seluruh folder kredensial sesi Baileys dari Penyimpanan Server Terisolasi kapan saja melalui tombol <strong class="text-rose-400">Hapus Sesi / Logout</strong> di dashboard. Sistem akan mengirim sinyal logout resmi ke WhatsApp lalu menghapus direktori sesi secara rekursif.</li>
-            <li><strong class="text-white">Pencabutan Akses dari Ponsel:</strong> Anda juga dapat mencabut tautan kapan saja langsung dari aplikasi WhatsApp di ponsel Anda melalui menu <em>Perangkat Tertaut</em>.</li>
-            <li><strong class="text-white">Permintaan Penghapusan Akun Penuh:</strong> Untuk permintaan penghapusan menyeluruh catatan <span class="font-mono-code text-xs text-cyan-300">Google Sub ID</span> dari <span class="font-mono-code text-xs text-slate-200">database.json</span>, Anda dapat menghubungi Admin resmi Xu Core dengan menyertakan Google Sub ID akun Anda.</li>
+        <div class="space-y-2.5 text-sm ink-secondary leading-relaxed">
+          <ul class="list-disc pl-5 space-y-2">
+            <li><strong class="ink-primary">Putuskan &amp; Hapus Sesi WhatsApp:</strong> Klik <strong class="ink-primary">Hapus Sesi / Logout</strong> di tab Home untuk memutus bot dan menghapus folder kredensial sesi Anda dari server, atau cabut langsung dari menu <em>Perangkat Tertaut</em> di HP Anda.</li>
+            <li><strong class="ink-primary">Tutup Akun Permanen:</strong> Anda dapat menghapus akun beserta seluruh sesi, pengaturan bot, dan koleksi stiker secara permanen kapan saja lewat <strong class="ink-primary">Profil &rarr; Edit Profil &rarr; Tutup Akun Permanen</strong>.</li>
           </ul>
         </div>
       </article>
@@ -241,53 +303,93 @@
     </div>
   </main>
 
-  <!-- --- footer panel presisi konsisten --- -->
-  <footer class="w-full border-t border-slate-800/80 bg-[#050810]/95 backdrop-blur-xl mt-auto">
+  <!-- --- footer halaman kebijakan privasi --- -->
+  <footer class="surface-footer w-full mt-auto">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6">
       <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
         <div class="md:col-span-5 space-y-2">
           <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full accent-bg"></span>
-            <span class="font-heading-modern text-sm font-extrabold tracking-wide text-white uppercase">Xu Core</span>
+            <span class="font-heading-modern text-sm font-extrabold tracking-tight ink-primary uppercase">Xu Core</span>
+            <span class="px-1.5 py-0.5 rounded-md accent-soft-bg border accent-border font-mono-code text-[9px] font-semibold ink-secondary">PRIVACY</span>
           </div>
-          <p class="text-xs text-slate-400 leading-relaxed max-w-sm">
-            Platform panel otomatisi bot WhatsApp modern dengan isolasi sesi kontainer server, penjadwalan otomatis, dan pemantauan trafik real-time.
+          <p class="text-xs ink-secondary leading-relaxed max-w-sm">
+            Panel otomatisasi bot WhatsApp dengan isolasi sesi lokal, AI Persona, API Gateway, dan pemantauan trafik real-time.
           </p>
         </div>
 
         <div class="md:col-span-4 space-y-2">
-          <h3 class="text-[11px] font-mono-code font-bold uppercase tracking-wider text-slate-300">NAVIGASI</h3>
-          <ul class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-slate-400">
-            <li><a href="/dashboard" class="hover:text-white transition-colors">Dashboard</a></li>
-            <li><a href="/dokumentasi" class="hover:text-white transition-colors">Dokumentasi</a></li>
-            <li><a href="/tutorial" class="hover:text-white transition-colors">Tutorial</a></li>
-            <li><a href="/sewabot" class="hover:text-white transition-colors">Sewa/Beli Paket</a></li>
+          <h3 class="text-[10px] font-mono-code font-bold uppercase tracking-wider ink-muted">Navigasi</h3>
+          <ul class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs ink-secondary">
+            <li><a href="/dashboard" class="hover:underline">Dashboard</a></li>
+            <li><a href="/dokumentasi" class="hover:underline">Dokumentasi</a></li>
+            <li><a href="/tutorial" class="hover:underline">Tutorial</a></li>
+            <li><a href="/sewabot" class="hover:underline">Sewa Bot</a></li>
           </ul>
         </div>
 
         <div class="md:col-span-3 space-y-2">
-          <h3 class="text-[11px] font-mono-code font-bold uppercase tracking-wider text-slate-300">LEGAL &amp; BANTUAN</h3>
-          <ul class="space-y-1.5 text-xs text-slate-400">
-            <li><a href="/terms-of-service" class="hover:text-white transition-colors">Terms of Service</a></li>
-            <li><a href="/privacy-policy" class="text-white font-semibold">Privacy Policy</a></li>
-            <li><a href="https://wa.me/6285126904781?text=Halo%20Admin%20Xu%20Core%2C%20saya%20ingin%20bertanya%20mengenai%20Kebijakan%20Privasi." target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">Kontak Owner</a></li>
+          <h3 class="text-[10px] font-mono-code font-bold uppercase tracking-wider ink-muted">Legal &amp; Bantuan</h3>
+          <ul class="space-y-1.5 text-xs ink-secondary">
+            <li><a href="/terms-of-service" class="hover:underline">Terms of Service</a></li>
+            <li><a href="/privacy-policy" class="ink-primary font-semibold">Privacy Policy</a></li>
+            <li><a href="https://wa.me/6285126904781?text=Halo%20Admin%20Xu%20Core%2C%20saya%20ingin%20bertanya%20mengenai%20Kebijakan%20Privasi." target="_blank" rel="noopener noreferrer" class="hover:underline">Kontak Owner</a></li>
           </ul>
         </div>
       </div>
 
-      <div class="mt-5 pt-4 border-t border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono-code text-slate-500">
+      <div class="mt-5 pt-4 border-t flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono-code ink-muted" style="border-color: var(--border-subtle);">
         <p>&copy; 2026 Xu Core. All rights reserved.</p>
-        <p class="text-slate-400">Built with Express.js Node</p>
+        <p>Built with Express.js Node</p>
       </div>
     </div>
   </footer>
 
   <script>
-    // --- sinkronkan tema aksen tersimpan dari dashboard ---
-    (function syncSavedAccentTheme() {
-      const savedTheme = localStorage.getItem('jadibot_theme_pref') || 'emerald';
-      document.documentElement.setAttribute('data-theme', savedTheme);
-    })();
+    // --- ganti tema monokrom hitam / putih sinkron dengan dashboard dan splash ---
+    let isPageThemeTransitionRunning = false;
+
+    function applyPageTheme(nextTheme) {
+      const resolved = nextTheme === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', resolved);
+      document.documentElement.classList.toggle('dark', resolved === 'dark');
+      try { localStorage.setItem('xucore_theme_pref', resolved); } catch {}
+      if (window.XuCoreSplash && typeof window.XuCoreSplash.syncTheme === 'function') {
+        window.XuCoreSplash.syncTheme();
+      }
+    }
+
+    function togglePageTheme(ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      if (isPageThemeTransitionRunning) return;
+
+      const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (typeof document.startViewTransition !== 'function' || reducedMotion) {
+        applyPageTheme(next);
+        return;
+      }
+
+      isPageThemeTransitionRunning = true;
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      const endRadius = Math.hypot(cx, cy) + 2;
+
+      try {
+        const transition = document.startViewTransition(() => applyPageTheme(next));
+        transition.ready.then(() => {
+          document.documentElement.animate(
+            { clipPath: [`circle(0px at ${cx}px ${cy}px)`, `circle(${endRadius}px at ${cx}px ${cy}px)`] },
+            { duration: 480, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' }
+          );
+        }).catch(() => {});
+        transition.finished.catch(() => {}).finally(() => { isPageThemeTransitionRunning = false; });
+      } catch {
+        applyPageTheme(next);
+        isPageThemeTransitionRunning = false;
+      }
+    }
   </script>
 </body>
 </html>
