@@ -784,7 +784,7 @@ export function registerHttpRoutes(app) {
     return response.sendFile(path.join(PUBLIC_ROOT_DIR, 'music-player.js'));
   });
 
-  const IMMUTABLE_VENDOR_ASSETS = new Set(['chart.js', 'tailwind.js']);
+  const IMMUTABLE_VENDOR_ASSETS = new Set(['chart.js', 'tailwind.js', 'xu-splash.js']);
 
   app.use(express.static(PUBLIC_ROOT_DIR, {
     index: false,

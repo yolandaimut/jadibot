@@ -69,7 +69,7 @@ function syncExpiredOrdersInStore(store, googleUserId) {
   if (hasChanged) writeOrdersStoreAtomic(store);
 }
 
-// buat transaksi qris baru ke rest api tako
+// --- buat transaksi qris baru ke rest api tako sesuai skema result resmi ---
 async function requestTakoQrisPayment(amount) {
   const { apiKey, username, mode } = getTakoConfig();
   if (!apiKey || !username) {
@@ -77,6 +77,19 @@ async function requestTakoQrisPayment(amount) {
   }
 
   const endpoint = `${TAKO_API_BASE_URL}/${mode}/${encodeURIComponent(username)}`;
+  const requestBody = mode === 'gift'
+    ? {
+        name: 'Xu Core Member',
+        email: 'billing@xucore.local',
+        amount: Number(amount),
+        paymentMethod: 'qris',
+        message: 'Pembayaran Paket Sewa Bot Xu Core'
+      }
+    : {
+        paymentMethod: 'qris',
+        amount: Number(amount)
+      };
+
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -84,22 +97,37 @@ async function requestTakoQrisPayment(amount) {
       'Content-Type': 'application/json',
       'User-Agent': TAKO_USER_AGENT
     },
-    body: JSON.stringify({
-      paymentMethod: 'qris',
-      amount: Number(amount)
-    })
+    body: JSON.stringify(requestBody)
   });
 
   const gwData = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(gwData?.message || gwData?.error || `Gagal membuat tagihan QRIS Tako (HTTP ${response.status}).`);
+    const errDetail = gwData?.message || gwData?.error || gwData?.result?.message || `HTTP ${response.status}`;
+    throw new Error(`Gagal membuat tagihan QRIS Tako (${errDetail}).`);
   }
 
-  const txData = gwData.data || gwData;
-  const takoTransactionId = String(txData.id || '').trim();
-  const paymentUrl = String(txData.paymentUrl || '').trim();
+  const rootObj = gwData?.result || gwData?.data || gwData || {};
+  const txObj = rootObj?.transaction && typeof rootObj.transaction === 'object' ? rootObj.transaction : rootObj;
+
+  let paymentUrl = String(
+    txObj.paymentUrl || txObj.payment_url || rootObj.paymentUrl || rootObj.payment_url || ''
+  ).trim();
+
+  let takoTransactionId = String(
+    txObj.transactionId || txObj.id || rootObj.transactionId || rootObj.id || ''
+  ).trim();
+
+  if (!takoTransactionId && paymentUrl) {
+    const urlMatch = paymentUrl.match(/\/pay\/([^/?#]+)/i);
+    if (urlMatch?.[1]) takoTransactionId = urlMatch[1].trim();
+  }
+
+  if (!paymentUrl && takoTransactionId) {
+    paymentUrl = `https://tako.id/pay/${encodeURIComponent(takoTransactionId)}`;
+  }
 
   if (!takoTransactionId || !paymentUrl) {
+    console.error('[TAKO API UNEXPECTED RESPONSE]', JSON.stringify(gwData));
     throw new Error('Respons API Tako tidak menyertakan ID transaksi atau paymentUrl.');
   }
 
@@ -107,12 +135,12 @@ async function requestTakoQrisPayment(amount) {
     configured: true,
     takoTransactionId,
     paymentUrl,
-    qrImageUrl: String(txData.qrImageUrl || txData.qrUrl || '').trim(),
-    qrString: String(txData.qrString || '').trim()
+    qrImageUrl: String(txObj.qrImageUrl || txObj.qrUrl || rootObj.qrImageUrl || rootObj.qrUrl || '').trim(),
+    qrString: String(txObj.qrString || rootObj.qrString || '').trim()
   };
 }
 
-// cek status transaksi cadangan langsung ke rest api tako
+// --- cek status transaksi cadangan langsung ke rest api tako (skema result) ---
 async function fetchTakoTransactionStatus(takoTransactionId) {
   const { apiKey } = getTakoConfig();
   if (!apiKey || !takoTransactionId) return null;
@@ -128,7 +156,7 @@ async function fetchTakoTransactionStatus(takoTransactionId) {
 
     if (!response.ok) return null;
     const payload = await response.json().catch(() => ({}));
-    const txData = payload.data || payload;
+    const txData = payload?.result || payload?.data || payload || {};
     return String(txData.status || '').trim().toLowerCase() || null;
   } catch {
     return null;
@@ -136,18 +164,24 @@ async function fetchTakoTransactionStatus(takoTransactionId) {
 }
 
 // --- verifikasi signature hmac sha-256 dari header X-Tako-Signature ---
-export function verifyTakoWebhookSignature(rawBody, signatureHeader, secretOverride = '') {
+export function verifyTakoWebhookSignature(rawBody, signatureHeader, secretOverride = '', parsedBody = null) {
   const secret = String(secretOverride || getTakoConfig().callbackSecret || '').trim();
-  if (!rawBody || !signatureHeader || !secret) return false;
+  if (!signatureHeader || !secret) return false;
 
-  const expectedHex = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
   const receivedHex = String(signatureHeader).trim().replace(/^sha256=/i, '').toLowerCase();
-
-  const expectedBuf = Buffer.from(expectedHex, 'utf8');
   const receivedBuf = Buffer.from(receivedHex, 'utf8');
-  if (expectedBuf.length !== receivedBuf.length) return false;
 
-  return crypto.timingSafeEqual(expectedBuf, receivedBuf);
+  const checkPayloadMatch = (payloadInput) => {
+    if (!payloadInput) return false;
+    const expectedHex = crypto.createHmac('sha256', secret).update(payloadInput).digest('hex');
+    const expectedBuf = Buffer.from(expectedHex, 'utf8');
+    if (expectedBuf.length !== receivedBuf.length) return false;
+    return crypto.timingSafeEqual(expectedBuf, receivedBuf);
+  };
+
+  if (checkPayloadMatch(rawBody)) return true;
+  if (parsedBody && checkPayloadMatch(JSON.stringify(parsedBody))) return true;
+  return false;
 }
 
 // validasi anti-spam sebelum membuat tagihan qris baru
@@ -335,12 +369,11 @@ export function handleTakoWebhookPayload({ rawBody, body, signatureHeader }) {
     return {
       isSuccess: false,
       statusCode: 503,
-      errorMessage: 'TAKO_CALLBACK_SECRET is not configured on the server.'
+      errorMessage: 'TAKO_CALLBACK_SECRET belum dikonfigurasi di server.'
     };
   }
 
-  const verificationBuffer = rawBody || Buffer.from(JSON.stringify(body || {}), 'utf8');
-  if (!verifyTakoWebhookSignature(verificationBuffer, signatureHeader, callbackSecret)) {
+  if (!verifyTakoWebhookSignature(rawBody, signatureHeader, callbackSecret, body)) {
     return {
       isSuccess: false,
       statusCode: 401,
@@ -349,8 +382,8 @@ export function handleTakoWebhookPayload({ rawBody, body, signatureHeader }) {
   }
 
   const eventName = String(body?.event || '').trim().toLowerCase();
-  const txData = body?.data || {};
-  const takoTransactionId = String(txData.id || '').trim();
+  const txData = body?.data || body?.result || {};
+  const takoTransactionId = String(txData.id || txData.transactionId || '').trim();
   const txStatus = String(txData.status || '').trim().toLowerCase();
   const isSuccessStatus = !txStatus || PAID_REMOTE_STATUSES.has(txStatus);
 
@@ -364,7 +397,7 @@ export function handleTakoWebhookPayload({ rawBody, body, signatureHeader }) {
     return { isSuccess: true, statusCode: 200, ignored: true, reason: 'Order tidak ditemukan.' };
   }
 
-  const paidAmount = Number(txData.amount ?? txData.nominal ?? 0);
+  const paidAmount = Number(txData.amount ?? txData.price ?? 0);
   if (paidAmount > 0 && paidAmount < Number(matchedOrder.amount || 0)) {
     return {
       isSuccess: false,
