@@ -23,1045 +23,874 @@
       document.documentElement.classList.toggle('dark', saved === 'dark');
     })();
   </script>
-  <style>
-    /* --- variabel tema monokrom hitam putih sinkron dengan login.html --- */
-    :root,
-    :root[data-theme="dark"] {
-      --bg-page: #09090b;
-      --bg-header: rgba(9, 9, 11, 0.94);
-      --bg-subbar: rgba(15, 15, 19, 0.96);
-      --bg-card: rgba(20, 20, 24, 0.88);
-      --bg-card-end: rgba(11, 11, 14, 0.94);
-      --bg-input: #0f0f12;
-      --ink-primary: #fafafa;
-      --ink-secondary: #a1a1aa;
-      --ink-muted: #71717a;
-      --border-subtle: rgba(255, 255, 255, 0.1);
-      --border-strong: rgba(255, 255, 255, 0.24);
-      --accent-main: #ffffff;
-      --accent-hover: #e4e4e7;
-      --accent-ink: #09090b;
-      --accent-soft: rgba(255, 255, 255, 0.1);
-      --accent-border: rgba(255, 255, 255, 0.24);
-      --accent-glow: rgba(255, 255, 255, 0.2);
-      --grid-line: rgba(255, 255, 255, 0.04);
-      --brand-ink: #fafafa;
-      --bnav-bg: rgba(15, 15, 19, 0.94);
-      --bnav-border: rgba(255, 255, 255, 0.12);
-      --bnav-shadow: 0 14px 36px -6px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      --bnav-active-bg: #ffffff;
-      --bnav-active-ink: #09090b;
-      --bnav-active-shadow: 0 6px 18px -4px rgba(255, 255, 255, 0.32);
-    }
+<style>
+  :root,
+  :root[data-theme="dark"] {
+    --bg-page: #09090b;
+    --bg-ambient: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 255, 255, 0.045), transparent 70%);
+    --bg-header: rgba(9, 9, 11, 0.86);
+    --bg-subbar: #101013;
+    --bg-card: #111114;
+    --bg-card-elevated: #16161a;
+    --bg-input: #0c0c0f;
+    --bg-hover: #1c1c21;
+    --ink-primary: #fafafa;
+    --ink-secondary: #a1a1aa;
+    --ink-muted: #71717a;
+    --border-subtle: rgba(255, 255, 255, 0.085);
+    --border-strong: rgba(255, 255, 255, 0.18);
+    --accent-main: #fafafa;
+    --accent-hover: #e4e4e7;
+    --accent-ink: #09090b;
+    --accent-soft: rgba(255, 255, 255, 0.08);
+    --accent-border: rgba(255, 255, 255, 0.18);
+    --accent-glow: rgba(255, 255, 255, 0.14);
+    --brand-ink: #fafafa;
+    --card-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.72);
+    --bnav-bg: rgba(17, 17, 20, 0.92);
+    --bnav-border: rgba(255, 255, 255, 0.11);
+    --bnav-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    --bnav-active-bg: #fafafa;
+    --bnav-active-ink: #09090b;
+    --bnav-active-shadow: 0 4px 14px -4px rgba(255, 255, 255, 0.25);
+    --focus-ring: 0 0 0 3px rgba(255, 255, 255, 0.12);
+  }
 
-    :root[data-theme="light"] {
-      --bg-page: #f4f4f5;
-      --bg-header: rgba(244, 244, 245, 0.95);
-      --bg-subbar: rgba(255, 255, 255, 0.96);
-      --bg-card: rgba(255, 255, 255, 0.96);
-      --bg-card-end: rgba(250, 250, 250, 0.98);
-      --bg-input: #f4f4f5;
-      --ink-primary: #09090b;
-      --ink-secondary: #52525b;
-      --ink-muted: #71717a;
-      --border-subtle: rgba(9, 9, 11, 0.12);
-      --border-strong: rgba(9, 9, 11, 0.26);
-      --accent-main: #09090b;
-      --accent-hover: #27272a;
-      --accent-ink: #ffffff;
-      --accent-soft: rgba(9, 9, 11, 0.08);
-      --accent-border: rgba(9, 9, 11, 0.22);
-      --accent-glow: rgba(9, 9, 11, 0.18);
-      --grid-line: rgba(9, 9, 11, 0.045);
-      --brand-ink: #09090b;
-      --bnav-bg: rgba(255, 255, 255, 0.96);
-      --bnav-border: rgba(9, 9, 11, 0.12);
-      --bnav-shadow: 0 12px 32px -8px rgba(9, 9, 11, 0.18), 0 2px 6px rgba(9, 9, 11, 0.06);
-      --bnav-active-bg: #09090b;
-      --bnav-active-ink: #ffffff;
-      --bnav-active-shadow: 0 6px 16px -4px rgba(9, 9, 11, 0.35);
-    }
+  :root[data-theme="light"] {
+    --bg-page: #f6f6f7;
+    --bg-ambient: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(9, 9, 11, 0.03), transparent 70%);
+    --bg-header: rgba(246, 246, 247, 0.88);
+    --bg-subbar: #ffffff;
+    --bg-card: #ffffff;
+    --bg-card-elevated: #fafafa;
+    --bg-input: #f4f4f5;
+    --bg-hover: #ebebee;
+    --ink-primary: #09090b;
+    --ink-secondary: #52525b;
+    --ink-muted: #71717a;
+    --border-subtle: rgba(9, 9, 11, 0.09);
+    --border-strong: rgba(9, 9, 11, 0.2);
+    --accent-main: #09090b;
+    --accent-hover: #27272a;
+    --accent-ink: #ffffff;
+    --accent-soft: rgba(9, 9, 11, 0.06);
+    --accent-border: rgba(9, 9, 11, 0.16);
+    --accent-glow: rgba(9, 9, 11, 0.14);
+    --brand-ink: #09090b;
+    --card-shadow: 0 1px 2px rgba(9, 9, 11, 0.04), 0 8px 24px -14px rgba(9, 9, 11, 0.09);
+    --bnav-bg: rgba(255, 255, 255, 0.94);
+    --bnav-border: rgba(9, 9, 11, 0.1);
+    --bnav-shadow: 0 10px 28px -8px rgba(9, 9, 11, 0.14), 0 2px 6px rgba(9, 9, 11, 0.04);
+    --bnav-active-bg: #09090b;
+    --bnav-active-ink: #ffffff;
+    --bnav-active-shadow: 0 4px 12px -4px rgba(9, 9, 11, 0.28);
+    --focus-ring: 0 0 0 3px rgba(9, 9, 11, 0.08);
+  }
 
-    /* --- reset animasi bawaan view transition agar lingkaran selalu di lapisan teratas --- */
-    ::view-transition-old(root),
-    ::view-transition-new(root) {
-      animation: none;
-      mix-blend-mode: normal;
-    }
+  ::view-transition-new(root),
+  ::view-transition-old(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-old(root) { z-index: 1; }
+  ::view-transition-new(root) { z-index: 9999; }
 
-    ::view-transition-old(root) {
-      z-index: 1;
-    }
+  html,
+  body {
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: clip;
+    font-family: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--bg-page);
+    color: var(--ink-primary);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
 
-    ::view-transition-new(root) {
-      z-index: 9999;
-    }
+  /* --- latar bersih tanpa pola grid cyber --- */
+  .bg-animated-cyber-grid {
+    background-color: var(--bg-page);
+    background-image: var(--bg-ambient);
+    background-repeat: no-repeat;
+  }
 
-    html,
-    body {
-      width: 100%;
-      max-width: 100vw;
-      overflow-x: clip;
-      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-      background-color: var(--bg-page);
-      color: var(--ink-primary);
-      -webkit-tap-highlight-color: transparent;
-    }
+  .font-heading-modern {
+    font-family: Outfit, 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: -0.02em;
+  }
 
-    /* --- animasi micro-scrolling cyber mesh grid --- */
-    @keyframes cyberScroll {
-      0% { background-position: 0px 0px; }
-      100% { background-position: 40px 40px; }
-    }
+  .font-mono-code {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
 
-    /* --- animasi skener orbital header sinkron dengan login.html --- */
-    @keyframes spinClockwise {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
-    }
+  h1, h2, h3 {
+    letter-spacing: -0.015em;
+  }
 
-    @keyframes spinCounterClockwise {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(-360deg); }
-    }
+  .brand-canvas {
+    display: block;
+    flex: none;
+    max-width: 100%;
+  }
 
-    @keyframes corePulseGlow {
-      0%, 100% {
-        opacity: 0.6;
-        filter: drop-shadow(0 0 4px var(--accent-main));
-      }
-      50% {
-        opacity: 1;
-        filter: drop-shadow(0 0 9px var(--accent-main));
-      }
-    }
+  /* --- rapikan ikon logo header agar tidak terkesan ramai/berputar --- */
+  header .group\/icon > span {
+    display: none !important;
+  }
+  header .group\/icon svg {
+    animation: none !important;
+    filter: none !important;
+  }
 
-    @keyframes toastProgressDrain {
-      from { transform: scaleX(1); }
-      to { transform: scaleX(0); }
-    }
+  @keyframes toastProgressDrain {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+  }
+  @keyframes cmdPalettePopIn {
+    from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes modalScaleFadeIn {
+    from { opacity: 0; transform: translateY(8px) scale(0.975); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes xuMonogramTrace {
+    0% { stroke-dashoffset: 100; }
+    100% { stroke-dashoffset: 0; }
+  }
+  @keyframes xuSkeletonShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  @keyframes xuContentFadeUp {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 
-    @keyframes cmdPalettePopIn {
-      from {
-        opacity: 0;
-        transform: translateY(-8px) scale(0.98);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
+  .cyber-toast-progress {
+    transform-origin: left center;
+    animation: toastProgressDrain 3.6s linear forwards;
+  }
+  .cmd-palette-panel {
+    animation: cmdPalettePopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  .modal-panel-enter {
+    animation: modalScaleFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
 
-    @keyframes modalScaleFadeIn {
-      from {
-        opacity: 0;
-        transform: translateY(10px) scale(0.96);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
+  /* --- kartu permukaan monokrom berlapis yang tegas --- */
+  .saas-glass-card {
+    background: var(--bg-card) !important;
+    border-color: var(--border-subtle) !important;
+    box-shadow: var(--card-shadow) !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  }
 
-    @keyframes floatingChatBob {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-5px); }
-    }
+  .saas-glass-card:hover {
+    border-color: var(--border-strong);
+  }
 
-    @keyframes fabRingPulse {
-      0% {
-        transform: scale(0.95);
-        opacity: 0.65;
-      }
-      70% {
-        transform: scale(1.24);
-        opacity: 0;
-      }
-      100% {
-        transform: scale(1.24);
-        opacity: 0;
-      }
-    }
+  .accent-bg {
+    background-color: var(--accent-main);
+    color: var(--accent-ink);
+  }
+  .accent-bg:hover {
+    background-color: var(--accent-hover);
+  }
+  .accent-text {
+    color: var(--accent-main);
+  }
+  .accent-border {
+    border-color: var(--accent-border);
+  }
+  .accent-soft-bg {
+    background-color: var(--accent-soft);
+  }
+  .accent-shadow {
+    box-shadow: 0 2px 10px -2px var(--accent-glow);
+  }
 
-    /* grid statis agar browser tidak melakukan repaint seluruh layar tiap frame */
-    .bg-animated-cyber-grid {
-      background-color: var(--bg-page);
-      background-image:
-        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-      background-size: 40px 40px;
-    }
+  /* --- input, textarea, select konsisten dan nyaman --- */
+  main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+  main textarea:focus,
+  main select:focus,
+  [id$="Modal"] input:not([type="checkbox"]):focus,
+  [id$="Modal"] textarea:focus {
+    border-color: var(--border-strong) !important;
+    box-shadow: var(--focus-ring);
+  }
 
-    .font-heading-modern {
-      font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
-    }
+  .kbd-chip {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    line-height: 1;
+    padding: 3px 6px;
+    border-radius: 6px;
+    background-color: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    color: var(--ink-secondary);
+  }
 
-    .font-mono-code {
-      font-family: 'JetBrains Mono', monospace;
-    }
-
-    .brand-canvas {
-      display: block;
-      flex: none;
-      max-width: 100%;
-    }
-
-    .cyber-toast-progress {
-      transform-origin: left center;
-      animation: toastProgressDrain 3.6s linear forwards;
-    }
-
-    .cmd-palette-panel {
-      animation: cmdPalettePopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    .modal-panel-enter {
-      animation: modalScaleFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    /* gunakan variabel tema langsung tanpa blur berat di mobile agar scroll tetap mulus */
-    .saas-glass-card {
-      background: linear-gradient(180deg, var(--bg-card) 0%, var(--bg-card-end) 100%);
-      box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
-    }
-
-    @media (min-width: 1024px) {
-      .saas-glass-card {
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-      }
-    }
-
-    .accent-bg {
-      background-color: var(--accent-main);
-      color: var(--accent-ink);
-    }
-    .accent-bg:hover { background-color: var(--accent-hover); }
-    .accent-text { color: var(--accent-main); }
-    .accent-border { border-color: var(--accent-border); }
-    .accent-soft-bg { background-color: var(--accent-soft); }
-    .accent-shadow { box-shadow: 0 0 18px -4px var(--accent-glow); }
-
-    /* --- gaya tombol pintasan keyboard command palette --- */
-    .kbd-chip {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10px;
-      line-height: 1;
-      padding: 3px 5px;
-      border-radius: 5px;
-      background-color: var(--bg-input);
-      border: 1px solid var(--border-subtle);
-      color: var(--ink-secondary);
-    }
-
-    /* --- presisi posisi ikon header pada mobile dan desktop --- */
+  /* --- header & sub-bar status --- */
+  .header-shell {
+    min-height: 54px;
+    background-color: var(--bg-header);
+    border-bottom: 1px solid var(--border-subtle);
+    box-shadow: none !important;
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+  @media (min-width: 640px) {
     .header-shell {
-      min-height: 52px;
-      background-color: var(--bg-header);
-      border-bottom: 1px solid var(--border-subtle);
-      padding-left: max(0.75rem, env(safe-area-inset-left));
-      padding-right: max(0.75rem, env(safe-area-inset-right));
-    }
-
-    @media (min-width: 640px) {
-      .header-shell {
-        min-height: 56px;
-        padding-left: 1.5rem;
-        padding-right: 1.5rem;
-      }
-    }
-
-    .header-action-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 34px;
-      height: 34px;
-      flex: none;
-      border-radius: 9999px;
-      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
-    }
-
-    .header-action-icon:active {
-      transform: scale(0.92);
-    }
-
-    .header-profile-trigger {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      height: 34px;
-      padding: 2px 7px 2px 3px;
-      flex: none;
-      border-radius: 9999px;
-      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
-    }
-
-    .header-profile-trigger:active {
-      transform: scale(0.94);
-    }
-
-    /* --- baris info sesi & durasi paket menempel rapat tepat di bawah header --- */
-    .account-info-flush-bar {
-      background-color: var(--bg-subbar);
-      border-bottom: 1px solid var(--border-subtle);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-    }
-
-    /* container bottom navigation bar ramping dengan radius tipis */
-    .bottom-nav-wrap {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 40;
-      pointer-events: none;
-      display: flex;
-      justify-content: center;
-      padding: 0 0.5rem max(0.3rem, env(safe-area-inset-bottom));
-    }
-
-    .bottom-nav-dock {
-      background-color: var(--bnav-bg);
-      border: 1px solid var(--bnav-border);
-      box-shadow: var(--bnav-shadow);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-    }
-
-    #bottomWorkspaceNav button,
-    #bottomWorkspaceNav a {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      flex: 1 1 0%;
-      min-width: 0;
-      padding: 2px 1px;
-      border-radius: 10px;
-      background-color: transparent !important;
-      box-shadow: none !important;
-      color: var(--ink-secondary);
-      text-decoration: none;
-      transition: color 0.2s ease, transform 0.15s ease;
-    }
-
-    #bottomWorkspaceNav button.hidden,
-    #bottomWorkspaceNav a.hidden {
-      display: none !important;
-    }
-
-    #bottomWorkspaceNav button:active,
-    #bottomWorkspaceNav a:active {
-      transform: scale(0.92);
-    }
-
-    #bottomWorkspaceNav .bnav-icon-pill {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 24px;
-      border-radius: 10px;
-      background-color: transparent;
-      color: var(--ink-secondary);
-      transition: background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, box-shadow 0.22s ease;
-    }
-
-    #bottomWorkspaceNav button:hover .bnav-icon-pill,
-    #bottomWorkspaceNav a:hover .bnav-icon-pill {
-      background-color: var(--accent-soft);
-      color: var(--ink-primary);
-    }
-
-    #bottomWorkspaceNav .bnav-label {
-      display: block !important;
-      font-size: 9px;
-      line-height: 1.1;
-      font-weight: 600;
-      letter-spacing: 0.01em;
-      color: var(--ink-secondary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 100%;
-    }
-
-    /* indikator aktif bottom bar */
-    #bottomWorkspaceNav button.accent-bg .bnav-icon-pill,
-    #bottomWorkspaceNav button[data-active="true"] .bnav-icon-pill {
-      background-color: var(--bnav-active-bg);
-      color: var(--bnav-active-ink);
-      box-shadow: var(--bnav-active-shadow);
-    }
-
-    #bottomWorkspaceNav button.accent-bg .bnav-label,
-    #bottomWorkspaceNav button[data-active="true"] .bnav-label {
-      color: var(--ink-primary);
-      font-weight: 800;
-    }
-
-    /* --- saklar pill switch modern untuk kontrol cepat bot --- */
-    .ios-switch {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      width: 40px;
-      height: 22px;
-      padding: 2px;
-      border-radius: 9999px;
-      background-color: rgba(100, 116, 139, 0.35);
-      border: 1px solid var(--border-subtle);
-      transition: background-color 0.22s ease, border-color 0.22s ease;
-      cursor: pointer;
-      flex: none;
-    }
-
-    .ios-switch[data-checked="true"] {
-      background-color: #10b981;
-      border-color: rgba(16, 185, 129, 0.7);
-    }
-
-    .ios-switch:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    .ios-switch-thumb {
-      display: block;
-      width: 16px;
-      height: 16px;
-      border-radius: 9999px;
-      background-color: #ffffff;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-      transform: translateX(0);
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .ios-switch[data-checked="true"] .ios-switch-thumb {
-      transform: translateX(18px);
-    }
-
-    /* --- adaptasi kontras tinggi tema putih untuk seluruh kartu, warna cerah, dan badge --- */
-    :root[data-theme="light"] .saas-glass-card {
-      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
-      box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.05) !important;
-      border-color: rgba(15, 23, 42, 0.12) !important;
-    }
-
-    :root[data-theme="light"] [class*="bg-[#050810]"],
-    :root[data-theme="light"] [class*="bg-[#0a0d14]"],
-    :root[data-theme="light"] [class*="bg-[#0d111a]"],
-    :root[data-theme="light"] [class*="bg-[#0c111d]"],
-    :root[data-theme="light"] [class*="bg-[#0c1018]"],
-    :root[data-theme="light"] [class*="bg-slate-900"] {
-      background-color: #ffffff !important;
-    }
-
-    :root[data-theme="light"] [class*="bg-[#090c14]"],
-    :root[data-theme="light"] [class*="bg-[#11192b]"],
-    :root[data-theme="light"] [class*="bg-[#1"],
-    :root[data-theme="light"] [class*="bg-slate-950"] {
-      background-color: #f8fafc !important;
-    }
-
-    :root[data-theme="light"] [class*="bg-slate-800"],
-    :root[data-theme="light"] .hover\:bg-slate-800:hover,
-    :root[data-theme="light"] .hover\:bg-slate-800\/70:hover,
-    :root[data-theme="light"] .hover\:bg-slate-700:hover {
-      background-color: #e2e8f0 !important;
-    }
-
-    /* --- ubah latar tinted gelap (inspector, danger zone, alert) menjadi pastel bersih --- */
-    :root[data-theme="light"] [class*="bg-emerald-950"],
-    :root[data-theme="light"] [class*="bg-green-950"] {
-      background-color: #ecfdf5 !important;
-      border-color: rgba(5, 150, 105, 0.35) !important;
-    }
-
-    :root[data-theme="light"] [class*="bg-rose-950"],
-    :root[data-theme="light"] [class*="bg-red-950"] {
-      background-color: #fff1f2 !important;
-      border-color: rgba(225, 29, 72, 0.35) !important;
-    }
-
-    :root[data-theme="light"] [class*="bg-amber-950"],
-    :root[data-theme="light"] [class*="bg-yellow-950"] {
-      background-color: #fffbeb !important;
-      border-color: rgba(217, 119, 6, 0.35) !important;
-    }
-
-    :root[data-theme="light"] [class*="bg-sky-950"],
-    :root[data-theme="light"] [class*="bg-cyan-950"],
-    :root[data-theme="light"] [class*="bg-blue-950"] {
-      background-color: #f0f9ff !important;
-      border-color: rgba(2, 132, 199, 0.35) !important;
-    }
-
-    :root[data-theme="light"] [class*="bg-violet-950"],
-    :root[data-theme="light"] [class*="bg-indigo-950"],
-    :root[data-theme="light"] [class*="bg-purple-950"] {
-      background-color: #f5f3ff !important;
-      border-color: rgba(124, 58, 237, 0.35) !important;
-    }
-
-    /* --- perjelas latar & border pill warna tipis (status, filter, preset) --- */
-    :root[data-theme="light"] [class*="bg-emerald-500/"],
-    :root[data-theme="light"] [class*="bg-green-500/"] {
-      background-color: #d1fae5 !important;
-      border-color: rgba(5, 150, 105, 0.4) !important;
-    }
-
-    :root[data-theme="light"] [class*="bg-amber-500/"],
-    :root[data-theme="light"] [class*="bg-yellow-500/"] {
-      background-color: #fef3c7 !important;
-      border-color: rgba(217, 119, 6, 0.42) !important;
-    }
-
-    :root[data-theme="light"] [class*="bg-rose-500/"],
-    :root[data-theme="light"] [class*="bg-red-500/"] {
-      background-color: #ffe4e6 !important;
-      border-color: rgba(225, 29, 72, 0.38) !important;
-    }
-
-    :root[data-theme="light"] [class*="bg-sky-500/"],
-    :root[data-theme="light"] [class*="bg-cyan-500/"],
-    :root[data-theme="light"] [class*="bg-blue-500/"] {
-      background-color: #e0f2fe !important;
-      border-color: rgba(2, 132, 199, 0.38) !important;
-    }
-
-    :root[data-theme="light"] [class*="bg-violet-500/"],
-    :root[data-theme="light"] [class*="bg-indigo-500/"],
-    :root[data-theme="light"] [class*="bg-purple-500/"] {
-      background-color: #ede9fe !important;
-      border-color: rgba(124, 58, 237, 0.38) !important;
-    }
-
-    :root[data-theme="light"] [class*="border-slate-800"],
-    :root[data-theme="light"] [class*="border-slate-700"],
-    :root[data-theme="light"] .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]) {
-      border-color: rgba(15, 23, 42, 0.14) !important;
-    }
-
-    /* --- teks netral ber kontras tinggi untuk mode terang --- */
-    :root[data-theme="light"] .text-white,
-    :root[data-theme="light"] .text-slate-100,
-    :root[data-theme="light"] .text-slate-200 {
-      color: #0f172a !important;
-    }
-
-    :root[data-theme="light"] .text-slate-300 {
-      color: #1e293b !important;
-    }
-
-    :root[data-theme="light"] .text-slate-400 {
-      color: #475569 !important;
-    }
-
-    :root[data-theme="light"] .text-slate-500 {
-      color: #64748b !important;
-    }
-
-    /* --- gelap-tajamkan seluruh warna teks cerah termasuk variasi opacity (/80, /90) --- */
-    :root[data-theme="light"] [class*="text-emerald-200"],
-    :root[data-theme="light"] [class*="text-emerald-300"],
-    :root[data-theme="light"] [class*="text-emerald-400"],
-    :root[data-theme="light"] [class*="text-green-200"],
-    :root[data-theme="light"] [class*="text-green-300"],
-    :root[data-theme="light"] [class*="text-green-400"],
-    :root[data-theme="light"] [class*="text-lime-300"],
-    :root[data-theme="light"] [class*="text-lime-400"] {
-      color: #065f46 !important;
-    }
-
-    :root[data-theme="light"] [class*="text-amber-200"],
-    :root[data-theme="light"] [class*="text-amber-300"],
-    :root[data-theme="light"] [class*="text-amber-400"],
-    :root[data-theme="light"] [class*="text-yellow-200"],
-    :root[data-theme="light"] [class*="text-yellow-300"],
-    :root[data-theme="light"] [class*="text-yellow-400"],
-    :root[data-theme="light"] [class*="text-orange-300"],
-    :root[data-theme="light"] [class*="text-orange-400"] {
-      color: #92400e !important;
-    }
-
-    :root[data-theme="light"] [class*="text-rose-200"],
-    :root[data-theme="light"] [class*="text-rose-300"],
-    :root[data-theme="light"] [class*="text-rose-400"],
-    :root[data-theme="light"] [class*="text-red-200"],
-    :root[data-theme="light"] [class*="text-red-300"],
-    :root[data-theme="light"] [class*="text-red-400"],
-    :root[data-theme="light"] [class*="text-pink-300"],
-    :root[data-theme="light"] [class*="text-pink-400"] {
-      color: #be123c !important;
-    }
-
-    :root[data-theme="light"] [class*="text-sky-200"],
-    :root[data-theme="light"] [class*="text-sky-300"],
-    :root[data-theme="light"] [class*="text-sky-400"],
-    :root[data-theme="light"] [class*="text-cyan-200"],
-    :root[data-theme="light"] [class*="text-cyan-300"],
-    :root[data-theme="light"] [class*="text-cyan-400"],
-    :root[data-theme="light"] [class*="text-blue-200"],
-    :root[data-theme="light"] [class*="text-blue-300"],
-    :root[data-theme="light"] [class*="text-blue-400"],
-    :root[data-theme="light"] [class*="text-teal-300"],
-    :root[data-theme="light"] [class*="text-teal-400"] {
-      color: #075985 !important;
-    }
-
-    :root[data-theme="light"] [class*="text-violet-200"],
-    :root[data-theme="light"] [class*="text-violet-300"],
-    :root[data-theme="light"] [class*="text-violet-400"],
-    :root[data-theme="light"] [class*="text-indigo-200"],
-    :root[data-theme="light"] [class*="text-indigo-300"],
-    :root[data-theme="light"] [class*="text-indigo-400"],
-    :root[data-theme="light"] [class*="text-purple-200"],
-    :root[data-theme="light"] [class*="text-purple-300"],
-    :root[data-theme="light"] [class*="text-purple-400"] {
-      color: #5b21b6 !important;
-    }
-
-    /* --- lindungi teks putih tombol aksen solid tanpa memutihkan label bottom bar --- */
-    :root[data-theme="light"] .accent-bg:not(#bottomWorkspaceNav button),
-    :root[data-theme="light"] .accent-bg:not(#bottomWorkspaceNav button) *,
-    :root[data-theme="light"] .bg-rose-500,
-    :root[data-theme="light"] .bg-rose-600,
-    :root[data-theme="light"] .bg-emerald-600,
-    :root[data-theme="light"] .bg-sky-600,
-    :root[data-theme="light"] .bg-rose-500 *,
-    :root[data-theme="light"] .bg-rose-600 * {
-      color: #ffffff !important;
-    }
-
-    :root[data-theme="light"] #bottomWorkspaceNav button.accent-bg .bnav-icon-pill,
-    :root[data-theme="light"] #bottomWorkspaceNav button.accent-bg .bnav-icon-pill *,
-    :root[data-theme="light"] #bottomWorkspaceNav button[data-active="true"] .bnav-icon-pill,
-    :root[data-theme="light"] #bottomWorkspaceNav button[data-active="true"] .bnav-icon-pill * {
-      color: #ffffff !important;
-    }
-
-    :root[data-theme="light"] #bottomWorkspaceNav button.accent-bg .bnav-label,
-    :root[data-theme="light"] #bottomWorkspaceNav button[data-active="true"] .bnav-label {
-      color: #09090b !important;
-    }
-
-    :root[data-theme="light"] #workspaceDashboardView .bg-white.text-slate-950,
-    :root[data-theme="light"] #announcementCenterModal .bg-white.text-slate-950 {
-      background-color: #0f172a !important;
-      color: #ffffff !important;
-    }
-
-    /* --- perbaikan kontras kartu top active endpoints & top commands pada mode terang --- */
-    :root[data-theme="light"] #topActiveEndpointsList > div,
-    :root[data-theme="light"] #topCommandsLeaderboardList > div {
-      background-color: #f8fafc !important;
-      border-color: rgba(15, 23, 42, 0.14) !important;
-      color: #0f172a !important;
-    }
-
-    :root[data-theme="light"] #topActiveEndpointsList .overflow-hidden,
-    :root[data-theme="light"] #topCommandsLeaderboardList .overflow-hidden {
-      background-color: #e2e8f0 !important;
-    }
-
-    :root[data-theme="light"] #topActiveEndpointsList .overflow-hidden > div,
-    :root[data-theme="light"] #topCommandsLeaderboardList .overflow-hidden > div {
-      background-color: #0f172a !important;
-    }
-
-    :root[data-theme="light"] #topActiveEndpointsList .bg-white {
-      background-color: #0f172a !important;
-      color: #ffffff !important;
-    }
-
-    :root[data-theme="light"] #deleteAccountExpectedPhrase {
-      color: #9f1239 !important;
-    }
-
-    :root[data-theme="light"] .bg-black\/60 {
-      background-color: #ffe4e6 !important;
-    }
-
-    /* --- isolasi panel kode, terminal cli, dan inspector gelap agar teks tetap cerah --- */
-    :root[data-theme="light"] .bg-black\/90,
-    :root[data-theme="light"] .bg-black\/80,
-    :root[data-theme="light"] #terminalLogOutput,
-    :root[data-theme="light"] #inspectorTerminalViewport,
-    :root[data-theme="light"] pre#gwPayloadPreviewCode,
-    :root[data-theme="light"] textarea#pluginCodeEditorTextarea {
-      background-color: #0f172a !important;
-      border-color: #1e293b !important;
-    }
-
-    :root[data-theme="light"] textarea#pluginCodeEditorTextarea[class*="text-"],
-    :root[data-theme="light"] pre#gwPayloadPreviewCode[class*="text-"] {
-      color: #6ee7b7 !important;
-    }
-
-    :root[data-theme="light"] #terminalLogOutput,
-    :root[data-theme="light"] #inspectorTerminalViewport,
-    :root[data-theme="light"] #terminalLogOutput [class*="text-slate-"],
-    :root[data-theme="light"] #terminalLogOutput .text-white,
-    :root[data-theme="light"] #inspectorTerminalViewport [class*="text-slate-"] {
-      color: #e2e8f0 !important;
-    }
-
-    :root[data-theme="light"] #terminalLogOutput [class*="text-emerald-"],
-    :root[data-theme="light"] #inspectorTerminalViewport [class*="text-emerald-"],
-    :root[data-theme="light"] #inspectorTerminalViewport #inspectorErrorDetailOutput[class*="text-emerald-"] {
-      color: #6ee7b7 !important;
-    }
-
-    :root[data-theme="light"] #terminalLogOutput [class*="text-amber-"],
-    :root[data-theme="light"] #inspectorTerminalViewport [class*="text-amber-"] {
-      color: #fcd34d !important;
-    }
-
-    :root[data-theme="light"] #terminalLogOutput [class*="text-rose-"],
-    :root[data-theme="light"] #inspectorTerminalViewport [class*="text-rose-"],
-    :root[data-theme="light"] #inspectorTerminalViewport [class*="text-red-"] {
-      color: #fda4af !important;
-    }
-
-    :root[data-theme="light"] #terminalLogOutput [class*="text-cyan-"],
-    :root[data-theme="light"] #terminalLogOutput [class*="text-sky-"] {
-      color: #7dd3fc !important;
-    }
-
-    /* isolasi penuh variabel dan warna modul xu core music agar tetap tajam saat mode terang */
-    :root[data-theme="light"] #xuCoreMusicRoot {
-      --accent-main: #ffffff;
-      --accent-hover: #e4e4e7;
-      --accent-ink: #09090b;
-      --accent-soft: rgba(255, 255, 255, 0.12);
-      --accent-border: rgba(255, 255, 255, 0.24);
-      --accent-glow: rgba(255, 255, 255, 0.32);
-      color: #f8fafc;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-slate-950"] {
-      background-color: #020617 !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-slate-900"] {
-      background-color: #0f172a !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-slate-800"]:not([class*="bg-slate-900"]):not([class*="bg-slate-950"]),
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="hover:bg-slate-800"]:hover {
-      background-color: #1e293b !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-emerald-500/"] {
-      background-color: rgba(16, 185, 129, 0.2) !important;
-      border-color: rgba(52, 211, 153, 0.4) !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-rose-500/"] {
-      background-color: rgba(244, 63, 94, 0.18) !important;
-      border-color: rgba(244, 63, 94, 0.35) !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-violet-500/"] {
-      background-color: rgba(139, 92, 246, 0.2) !important;
-      border-color: rgba(139, 92, 246, 0.4) !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="border-slate-800"] {
-      border-color: rgba(30, 41, 59, 0.9) !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="border-slate-700"] {
-      border-color: rgba(51, 65, 85, 0.9) !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot .accent-border {
-      border-color: rgba(255, 255, 255, 0.24) !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot .accent-soft-bg {
-      background-color: rgba(255, 255, 255, 0.12) !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot .text-white,
-    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-100,
-    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-200,
-    :root[data-theme="light"] #xuCoreMusicRoot .accent-text {
-      color: #f8fafc !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-300 {
-      color: #cbd5e1 !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-400 {
-      color: #94a3b8 !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot .text-slate-500 {
-      color: #64748b !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="text-emerald-"] {
-      color: #34d399 !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="text-rose-"] {
-      color: #fb7185 !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot [class*="text-violet-"] {
-      color: #c4b5fd !important;
-    }
-
-    /* pastikan tombol aksen putih selalu memakai teks dan ikon gelap dengan spesifisitas lebih tinggi */
-    :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg {
-      background-color: #ffffff !important;
-      color: #09090b !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg:hover {
-      background-color: #e4e4e7 !important;
-    }
-
-    :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg * {
-      color: #09090b !important;
-    }
-
-    /* --- badge peran segi-enam bersinar sinkron dengan xu core community --- */
-    .role-hex-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      padding: 2px 10px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 9px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      clip-path: polygon(7px 0%, calc(100% - 7px) 0%, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0% 50%);
-      user-select: none;
-    }
-
-    .role-hex-member {
-      background: linear-gradient(90deg, #10b981 0%, #34d399 50%, #06b6d4 100%);
-      color: #022c22;
-      filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.55));
-    }
-
-    .role-hex-developer {
-      background: linear-gradient(90deg, #881337 0%, #be123c 55%, #9f1239 100%);
-      color: #fff1f2;
-      filter: drop-shadow(0 0 8px rgba(225, 29, 72, 0.65));
-    }
-
-    /* --- cincin cahaya avatar pada modal settings profile --- */
-    .profile-avatar-ring {
-      position: relative;
-      padding: 3px;
-      border-radius: 9999px;
-      background: conic-gradient(from 180deg, var(--accent-main), #71717a, var(--accent-main));
-      box-shadow: 0 0 22px -4px var(--accent-glow);
-    }
-
-    /* --- animasi melayang halus & cincin pulse tombol chat mengambang kanan bawah --- */
-    .floating-chat-fab {
-      animation: floatingChatBob 2.8s ease-in-out infinite;
-    }
-
-    .floating-chat-fab:hover {
-      animation-play-state: paused;
-    }
-
-    .fab-pulse-ring {
-      position: absolute;
-      inset: -4px;
-      border-radius: 9999px;
-      border: 2px solid var(--accent-main);
-      pointer-events: none;
-      animation: fabRingPulse 2.4s cubic-bezier(0.24, 0, 0.38, 1) infinite;
-    }
-
-    /* tampilkan ikon bulan di mode gelap dan matahari di mode terang via css */
-    #themeToggleBtn .theme-icon-sun { display: none; }
-    #themeToggleBtn .theme-icon-moon { display: block; }
-    :root[data-theme="light"] #themeToggleBtn .theme-icon-sun { display: block; }
-    :root[data-theme="light"] #themeToggleBtn .theme-icon-moon { display: none; }
-
-    /* animasi garis cahaya menyusuri tepi luar monogram gabungan xu */
-    @keyframes xuMonogramTrace {
-      0% { stroke-dashoffset: 100; }
-      100% { stroke-dashoffset: 0; }
-    }
-
-    @keyframes xuSkeletonShimmer {
-      0% { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
-    }
-
-    @keyframes xuContentFadeUp {
-      from {
-        opacity: 0;
-        transform: translateY(6px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    /* --- lapisan splash transisi layar penuh anti-flicker --- */
-    .xu-page-splash {
-      position: fixed;
-      inset: 0;
-      z-index: 99990;
-      background-color: #09090b;
-      contain: layout style paint;
-      opacity: 1;
-      visibility: visible;
-      will-change: opacity;
-      transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 200ms ease;
-    }
-
-    :root[data-theme="light"] .xu-page-splash {
-      background-color: #f4f4f5;
-    }
-
-    .xu-page-splash.xu-splash-entering {
-      transition: opacity 110ms ease-out, visibility 110ms ease-out;
-    }
-
-    .xu-page-splash.xu-splash-hidden {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-
-    /* --- kunci posisi monogram di 50svh x 50vw agar tidak geser antar halaman --- */
-    .xu-splash-xu-box {
-      position: absolute;
-      top: 50vh;
-      top: 50svh;
-      left: 50vw;
-      transform: translate3d(-50%, -50%, 0);
-      width: 117px;
-      height: 72px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .xu-splash-xu-aura {
-      position: absolute;
-      inset: -16px -22px;
-      border-radius: 9999px;
-      background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.12) 0%, transparent 68%);
-      pointer-events: none;
-    }
-
-    .xu-splash-xu-canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      opacity: 0;
-    }
-
-    .xu-splash-xu-svg {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: visible;
-    }
-
-    .xu-splash-xu-base {
-      fill: rgba(255, 255, 255, 0.035);
-      stroke: rgba(255, 255, 255, 0.18);
-      stroke-width: 2;
-      stroke-linejoin: round;
-      stroke-linecap: round;
-    }
-
-    .xu-splash-xu-halo {
-      fill: none;
-      stroke: rgba(255, 255, 255, 0.28);
-      stroke-width: 5.5;
-      stroke-linejoin: round;
-      stroke-linecap: round;
-      stroke-dasharray: 24 76;
-      stroke-dashoffset: 100;
-      animation: xuMonogramTrace 1.4s linear infinite;
-      animation-delay: var(--xu-splash-delay, 0ms);
-    }
-
-    .xu-splash-xu-beam {
-      fill: none;
-      stroke: #ffffff;
-      stroke-width: 2.3;
-      stroke-linejoin: round;
-      stroke-linecap: round;
-      stroke-dasharray: 24 76;
-      stroke-dashoffset: 100;
-      animation: xuMonogramTrace 1.4s linear infinite;
-      animation-delay: var(--xu-splash-delay, 0ms);
-    }
-
-    :root[data-theme="light"] .xu-splash-xu-aura {
-      background: radial-gradient(ellipse at center, rgba(9, 9, 11, 0.08) 0%, transparent 68%);
-    }
-
-    :root[data-theme="light"] .xu-splash-xu-base {
-      fill: rgba(9, 9, 11, 0.04);
-      stroke: rgba(9, 9, 11, 0.18);
-    }
-
-    :root[data-theme="light"] .xu-splash-xu-halo {
-      stroke: rgba(9, 9, 11, 0.2);
-    }
-
-    :root[data-theme="light"] .xu-splash-xu-beam {
-      stroke: #09090b;
-    }
-
-    /* efek kilau shimmer halus pada skeleton */
-    .xu-shimmer-block {
-      background: linear-gradient(
-        90deg,
-        rgba(30, 41, 59, 0.45) 25%,
-        rgba(71, 85, 105, 0.35) 50%,
-        rgba(30, 41, 59, 0.45) 75%
-      );
-      background-size: 200% 100%;
-      animation: xuSkeletonShimmer 1.5s ease-in-out infinite;
-    }
-
-    :root[data-theme="light"] .xu-shimmer-block {
-      background: linear-gradient(
-        90deg,
-        rgba(226, 232, 240, 0.75) 25%,
-        rgba(241, 245, 249, 0.95) 50%,
-        rgba(226, 232, 240, 0.75) 75%
-      );
-      background-size: 200% 100%;
-    }
-
-    /* animasi muncul mulus untuk konten yang selesai dimuat */
-    .xu-content-reveal {
-      animation: xuContentFadeUp 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-
-    ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #52525b; border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: var(--accent-main); }
-  </style>
+      min-height: 58px;
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+    }
+  }
+
+  .header-action-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border-radius: 10px;
+    background-color: var(--bg-card) !important;
+    border: 1px solid var(--border-subtle) !important;
+    color: var(--ink-secondary) !important;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+  }
+  .header-action-icon:hover {
+    background-color: var(--bg-hover) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--ink-primary) !important;
+  }
+  .header-action-icon:active {
+    transform: scale(0.93);
+  }
+
+  .header-profile-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    padding: 2px 8px 2px 3px;
+    flex: none;
+    border-radius: 9999px;
+    background-color: var(--bg-card) !important;
+    border: 1px solid var(--border-subtle) !important;
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+  }
+  .header-profile-trigger:hover {
+    background-color: var(--bg-hover) !important;
+    border-color: var(--border-strong) !important;
+  }
+  .header-profile-trigger:active {
+    transform: scale(0.95);
+  }
+
+  .account-info-flush-bar {
+    background-color: var(--bg-subbar) !important;
+    border-color: var(--border-subtle) !important;
+  }
+
+  /* --- jarak bawah konten saat footer disembunyikan di non-home --- */
+  main.xu-main-no-footer {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* --- footer khusus halaman home --- */
+  #dashboardHomeFooter {
+    background-color: var(--bg-subbar);
+    border-top: 1px solid var(--border-subtle);
+  }
+  #dashboardHomeFooter a,
+  #dashboardHomeFooter button {
+    color: var(--ink-secondary);
+    transition: color 0.16s ease;
+  }
+  #dashboardHomeFooter a:hover,
+  #dashboardHomeFooter button:hover {
+    color: var(--ink-primary);
+  }
+
+  /* --- navigasi dock bawah --- */
+  .bottom-nav-wrap {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    pointer-events: none;
+    display: flex;
+    justify-content: center;
+    padding: 0 0.65rem max(0.45rem, env(safe-area-inset-bottom));
+  }
+
+  .bottom-nav-dock {
+    background-color: var(--bnav-bg);
+    border: 1px solid var(--bnav-border);
+    box-shadow: var(--bnav-shadow);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  #bottomWorkspaceNav a,
+  #bottomWorkspaceNav button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    flex: 1 1 0%;
+    min-width: 0;
+    padding: 3px 2px;
+    border-radius: 10px;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--ink-secondary);
+    text-decoration: none;
+    transition: color 0.18s ease, transform 0.15s ease;
+  }
+  #bottomWorkspaceNav a.hidden,
+  #bottomWorkspaceNav button.hidden {
+    display: none !important;
+  }
+  #bottomWorkspaceNav a:active,
+  #bottomWorkspaceNav button:active {
+    transform: scale(0.93);
+  }
+
+  #bottomWorkspaceNav .bnav-icon-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 24px;
+    border-radius: 9px;
+    background-color: transparent;
+    color: var(--ink-secondary);
+    transition: background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease, box-shadow 0.2s ease;
+  }
+  #bottomWorkspaceNav a:hover .bnav-icon-pill,
+  #bottomWorkspaceNav button:hover .bnav-icon-pill {
+    background-color: var(--accent-soft);
+    color: var(--ink-primary);
+  }
+  #bottomWorkspaceNav .bnav-label {
+    display: block !important;
+    font-size: 9px;
+    line-height: 1.1;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  #bottomWorkspaceNav button.accent-bg .bnav-icon-pill,
+  #bottomWorkspaceNav button[data-active="true"] .bnav-icon-pill {
+    background-color: var(--bnav-active-bg);
+    color: var(--bnav-active-ink);
+    box-shadow: var(--bnav-active-shadow);
+  }
+  #bottomWorkspaceNav button.accent-bg .bnav-label,
+  #bottomWorkspaceNav button[data-active="true"] .bnav-label {
+    color: var(--ink-primary);
+    font-weight: 700;
+  }
+
+  /* --- saklar ios switch --- */
+  .ios-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 40px;
+    height: 22px;
+    padding: 2px;
+    border-radius: 9999px;
+    background-color: rgba(113, 113, 122, 0.32);
+    border: 1px solid var(--border-subtle);
+    transition: background-color 0.22s ease, border-color 0.22s ease;
+    cursor: pointer;
+    flex: none;
+  }
+  .ios-switch[data-checked="true"] {
+    background-color: #10b981;
+    border-color: rgba(16, 185, 129, 0.7);
+  }
+  .ios-switch:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .ios-switch-thumb {
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background-color: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transform: translateX(0);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ios-switch[data-checked="true"] .ios-switch-thumb {
+    transform: translateX(18px);
+  }
+
+  /* --- penyatuan palet netral obsidian di mode gelap (hilangkan belang biru-slate) --- */
+  :root[data-theme="dark"] [class*="bg-[#0a0d14]"],
+  :root[data-theme="dark"] [class*="bg-[#0c1018]"],
+  :root[data-theme="dark"] [class*="bg-[#0c111d]"],
+  :root[data-theme="dark"] [class*="bg-[#0d111a]"],
+  :root[data-theme="dark"] [class*="bg-slate-900"]:not(#xuCoreMusicRoot *),
+  :root[data-theme="dark"] [class*="bg-[#11192b]"] {
+    background-color: var(--bg-card) !important;
+  }
+  :root[data-theme="dark"] [class*="bg-[#050810]"],
+  :root[data-theme="dark"] [class*="bg-[#090c14]"],
+  :root[data-theme="dark"] [class*="bg-slate-950"]:not(#xuCoreMusicRoot *) {
+    background-color: var(--bg-input) !important;
+  }
+  :root[data-theme="dark"] [class*="bg-slate-800"]:not(#xuCoreMusicRoot *) {
+    background-color: var(--bg-hover) !important;
+  }
+  :root[data-theme="dark"] .hover\:bg-slate-800:hover,
+  :root[data-theme="dark"] .hover\:bg-slate-800\/70:hover,
+  :root[data-theme="dark"] .hover\:bg-slate-700:hover {
+    background-color: #232329 !important;
+  }
+  :root[data-theme="dark"] [class*="border-slate-800"]:not(#xuCoreMusicRoot *),
+  :root[data-theme="dark"] [class*="border-slate-700"]:not(#xuCoreMusicRoot *),
+  :root[data-theme="dark"] .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]) {
+    border-color: var(--border-subtle) !important;
+  }
+  :root[data-theme="dark"] .text-slate-400 {
+    color: var(--ink-secondary) !important;
+  }
+  :root[data-theme="dark"] .text-slate-500 {
+    color: var(--ink-muted) !important;
+  }
+
+  /* --- penyatuan palet monokrom bersih di mode terang --- */
+  :root[data-theme="light"] [class*="bg-[#050810]"],
+  :root[data-theme="light"] [class*="bg-[#0a0d14]"],
+  :root[data-theme="light"] [class*="bg-[#0c1018]"],
+  :root[data-theme="light"] [class*="bg-[#0c111d]"],
+  :root[data-theme="light"] [class*="bg-[#0d111a]"],
+  :root[data-theme="light"] [class*="bg-slate-900"]:not(#xuCoreMusicRoot *) {
+    background-color: #ffffff !important;
+  }
+  :root[data-theme="light"] [class*="bg-[#090c14]"],
+  :root[data-theme="light"] [class*="bg-[#11192b]"],
+  :root[data-theme="light"] [class*="bg-slate-950"]:not(#xuCoreMusicRoot *) {
+    background-color: #f4f4f5 !important;
+  }
+  :root[data-theme="light"] [class*="bg-slate-800"]:not(#xuCoreMusicRoot *),
+  :root[data-theme="light"] .hover\:bg-slate-800:hover,
+  :root[data-theme="light"] .hover\:bg-slate-800\/70:hover,
+  :root[data-theme="light"] .hover\:bg-slate-700:hover {
+    background-color: #e4e4e7 !important;
+  }
+  :root[data-theme="light"] [class*="bg-emerald-950"],
+  :root[data-theme="light"] [class*="bg-green-950"] {
+    background-color: #ecfdf5 !important;
+    border-color: rgba(5, 150, 105, 0.28) !important;
+  }
+  :root[data-theme="light"] [class*="bg-red-950"],
+  :root[data-theme="light"] [class*="bg-rose-950"] {
+    background-color: #fff1f2 !important;
+    border-color: rgba(225, 29, 72, 0.28) !important;
+  }
+  :root[data-theme="light"] [class*="bg-amber-950"],
+  :root[data-theme="light"] [class*="bg-yellow-950"] {
+    background-color: #fffbeb !important;
+    border-color: rgba(217, 119, 6, 0.28) !important;
+  }
+  :root[data-theme="light"] [class*="bg-blue-950"],
+  :root[data-theme="light"] [class*="bg-cyan-950"],
+  :root[data-theme="light"] [class*="bg-sky-950"] {
+    background-color: #f0f9ff !important;
+    border-color: rgba(2, 132, 199, 0.28) !important;
+  }
+  :root[data-theme="light"] [class*="bg-indigo-950"],
+  :root[data-theme="light"] [class*="bg-purple-950"],
+  :root[data-theme="light"] [class*="bg-violet-950"] {
+    background-color: #f5f3ff !important;
+    border-color: rgba(124, 58, 237, 0.28) !important;
+  }
+  :root[data-theme="light"] [class*="bg-emerald-500/"],
+  :root[data-theme="light"] [class*="bg-green-500/"] {
+    background-color: #d1fae5 !important;
+    border-color: rgba(5, 150, 105, 0.34) !important;
+  }
+  :root[data-theme="light"] [class*="bg-amber-500/"],
+  :root[data-theme="light"] [class*="bg-yellow-500/"] {
+    background-color: #fef3c7 !important;
+    border-color: rgba(217, 119, 6, 0.36) !important;
+  }
+  :root[data-theme="light"] [class*="bg-red-500/"],
+  :root[data-theme="light"] [class*="bg-rose-500/"] {
+    background-color: #ffe4e6 !important;
+    border-color: rgba(225, 29, 72, 0.32) !important;
+  }
+  :root[data-theme="light"] [class*="bg-blue-500/"],
+  :root[data-theme="light"] [class*="bg-cyan-500/"],
+  :root[data-theme="light"] [class*="bg-sky-500/"] {
+    background-color: #e0f2fe !important;
+    border-color: rgba(2, 132, 199, 0.32) !important;
+  }
+  :root[data-theme="light"] [class*="bg-indigo-500/"],
+  :root[data-theme="light"] [class*="bg-purple-500/"],
+  :root[data-theme="light"] [class*="bg-violet-500/"] {
+    background-color: #ede9fe !important;
+    border-color: rgba(124, 58, 237, 0.32) !important;
+  }
+  :root[data-theme="light"] .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]),
+  :root[data-theme="light"] [class*="border-slate-700"]:not(#xuCoreMusicRoot *),
+  :root[data-theme="light"] [class*="border-slate-800"]:not(#xuCoreMusicRoot *) {
+    border-color: var(--border-subtle) !important;
+  }
+  :root[data-theme="light"] .text-slate-100,
+  :root[data-theme="light"] .text-slate-200,
+  :root[data-theme="light"] .text-white {
+    color: #09090b !important;
+  }
+  :root[data-theme="light"] .text-slate-300 {
+    color: #27272a !important;
+  }
+  :root[data-theme="light"] .text-slate-400 {
+    color: #52525b !important;
+  }
+  :root[data-theme="light"] .text-slate-500 {
+    color: #71717a !important;
+  }
+  :root[data-theme="light"] [class*="text-emerald-200"],
+  :root[data-theme="light"] [class*="text-emerald-300"],
+  :root[data-theme="light"] [class*="text-emerald-400"],
+  :root[data-theme="light"] [class*="text-green-200"],
+  :root[data-theme="light"] [class*="text-green-300"],
+  :root[data-theme="light"] [class*="text-green-400"] {
+    color: #065f46 !important;
+  }
+  :root[data-theme="light"] [class*="text-amber-200"],
+  :root[data-theme="light"] [class*="text-amber-300"],
+  :root[data-theme="light"] [class*="text-amber-400"] {
+    color: #92400e !important;
+  }
+  :root[data-theme="light"] [class*="text-red-200"],
+  :root[data-theme="light"] [class*="text-red-300"],
+  :root[data-theme="light"] [class*="text-red-400"],
+  :root[data-theme="light"] [class*="text-rose-200"],
+  :root[data-theme="light"] [class*="text-rose-300"],
+  :root[data-theme="light"] [class*="text-rose-400"] {
+    color: #be123c !important;
+  }
+  :root[data-theme="light"] [class*="text-blue-300"],
+  :root[data-theme="light"] [class*="text-cyan-300"],
+  :root[data-theme="light"] [class*="text-cyan-400"],
+  :root[data-theme="light"] [class*="text-sky-300"],
+  :root[data-theme="light"] [class*="text-sky-400"] {
+    color: #075985 !important;
+  }
+  :root[data-theme="light"] [class*="text-indigo-300"],
+  :root[data-theme="light"] [class*="text-indigo-400"],
+  :root[data-theme="light"] [class*="text-violet-300"],
+  :root[data-theme="light"] [class*="text-violet-400"] {
+    color: #5b21b6 !important;
+  }
+  :root[data-theme="light"] .accent-bg:not(#bottomWorkspaceNav button),
+  :root[data-theme="light"] .accent-bg:not(#bottomWorkspaceNav button) *,
+  :root[data-theme="light"] .bg-emerald-600,
+  :root[data-theme="light"] .bg-rose-500,
+  :root[data-theme="light"] .bg-rose-500 *,
+  :root[data-theme="light"] .bg-rose-600,
+  :root[data-theme="light"] .bg-rose-600 *,
+  :root[data-theme="light"] .bg-sky-600 {
+    color: #ffffff !important;
+  }
+  :root[data-theme="light"] #bottomWorkspaceNav button.accent-bg .bnav-icon-pill,
+  :root[data-theme="light"] #bottomWorkspaceNav button.accent-bg .bnav-icon-pill *,
+  :root[data-theme="light"] #bottomWorkspaceNav button[data-active="true"] .bnav-icon-pill,
+  :root[data-theme="light"] #bottomWorkspaceNav button[data-active="true"] .bnav-icon-pill * {
+    color: #ffffff !important;
+  }
+  :root[data-theme="light"] #bottomWorkspaceNav button.accent-bg .bnav-label,
+  :root[data-theme="light"] #bottomWorkspaceNav button[data-active="true"] .bnav-label {
+    color: #09090b !important;
+  }
+  :root[data-theme="light"] #announcementCenterModal .bg-white.text-slate-950,
+  :root[data-theme="light"] #workspaceDashboardView .bg-white.text-slate-950 {
+    background-color: #09090b !important;
+    color: #ffffff !important;
+  }
+  :root[data-theme="light"] #topActiveEndpointsList > div,
+  :root[data-theme="light"] #topCommandsLeaderboardList > div {
+    background-color: #f4f4f5 !important;
+    border-color: var(--border-subtle) !important;
+    color: #09090b !important;
+  }
+  :root[data-theme="light"] #topActiveEndpointsList .overflow-hidden,
+  :root[data-theme="light"] #topCommandsLeaderboardList .overflow-hidden {
+    background-color: #e4e4e7 !important;
+  }
+  :root[data-theme="light"] #topActiveEndpointsList .overflow-hidden > div,
+  :root[data-theme="light"] #topCommandsLeaderboardList .overflow-hidden > div,
+  :root[data-theme="light"] #topActiveEndpointsList .bg-white {
+    background-color: #09090b !important;
+    color: #ffffff !important;
+  }
+  :root[data-theme="light"] #deleteAccountExpectedPhrase {
+    color: #9f1239 !important;
+  }
+  :root[data-theme="light"] #profileSettingsModal .bg-black\/60 {
+    background-color: #ffe4e6 !important;
+  }
+
+  /* --- pertahankan kontras terminal & editor kode tetap gelap di mode terang --- */
+  :root[data-theme="light"] #inspectorTerminalViewport,
+  :root[data-theme="light"] #terminalLogOutput,
+  :root[data-theme="light"] pre#gwPayloadPreviewCode,
+  :root[data-theme="light"] textarea#pluginCodeEditorTextarea,
+  :root[data-theme="light"] #workspaceGatewayView .bg-black\/80 {
+    background-color: #0c0c0f !important;
+    border-color: #27272a !important;
+  }
+  :root[data-theme="light"] pre#gwPayloadPreviewCode[class*="text-"],
+  :root[data-theme="light"] textarea#pluginCodeEditorTextarea[class*="text-"] {
+    color: #6ee7b7 !important;
+  }
+  :root[data-theme="light"] #inspectorTerminalViewport,
+  :root[data-theme="light"] #inspectorTerminalViewport [class*="text-slate-"],
+  :root[data-theme="light"] #terminalLogOutput,
+  :root[data-theme="light"] #terminalLogOutput .text-white,
+  :root[data-theme="light"] #terminalLogOutput [class*="text-slate-"] {
+    color: #e4e4e7 !important;
+  }
+  :root[data-theme="light"] #inspectorTerminalViewport [class*="text-emerald-"],
+  :root[data-theme="light"] #terminalLogOutput [class*="text-emerald-"] {
+    color: #6ee7b7 !important;
+  }
+  :root[data-theme="light"] #inspectorTerminalViewport [class*="text-amber-"],
+  :root[data-theme="light"] #terminalLogOutput [class*="text-amber-"] {
+    color: #fcd34d !important;
+  }
+  :root[data-theme="light"] #inspectorTerminalViewport [class*="text-red-"],
+  :root[data-theme="light"] #inspectorTerminalViewport [class*="text-rose-"],
+  :root[data-theme="light"] #terminalLogOutput [class*="text-rose-"] {
+    color: #fda4af !important;
+  }
+  :root[data-theme="light"] #terminalLogOutput [class*="text-cyan-"],
+  :root[data-theme="light"] #terminalLogOutput [class*="text-sky-"] {
+    color: #7dd3fc !important;
+  }
+
+  /* --- isolasi tema gelap untuk overlay musik --- */
+  :root[data-theme="light"] #xuCoreMusicRoot {
+    --accent-main: #ffffff;
+    --accent-hover: #e4e4e7;
+    --accent-ink: #09090b;
+    --accent-soft: rgba(255, 255, 255, 0.12);
+    --accent-border: rgba(255, 255, 255, 0.24);
+    --accent-glow: rgba(255, 255, 255, 0.32);
+    color: #f8fafc;
+  }
+  :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-slate-950"] { background-color: #09090b !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-slate-900"] { background-color: #111114 !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot [class*="hover:bg-slate-800"]:hover,
+  :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-slate-800"]:not([class*="bg-slate-900"]):not([class*="bg-slate-950"]) {
+    background-color: #1c1c21 !important;
+  }
+  :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-emerald-500/"] { background-color: rgba(16, 185, 129, 0.2) !important; border-color: rgba(52, 211, 153, 0.4) !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-rose-500/"] { background-color: rgba(244, 63, 94, 0.18) !important; border-color: rgba(244, 63, 94, 0.35) !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot [class*="bg-violet-500/"] { background-color: rgba(139, 92, 246, 0.2) !important; border-color: rgba(139, 92, 246, 0.4) !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot [class*="border-slate-800"] { border-color: rgba(255, 255, 255, 0.1) !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot [class*="border-slate-700"] { border-color: rgba(255, 255, 255, 0.16) !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot .accent-border { border-color: rgba(255, 255, 255, 0.24) !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot .accent-soft-bg { background-color: rgba(255, 255, 255, 0.12) !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot .accent-text,
+  :root[data-theme="light"] #xuCoreMusicRoot .text-slate-100,
+  :root[data-theme="light"] #xuCoreMusicRoot .text-slate-200,
+  :root[data-theme="light"] #xuCoreMusicRoot .text-white { color: #fafafa !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot .text-slate-300 { color: #d4d4d8 !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot .text-slate-400 { color: #a1a1aa !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot .text-slate-500 { color: #71717a !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot [class*="text-emerald-"] { color: #34d399 !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot [class*="text-rose-"] { color: #fb7185 !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot [class*="text-violet-"] { color: #c4b5fd !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg { background-color: #ffffff !important; color: #09090b !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg:hover { background-color: #e4e4e7 !important; }
+  :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg * { color: #09090b !important; }
+
+  /* --- badge peran & ring avatar profil --- */
+  .role-hex-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    user-select: none;
+  }
+  .role-hex-member {
+    background-color: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.32);
+    color: #34d399;
+  }
+  :root[data-theme="light"] .role-hex-member {
+    background-color: #ecfdf5;
+    border-color: rgba(5, 150, 105, 0.3);
+    color: #065f46;
+  }
+  .role-hex-developer {
+    background-color: rgba(244, 63, 94, 0.14);
+    border: 1px solid rgba(244, 63, 94, 0.35);
+    color: #fda4af;
+  }
+  :root[data-theme="light"] .role-hex-developer {
+    background-color: #fff1f2;
+    border-color: rgba(225, 29, 72, 0.3);
+    color: #be123c;
+  }
+
+  .profile-avatar-ring {
+    position: relative;
+    padding: 2px;
+    border-radius: 9999px;
+    background: var(--border-strong);
+  }
+
+  #themeToggleBtn .theme-icon-sun { display: none; }
+  #themeToggleBtn .theme-icon-moon { display: block; }
+  :root[data-theme="light"] #themeToggleBtn .theme-icon-sun { display: block; }
+  :root[data-theme="light"] #themeToggleBtn .theme-icon-moon { display: none; }
+
+  /* --- lapisan splash transisi layar penuh anti-flicker & posisi terkunci --- */
+  .xu-page-splash {
+    position: fixed;
+    inset: 0;
+    z-index: 99990;
+    background-color: #09090b;
+    contain: layout style paint;
+    opacity: 1;
+    visibility: visible;
+    will-change: opacity;
+    transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 200ms ease;
+  }
+  :root[data-theme="light"] .xu-page-splash {
+    background-color: #f6f6f7;
+  }
+  .xu-page-splash.xu-splash-entering {
+    transition: opacity 110ms ease-out, visibility 110ms ease-out;
+  }
+  .xu-page-splash.xu-splash-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .xu-splash-xu-box {
+    position: absolute;
+    top: 50vh;
+    top: 50svh;
+    left: 50vw;
+    transform: translate3d(-50%, -50%, 0);
+    width: 117px;
+    height: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .xu-splash-xu-aura {
+    position: absolute;
+    inset: -16px -22px;
+    border-radius: 9999px;
+    background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.1) 0%, transparent 68%);
+    pointer-events: none;
+  }
+  .xu-splash-xu-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+  }
+  .xu-splash-xu-svg {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .xu-splash-xu-base {
+    fill: rgba(255, 255, 255, 0.035);
+    stroke: rgba(255, 255, 255, 0.18);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .xu-splash-xu-halo {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.24);
+    stroke-width: 5.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    stroke-dasharray: 24 76;
+    stroke-dashoffset: 100;
+    animation: xuMonogramTrace 1.4s linear infinite;
+    animation-delay: var(--xu-splash-delay, 0ms);
+  }
+  .xu-splash-xu-beam {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 2.3;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    stroke-dasharray: 24 76;
+    stroke-dashoffset: 100;
+    animation: xuMonogramTrace 1.4s linear infinite;
+    animation-delay: var(--xu-splash-delay, 0ms);
+  }
+  :root[data-theme="light"] .xu-splash-xu-aura {
+    background: radial-gradient(ellipse at center, rgba(9, 9, 11, 0.07) 0%, transparent 68%);
+  }
+  :root[data-theme="light"] .xu-splash-xu-base {
+    fill: rgba(9, 9, 11, 0.04);
+    stroke: rgba(9, 9, 11, 0.18);
+  }
+  :root[data-theme="light"] .xu-splash-xu-halo {
+    stroke: rgba(9, 9, 11, 0.18);
+  }
+  :root[data-theme="light"] .xu-splash-xu-beam {
+    stroke: #09090b;
+  }
+
+  .xu-shimmer-block {
+    background: linear-gradient(90deg, rgba(39, 39, 42, 0.5) 25%, rgba(63, 63, 70, 0.45) 50%, rgba(39, 39, 42, 0.5) 75%);
+    background-size: 200% 100%;
+    animation: xuSkeletonShimmer 1.5s ease-in-out infinite;
+  }
+  :root[data-theme="light"] .xu-shimmer-block {
+    background: linear-gradient(90deg, rgba(228, 228, 231, 0.75) 25%, rgba(244, 244, 245, 0.95) 50%, rgba(228, 228, 231, 0.75) 75%);
+    background-size: 200% 100%;
+  }
+  .xu-content-reveal {
+    animation: xuContentFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #52525b; border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent-main); }
+</style>
 </head>
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
 
@@ -1239,7 +1068,7 @@
           </button>
 
           <div class="py-1">
-            <a href="/sewa-beli-paket" onclick="toggleUserDropdownMenu()" class="w-full text-left px-3 py-2 flex items-center gap-2 text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+            <a href="/sewabot" onclick="toggleUserDropdownMenu()" class="w-full text-left px-3 py-2 flex items-center gap-2 text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
               <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
               </svg>
@@ -2847,7 +2676,7 @@
             </div>
           </button>
 
-          <a href="/sewa-beli-paket" class="saas-glass-card text-left rounded-2xl border border-slate-800/90 hover:border-slate-700 p-4 space-y-2.5 transition-all active:scale-[0.98]">
+          <a href="/sewabot" class="saas-glass-card text-left rounded-2xl border border-slate-800/90 hover:border-slate-700 p-4 space-y-2.5 transition-all active:scale-[0.98]">
             <span class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
             </span>
@@ -2887,48 +2716,45 @@
 
   </main>
 
-  <!-- footer padat proporsional tepat di atas bottom navigation bar -->
-  <footer class="w-full border-t border-slate-800/80 bg-[#050810]/95 backdrop-blur-xl mt-auto pb-[calc(3.55rem+env(safe-area-inset-bottom))]">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-1.5">
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
-        <div class="md:col-span-5 space-y-1">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full accent-bg shadow-[0_0_8px_var(--accent-main)]"></span>
-            <span class="font-heading-modern text-sm font-extrabold tracking-wide text-white">Xu Core</span>
-          </div>
-          <p class="text-xs text-slate-400 leading-relaxed max-w-sm">
-            Platform panel automasi bot WhatsApp modern dengan isolasi sesi kontainer server, AI persona, API gateway, live chat, dan pemantauan trafik real-time.
-          </p>
+<footer id="dashboardHomeFooter" class="w-full mt-auto pb-[calc(4.1rem+env(safe-area-inset-bottom))]">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-3">
+    <div class="flex flex-col md:flex-row md:items-start justify-between gap-6">
+      <div class="space-y-1.5 max-w-sm">
+        <div class="flex items-center gap-2">
+          <span class="font-heading-modern text-sm font-extrabold tracking-tight text-white">Xu Core</span>
+          <span class="px-1.5 py-0.5 rounded-md accent-soft-bg border accent-border font-mono-code text-[9px] font-semibold text-slate-300">PANEL</span>
         </div>
-
-        <div class="md:col-span-4 space-y-1">
-          <h3 class="text-[11px] font-mono-code font-bold uppercase tracking-wider text-slate-300">NAVIGASI</h3>
-          <ul class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-400">
-            <li><button type="button" onclick="switchWorkspaceTab('dashboard'); window.scrollTo({ top: 0, behavior: 'smooth' });" class="hover:text-white transition-colors">Home</button></li>
-            <li><a href="/chat" class="hover:text-white transition-colors">Community Chat</a></li>
-            <li><a href="/dokumentasi" class="hover:text-white transition-colors">Dokumentasi</a></li>
-            <li><a href="/tutorial" class="hover:text-white transition-colors">Tutorial</a></li>
-            <li><a href="/sewa-beli-paket" class="hover:text-white transition-colors">Sewa/Beli Paket</a></li>
-            <li><button type="button" onclick="openAnnouncementCenterModal()" class="hover:text-white transition-colors">Info Update</button></li>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Kontrol sesi WhatsApp, otomatisasi pesan, AI persona, dan API gateway dalam satu workspace terpadu.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-x-10 gap-y-4 text-xs">
+        <div class="space-y-1.5">
+          <h3 class="text-[10px] font-mono-code font-semibold uppercase tracking-wider text-slate-500">Workspace</h3>
+          <ul class="space-y-1">
+            <li><a href="/chat">Community Chat</a></li>
+            <li><a href="/dokumentasi">Dokumentasi</a></li>
+            <li><a href="/tutorial">Tutorial</a></li>
+            <li><a href="/sewabot">Paket &amp; QRIS</a></li>
           </ul>
         </div>
-
-        <div class="md:col-span-3 space-y-1">
-          <h3 class="text-[11px] font-mono-code font-bold uppercase tracking-wider text-slate-300">LEGAL &amp; BANTUAN</h3>
-          <ul class="space-y-1 text-xs text-slate-400">
-            <li><a href="/terms-of-service" class="hover:text-white transition-colors">Terms of Service</a></li>
-            <li><a href="/privacy-policy" class="hover:text-white transition-colors">Privacy Policy</a></li>
-            <li><button type="button" onclick="contactOwnerViaWhatsApp()" class="hover:text-white transition-colors">Kontak Owner</button></li>
+        <div class="space-y-1.5">
+          <h3 class="text-[10px] font-mono-code font-semibold uppercase tracking-wider text-slate-500">Legal &amp; Dukungan</h3>
+          <ul class="space-y-1">
+            <li><a href="/terms-of-service">Terms of Service</a></li>
+            <li><a href="/privacy-policy">Privacy Policy</a></li>
+            <li><button type="button" onclick="openAnnouncementCenterModal()">Info Update</button></li>
+            <li><button type="button" onclick="contactOwnerViaWhatsApp()">Kontak Owner</button></li>
           </ul>
         </div>
       </div>
-
-      <div class="mt-2.5 pt-2 border-t border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-1 text-[11px] font-mono-code text-slate-500">
+    </div>
+    <div class="mt-5 pt-3.5 border-t border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-1.5 text-[11px] font-mono-code text-slate-500">
         <p>&copy; 2026 Xu Core. All rights reserved.</p>
         <p class="text-slate-400">Built with Express.js Node</p>
       </div>
-    </div>
-  </footer>
+  </div>
+</footer>
 
   <!-- --- modal settings profile & penghapusan akun permanen ala whatsapp --- -->
   <div id="profileSettingsModal" onclick="if (event.target === this) closeProfileSettingsModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4">
@@ -3351,359 +3177,337 @@
   <script src="/app-core.js" defer></script>
   <script src="/music-player.js" defer></script>
 
-  <script>
-    (function initDashboardMonochromeTheme() {
-      'use strict';
+<script>
+  // --- kontrol tema monokrom, sinkronisasi grafik, dan visibilitas footer khusus tab home ---
+  (function initDashboardMonochromeAndLayout() {
+    'use strict';
 
-      const CHART_CANVAS_IDS = ['trafficVelocityChart', 'cpuHeartbeatChart', 'trafficHistoryChart'];
-      let isThemeTransitionRunning = false;
-      let transitionUnlockTimer = null;
-      let isChartThemePluginRegistered = false;
+    const DASHBOARD_CHART_IDS = ['trafficVelocityChart', 'cpuHeartbeatChart', 'trafficHistoryChart'];
+    let isThemeTransitionRunning = false;
+    let transitionUnlockTimer = null;
+    let isChartPluginRegistered = false;
 
-      // ambil tema monokrom yang sedang aktif
-      function getCurrentMonochromeTheme() {
-        return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-      }
+    function getCurrentMonochromeTheme() {
+      return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    }
 
-      // perbarui label status tema di tab profil
-      function updateProfileHubThemeLabel(themeName) {
-        const themeLabelEl = document.getElementById('profileHubThemeLabel');
-        if (!themeLabelEl) return;
-        themeLabelEl.textContent = themeName === 'light'
+    function updateProfileThemeLabel(themeName) {
+      const labelEl = document.getElementById('profileHubThemeLabel');
+      if (labelEl) {
+        labelEl.textContent = themeName === 'light'
           ? 'Aktif: Monokrom Putih (Light)'
           : 'Aktif: Monokrom Hitam (Dark)';
       }
+    }
 
-      // terapkan palet warna kontras tinggi ke instance chart.js v4
-      function applyChartColorsInPlace(chartInst, themeName) {
-        if (!chartInst || !chartInst.canvas) return;
-        const canvasId = chartInst.canvas.id || '';
-        if (!CHART_CANVAS_IDS.includes(canvasId)) return;
+    function applyThemeToChartInstance(chartInstance, themeName) {
+      if (!chartInstance || !chartInstance.canvas) return;
+      const canvasId = chartInstance.canvas.id || '';
+      if (!DASHBOARD_CHART_IDS.includes(canvasId)) return;
 
-        const isLight = themeName === 'light';
-        const tickColor = isLight ? '#334155' : '#94a3b8';
-        const gridColor = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(148, 163, 184, 0.14)';
-        const legendColor = isLight ? '#0f172a' : '#e2e8f0';
+      const isLight = themeName === 'light';
+      const tickColor = isLight ? '#52525b' : '#a1a1aa';
+      const gridColor = isLight ? 'rgba(9, 9, 11, 0.08)' : 'rgba(255, 255, 255, 0.07)';
+      const legendColor = isLight ? '#09090b' : '#e4e4e7';
 
-        const scalesMap = chartInst.options && chartInst.options.scales;
-        if (scalesMap && typeof scalesMap === 'object') {
-          Object.keys(scalesMap).forEach((axisKey) => {
-            const axisCfg = scalesMap[axisKey];
-            if (!axisCfg || typeof axisCfg !== 'object') return;
-            if (axisCfg.ticks && typeof axisCfg.ticks === 'object') axisCfg.ticks.color = tickColor;
-            if (axisCfg.grid && typeof axisCfg.grid === 'object') axisCfg.grid.color = gridColor;
-            if (axisCfg.border && typeof axisCfg.border === 'object') axisCfg.border.color = gridColor;
-          });
-        }
-
-        const pluginsCfg = chartInst.options && chartInst.options.plugins;
-        if (pluginsCfg && typeof pluginsCfg === 'object') {
-          if (pluginsCfg.legend && pluginsCfg.legend.labels && typeof pluginsCfg.legend.labels === 'object') {
-            pluginsCfg.legend.labels.color = legendColor;
-          }
-          if (pluginsCfg.tooltip && typeof pluginsCfg.tooltip === 'object') {
-            pluginsCfg.tooltip.backgroundColor = isLight ? 'rgba(255, 255, 255, 0.98)' : 'rgba(9, 9, 11, 0.96)';
-            pluginsCfg.tooltip.titleColor = isLight ? '#0f172a' : '#fafafa';
-            pluginsCfg.tooltip.bodyColor = isLight ? '#334155' : '#e2e8f0';
-            pluginsCfg.tooltip.borderColor = isLight ? 'rgba(15, 23, 42, 0.18)' : 'rgba(255, 255, 255, 0.18)';
-            pluginsCfg.tooltip.borderWidth = 1;
-          }
-        }
-
-        const datasets = Array.isArray(chartInst.data && chartInst.data.datasets) ? chartInst.data.datasets : [];
-        if (canvasId === 'trafficVelocityChart') {
-          const stroke = isLight ? '#059669' : '#34d399';
-          const fill = isLight ? 'rgba(5, 150, 105, 0.16)' : 'rgba(52, 211, 153, 0.18)';
-          datasets.forEach((ds) => {
-            const isBar = (ds.type || (chartInst.config && chartInst.config.type)) === 'bar';
-            ds.borderColor = stroke;
-            ds.borderWidth = isBar ? 1 : 2.5;
-            ds.backgroundColor = isBar ? stroke : fill;
-            ds.pointBackgroundColor = stroke;
-            ds.pointBorderColor = isLight ? '#ffffff' : '#09090b';
-          });
-        } else if (canvasId === 'cpuHeartbeatChart') {
-          const stroke = isLight ? '#0f172a' : '#f8fafc';
-          const fill = isLight ? 'rgba(15, 23, 42, 0.1)' : 'rgba(248, 250, 252, 0.14)';
-          datasets.forEach((ds) => {
-            ds.borderColor = stroke;
-            ds.borderWidth = 2;
-            ds.backgroundColor = fill;
-            ds.pointBackgroundColor = stroke;
-            ds.pointBorderColor = isLight ? '#ffffff' : '#09090b';
-          });
-        } else if (canvasId === 'trafficHistoryChart') {
-          if (datasets[0]) {
-            datasets[0].backgroundColor = isLight ? '#059669' : '#10b981';
-            datasets[0].borderColor = isLight ? '#047857' : '#10b981';
-          }
-          if (datasets[1]) {
-            datasets[1].backgroundColor = isLight ? '#0284c7' : '#38bdf8';
-            datasets[1].borderColor = isLight ? '#0369a1' : '#38bdf8';
-          }
-        }
-      }
-
-      // daftarkan plugin global chart.js untuk sinkronisasi tema otomatis
-      function ensureChartThemePluginRegistered() {
-        if (isChartThemePluginRegistered || typeof window.Chart === 'undefined' || typeof window.Chart.register !== 'function') {
-          return;
-        }
-        isChartThemePluginRegistered = true;
-        window.Chart.register({
-          id: 'xuCoreMonochromeThemePlugin',
-          beforeUpdate(chart) {
-            try {
-              applyChartColorsInPlace(chart, getCurrentMonochromeTheme());
-            } catch (err) {}
-          }
+      const scales = chartInstance.options && chartInstance.options.scales;
+      if (scales && typeof scales === 'object') {
+        Object.keys(scales).forEach((scaleKey) => {
+          const scaleObj = scales[scaleKey];
+          if (!scaleObj || typeof scaleObj !== 'object') return;
+          if (scaleObj.ticks && typeof scaleObj.ticks === 'object') scaleObj.ticks.color = tickColor;
+          if (scaleObj.grid && typeof scaleObj.grid === 'object') scaleObj.grid.color = gridColor;
+          if (scaleObj.border && typeof scaleObj.border === 'object') scaleObj.border.color = gridColor;
         });
       }
 
-      // perbarui warna grafik yang sedang tampil di layar
-      function syncDashboardChartsTheme(themeName, shouldResize) {
-        if (typeof window.Chart === 'undefined') return;
-        ensureChartThemePluginRegistered();
+      const plugins = chartInstance.options && chartInstance.options.plugins;
+      if (plugins && typeof plugins === 'object') {
+        if (plugins.legend && plugins.legend.labels && typeof plugins.legend.labels === 'object') {
+          plugins.legend.labels.color = legendColor;
+        }
+        if (plugins.tooltip && typeof plugins.tooltip === 'object') {
+          plugins.tooltip.backgroundColor = isLight ? 'rgba(255, 255, 255, 0.98)' : 'rgba(17, 17, 20, 0.96)';
+          plugins.tooltip.titleColor = isLight ? '#09090b' : '#fafafa';
+          plugins.tooltip.bodyColor = isLight ? '#52525b' : '#d4d4d8';
+          plugins.tooltip.borderColor = isLight ? 'rgba(9, 9, 11, 0.14)' : 'rgba(255, 255, 255, 0.14)';
+          plugins.tooltip.borderWidth = 1;
+        }
+      }
 
-        const isLight = themeName === 'light';
-        window.Chart.defaults.color = isLight ? '#334155' : '#94a3b8';
-        window.Chart.defaults.borderColor = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(148, 163, 184, 0.14)';
+      const datasets = Array.isArray(chartInstance.data && chartInstance.data.datasets)
+        ? chartInstance.data.datasets
+        : [];
 
-        CHART_CANVAS_IDS.forEach((canvasId) => {
+      if (canvasId === 'trafficVelocityChart') {
+        const strokeColor = isLight ? '#059669' : '#34d399';
+        const fillColor = isLight ? 'rgba(5, 150, 105, 0.14)' : 'rgba(52, 211, 153, 0.16)';
+        datasets.forEach((ds) => {
+          const isBar = (ds.type || (chartInstance.config && chartInstance.config.type)) === 'bar';
+          ds.borderColor = strokeColor;
+          ds.borderWidth = isBar ? 1 : 2.2;
+          ds.backgroundColor = isBar ? strokeColor : fillColor;
+          ds.pointBackgroundColor = strokeColor;
+          ds.pointBorderColor = isLight ? '#ffffff' : '#09090b';
+        });
+      } else if (canvasId === 'cpuHeartbeatChart') {
+        const lineColor = isLight ? '#09090b' : '#fafafa';
+        const fillColor = isLight ? 'rgba(9, 9, 11, 0.08)' : 'rgba(250, 250, 250, 0.1)';
+        datasets.forEach((ds) => {
+          ds.borderColor = lineColor;
+          ds.borderWidth = 2;
+          ds.backgroundColor = fillColor;
+          ds.pointBackgroundColor = lineColor;
+          ds.pointBorderColor = isLight ? '#ffffff' : '#09090b';
+        });
+      } else if (canvasId === 'trafficHistoryChart') {
+        if (datasets[0]) {
+          datasets[0].backgroundColor = isLight ? '#059669' : '#10b981';
+          datasets[0].borderColor = isLight ? '#047857' : '#10b981';
+        }
+        if (datasets[1]) {
+          datasets[1].backgroundColor = isLight ? '#0284c7' : '#38bdf8';
+          datasets[1].borderColor = isLight ? '#0369a1' : '#38bdf8';
+        }
+      }
+    }
+
+    function ensureChartThemePluginRegistered() {
+      if (isChartPluginRegistered || typeof window.Chart === 'undefined' || typeof window.Chart.register !== 'function') {
+        return;
+      }
+      isChartPluginRegistered = true;
+      window.Chart.register({
+        id: 'xuCoreMonochromeThemePlugin',
+        beforeUpdate(chart) {
           try {
-            const canvasEl = document.getElementById(canvasId);
-            if (!canvasEl || typeof window.Chart.getChart !== 'function') return;
-            const chartInst = window.Chart.getChart(canvasEl);
-            if (!chartInst) return;
-
-            applyChartColorsInPlace(chartInst, themeName);
-            if (canvasEl.offsetParent === null || canvasEl.clientWidth <= 0) return;
-            if (shouldResize) chartInst.resize();
-            chartInst.update('none');
-          } catch (err) {}
-        });
-      }
-
-      // lepaskan kunci transisi secara aman agar tombol tidak pernah macet
-      function releaseThemeTransitionLock() {
-        isThemeTransitionRunning = false;
-        if (transitionUnlockTimer) {
-          clearTimeout(transitionUnlockTimer);
-          transitionUnlockTimer = null;
+            applyThemeToChartInstance(chart, getCurrentMonochromeTheme());
+          } catch {}
         }
-      }
+      });
+    }
 
-      // terapkan tema monokrom dan sinkronkan warna grafik pada snapshot terbaru
-      function applyMonochromeTheme(targetTheme) {
-        const resolved = targetTheme === 'light' ? 'light' : 'dark';
-        const root = document.documentElement;
-        root.setAttribute('data-theme', resolved);
-        root.classList.toggle('dark', resolved === 'dark');
-        try { localStorage.setItem('xucore_theme_pref', resolved); } catch (err) {}
-        updateProfileHubThemeLabel(resolved);
+    function syncDashboardChartsTheme(themeName, shouldResize) {
+      if (typeof window.Chart === 'undefined') return;
+      ensureChartThemePluginRegistered();
+      const isLight = themeName === 'light';
+      window.Chart.defaults.color = isLight ? '#52525b' : '#a1a1aa';
+      window.Chart.defaults.borderColor = isLight ? 'rgba(9, 9, 11, 0.08)' : 'rgba(255, 255, 255, 0.07)';
+
+      DASHBOARD_CHART_IDS.forEach((canvasId) => {
         try {
-          syncDashboardChartsTheme(resolved, false);
+          const canvasEl = document.getElementById(canvasId);
+          if (!canvasEl || typeof window.Chart.getChart !== 'function') return;
+          const chartInstance = window.Chart.getChart(canvasEl);
+          if (!chartInstance) return;
+          applyThemeToChartInstance(chartInstance, themeName);
+          if (canvasEl.offsetParent === null || canvasEl.clientWidth <= 0) return;
+          if (shouldResize) chartInstance.resize();
+          chartInstance.update('none');
         } catch {}
-      }
+      });
+    }
 
-      function bindMonochromeThemeButtons() {
-        ['themeToggleBtn', 'profileThemeToggleBtn'].forEach((btnId) => {
-          const btnEl = document.getElementById(btnId);
-          if (!btnEl || btnEl.dataset.themeBound === '1') return;
-          btnEl.dataset.themeBound = '1';
-          btnEl.removeAttribute('onclick');
-          btnEl.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            window.toggleMonochromeTheme(ev);
-          });
+    function releaseThemeTransitionLock() {
+      isThemeTransitionRunning = false;
+      if (transitionUnlockTimer) {
+        clearTimeout(transitionUnlockTimer);
+        transitionUnlockTimer = null;
+      }
+    }
+
+    function applyMonochromeTheme(requestedTheme) {
+      const resolvedTheme = requestedTheme === 'light' ? 'light' : 'dark';
+      const rootEl = document.documentElement;
+      rootEl.setAttribute('data-theme', resolvedTheme);
+      rootEl.classList.toggle('dark', resolvedTheme === 'dark');
+      try {
+        localStorage.setItem('xucore_theme_pref', resolvedTheme);
+      } catch {}
+      updateProfileThemeLabel(resolvedTheme);
+      try {
+        syncDashboardChartsTheme(resolvedTheme, false);
+      } catch {}
+    }
+
+    function syncBottomNavActiveState() {
+      const navIds = ['navTabDashboard', 'navTabManage', 'navTabGateway', 'navTabDeveloper', 'navTabProfile'];
+      navIds.forEach((id) => {
+        const btnEl = document.getElementById(id);
+        if (!btnEl) return;
+        btnEl.setAttribute('data-active', btnEl.classList.contains('accent-bg') ? 'true' : 'false');
+      });
+    }
+
+    // --- tampilkan footer hanya saat tab home aktif dan atur jarak bawah halaman lain ---
+    function syncHomeFooterVisibility() {
+      const footerEl = document.getElementById('dashboardHomeFooter');
+      const dashViewEl = document.getElementById('workspaceDashboardView');
+      const mainEl = document.querySelector('main');
+      if (!footerEl || !dashViewEl) return;
+
+      const isHomeActive = !dashViewEl.classList.contains('hidden');
+      footerEl.classList.toggle('hidden', !isHomeActive);
+      if (mainEl) {
+        mainEl.classList.toggle('xu-main-no-footer', !isHomeActive);
+      }
+    }
+
+    function bindMonochromeThemeButtons() {
+      ['themeToggleBtn', 'profileThemeToggleBtn'].forEach((btnId) => {
+        const btnEl = document.getElementById(btnId);
+        if (!btnEl || btnEl.dataset.themeBound === '1') return;
+        btnEl.dataset.themeBound = '1';
+        btnEl.removeAttribute('onclick');
+        btnEl.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          window.toggleMonochromeTheme(ev);
         });
+      });
+    }
+
+    function installMonochromeAccentGuard() {
+      window.applyAccentTheme = function applyAccentTheme(requested) {
+        applyMonochromeTheme(requested === 'light' || requested === 'dark' ? requested : getCurrentMonochromeTheme());
+      };
+    }
+
+    window.toggleMonochromeTheme = function toggleMonochromeTheme(ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      if (isThemeTransitionRunning) return;
+
+      const nextTheme = getCurrentMonochromeTheme() === 'dark' ? 'light' : 'dark';
+      const prefersReducedMotion =
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (typeof document.startViewTransition !== 'function' || prefersReducedMotion) {
+        applyMonochromeTheme(nextTheme);
+        return;
       }
 
-      function installMonochromeAccentGuard() {
-        window.applyAccentTheme = function applyAccentTheme(requested) {
-          if (requested === 'light' || requested === 'dark') {
-            applyMonochromeTheme(requested);
-            return;
-          }
-          applyMonochromeTheme(getCurrentMonochromeTheme());
-        };
-      }
+      isThemeTransitionRunning = true;
+      let hasAppliedTheme = false;
 
-      window.toggleMonochromeTheme = function toggleMonochromeTheme(ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        if (isThemeTransitionRunning) return;
+      const applyOnce = () => {
+        if (hasAppliedTheme) return;
+        hasAppliedTheme = true;
+        applyMonochromeTheme(nextTheme);
+      };
 
-        const nextTheme = getCurrentMonochromeTheme() === 'dark' ? 'light' : 'dark';
-        const prefersReducedMotion =
-          window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      transitionUnlockTimer = setTimeout(() => {
+        applyOnce();
+        releaseThemeTransitionLock();
+      }, 700);
 
-        if (typeof document.startViewTransition !== 'function' || prefersReducedMotion) {
-          applyMonochromeTheme(nextTheme);
-          return;
-        }
+      const centerX = window.innerWidth / 2;
+      const centerY = window.innerHeight / 2;
+      const endRadius = Math.hypot(centerX, centerY) + 2;
 
-        isThemeTransitionRunning = true;
-        let hasAppliedTheme = false;
-
-        const applyOnce = () => {
-          if (hasAppliedTheme) return;
-          hasAppliedTheme = true;
-          applyMonochromeTheme(nextTheme);
-        };
-
-        transitionUnlockTimer = setTimeout(() => {
+      try {
+        const transition = document.startViewTransition(() => {
           applyOnce();
-          releaseThemeTransitionLock();
-        }, 700);
+        });
 
-        const centerX = window.innerWidth / 2;
-        const centerY = window.innerHeight / 2;
-        const endRadius = Math.hypot(centerX, centerY) + 2;
-
-        try {
-          const transition = document.startViewTransition(() => {
+        transition.ready
+          .then(() => {
+            try {
+              document.documentElement.animate(
+                {
+                  clipPath: [
+                    `circle(0px at ${centerX}px ${centerY}px)`,
+                    `circle(${endRadius}px at ${centerX}px ${centerY}px)`
+                  ]
+                },
+                {
+                  duration: 500,
+                  easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+                  pseudoElement: '::view-transition-new(root)'
+                }
+              );
+            } catch {}
+          })
+          .catch(() => {
             applyOnce();
           });
 
-          transition.ready
-            .then(() => {
-              try {
-                document.documentElement.animate(
-                  {
-                    clipPath: [
-                      `circle(0px at ${centerX}px ${centerY}px)`,
-                      `circle(${endRadius}px at ${centerX}px ${centerY}px)`
-                    ]
-                  },
-                  {
-                    duration: 550,
-                    easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-                    pseudoElement: '::view-transition-new(root)'
-                  }
-                );
-              } catch (animErr) {}
-            })
-            .catch(() => {
-              applyOnce();
-            });
+        transition.finished
+          .catch(() => {})
+          .finally(() => {
+            applyOnce();
+            releaseThemeTransitionLock();
+            syncDashboardChartsTheme(nextTheme, false);
+          });
+      } catch {
+        applyOnce();
+        releaseThemeTransitionLock();
+      }
+    };
 
-          transition.finished
-            .catch(() => {})
-            .finally(() => {
-              applyOnce();
-              releaseThemeTransitionLock();
-              syncDashboardChartsTheme(nextTheme, false);
-            });
-        } catch (transErr) {
-          applyOnce();
-          releaseThemeTransitionLock();
-        }
-      };
+    installMonochromeAccentGuard();
 
+    function initThemeAndLayoutObservers() {
       installMonochromeAccentGuard();
+      ensureChartThemePluginRegistered();
+      bindMonochromeThemeButtons();
 
-      function syncBottomNavActiveState() {
-        const navIds = ['navTabDashboard', 'navTabManage', 'navTabGateway', 'navTabDeveloper', 'navTabProfile'];
-        navIds.forEach((id) => {
-          const btn = document.getElementById(id);
-          if (!btn) return;
-          btn.setAttribute('data-active', btn.classList.contains('accent-bg') ? 'true' : 'false');
-        });
+      let savedTheme = null;
+      try {
+        savedTheme = localStorage.getItem('xucore_theme_pref');
+      } catch {}
+      if (!savedTheme) {
+        savedTheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       }
 
-      function initThemeAndBottomNav() {
-        installMonochromeAccentGuard();
-        ensureChartThemePluginRegistered();
-        bindMonochromeThemeButtons();
+      applyMonochromeTheme(savedTheme);
+      syncBottomNavActiveState();
+      syncHomeFooterVisibility();
 
-        let saved = null;
-        try { saved = localStorage.getItem('xucore_theme_pref'); } catch (err) {}
-        if (!saved) {
-          saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      if (typeof MutationObserver !== 'undefined') {
+        const dashViewEl = document.getElementById('workspaceDashboardView');
+        if (dashViewEl) {
+          new MutationObserver(syncHomeFooterVisibility).observe(dashViewEl, {
+            attributes: true,
+            attributeFilter: ['class']
+          });
         }
-        applyMonochromeTheme(saved);
-        syncBottomNavActiveState();
 
-        const liveApp = document.getElementById('liveApplicationContainer');
-        if (liveApp && typeof MutationObserver !== 'undefined') {
-          const liveObserver = new MutationObserver(() => {
-            if (!liveApp.classList.contains('hidden')) {
+        const liveAppEl = document.getElementById('liveApplicationContainer');
+        if (liveAppEl) {
+          new MutationObserver(() => {
+            if (!liveAppEl.classList.contains('hidden')) {
               const activeTheme = getCurrentMonochromeTheme();
+              syncHomeFooterVisibility();
               setTimeout(() => syncDashboardChartsTheme(activeTheme, true), 120);
               setTimeout(() => syncDashboardChartsTheme(activeTheme, true), 800);
             }
+          }).observe(liveAppEl, { attributes: true, attributeFilter: ['class'] });
+        }
+
+        const bottomNavEl = document.getElementById('bottomWorkspaceNav');
+        if (bottomNavEl) {
+          new MutationObserver(syncBottomNavActiveState).observe(bottomNavEl, {
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['class']
           });
-          liveObserver.observe(liveApp, { attributes: true, attributeFilter: ['class'] });
-        }
-
-        [400, 1200, 2500].forEach((delayMs) => {
-          setTimeout(() => {
-            syncDashboardChartsTheme(getCurrentMonochromeTheme(), true);
-          }, delayMs);
-        });
-
-        const bottomNav = document.getElementById('bottomWorkspaceNav');
-        if (bottomNav && typeof MutationObserver !== 'undefined') {
-          const navObserver = new MutationObserver(syncBottomNavActiveState);
-          navObserver.observe(bottomNav, { subtree: true, attributes: true, attributeFilter: ['class'] });
         }
       }
 
-      // sinkronkan status aktif tombol bottom navigation bar
-      function syncBottomNavActiveState() {
-        const navIds = ['navTabDashboard', 'navTabManage', 'navTabGateway', 'navTabDeveloper', 'navTabProfile'];
-        navIds.forEach((id) => {
-          const btn = document.getElementById(id);
-          if (!btn) return;
-          btn.setAttribute('data-active', btn.classList.contains('accent-bg') ? 'true' : 'false');
-        });
-      }
+      [400, 1200, 2500].forEach((delayMs) => {
+        setTimeout(() => {
+          syncDashboardChartsTheme(getCurrentMonochromeTheme(), true);
+        }, delayMs);
+      });
+    }
 
-      // inisialisasi tema tersimpan dan observer tampilan grafik
-      function initThemeAndBottomNav() {
-        ensureChartThemePluginRegistered();
-
-        let saved = null;
-        try { saved = localStorage.getItem('xucore_theme_pref'); } catch (err) {}
-        if (!saved) {
-          saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-        }
-        applyMonochromeTheme(saved);
-        syncBottomNavActiveState();
-
-        const liveApp = document.getElementById('liveApplicationContainer');
-        if (liveApp && typeof MutationObserver !== 'undefined') {
-          const liveObserver = new MutationObserver(() => {
-            if (!liveApp.classList.contains('hidden')) {
-              const activeTheme = getCurrentMonochromeTheme();
-              setTimeout(() => syncDashboardChartsTheme(activeTheme, true), 120);
-              setTimeout(() => syncDashboardChartsTheme(activeTheme, true), 800);
-            }
-          });
-          liveObserver.observe(liveApp, { attributes: true, attributeFilter: ['class'] });
-        }
-
-        [400, 1200, 2500].forEach((delayMs) => {
-          setTimeout(() => {
-            syncDashboardChartsTheme(getCurrentMonochromeTheme(), true);
-          }, delayMs);
-        });
-
-        const bottomNav = document.getElementById('bottomWorkspaceNav');
-        if (bottomNav && typeof MutationObserver !== 'undefined') {
-          const navObserver = new MutationObserver(syncBottomNavActiveState);
-          navObserver.observe(bottomNav, { subtree: true, attributes: true, attributeFilter: ['class'] });
-        }
-      }
-
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initThemeAndBottomNav);
-      } else {
-        initThemeAndBottomNav();
-      }
-    })();
-  </script>
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initThemeAndLayoutObservers);
+    } else {
+      initThemeAndLayoutObservers();
+    }
+  })();
+</script>
 
   <!-- --- sinkronisasi visibilitas kontrol bot online, mode profil, dan label tema --- -->
   <script>
