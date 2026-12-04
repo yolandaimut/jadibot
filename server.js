@@ -1,1 +1,209 @@
-import e from"express";import{createServer as t}from"http";import{Server as s}from"socket.io";import o from"fs";import i from"path";import{pathToFileURL as a}from"url";import{PLUGINS_ROOT_DIR as r,SERVER_PORT as n,SESSIONS_VOLUME_ROOT as l,SYSTEM_ROOT_DIR as c,initPersistentDirectories as m}from"./core/config.js";import{reloadPersistentSessionSecret as u}from"./core/auth.js";import{initializeDefaultPlugin as p,watchPluginsDirectory as d}from"./core/plugin-manager.js";import{registerHttpRoutes as f,registerSocketHandlers as h}from"./core/socket-routes.js";import{startAutoBackupWorker as y}from"./core/auto-backup.js";import{getActiveSessionNamesSet as g,restoreExistingSessionsOnBoot as b}from"./core/session-manager.js";import{flushPendingVaultSyncOnShutdown as k,registerActiveSessionsProvider as w,restoreVaultFromSupabaseOnBoot as j,scheduleVaultExtrasSync as x,startPeriodicSessionsVaultWorker as S}from"./core/supabase-vault.js";const v=e();v.set("trust proxy",1),v.disable("x-powered-by"),v.use(e.json({limit:"20mb"})),v.use(e.urlencoded({extended:!0,limit:"20mb"}));const C=new Set(["/","/login","/dashboard","/chat","/admin","/sewa-beli-paket","/dokumentasi","/tutorial","/terms-of-service","/privacy-policy"]),E=/(axios|curl|wget|node-fetch|undici|got\/|python|requests|httpx|aiohttp|postman|insomnia|httpie|scrapy|okhttp|go-http-client|java\/|libwww|headless|puppeteer|playwright|phantomjs)/i;v.use(function(e,t,s){const o=String(e.path||"").toLowerCase(),i=o.endsWith(".html")||o.endsWith(".htm");if(!C.has(o)&&!i)return s();if(i)return t.status(403).type("text/plain").send("403 Forbidden");const a=String(e.headers["user-agent"]||"").trim(),r=String(e.headers.accept||"").toLowerCase(),n=String(e.headers["accept-language"]||"").trim(),l=String(e.headers["sec-fetch-mode"]||"").toLowerCase(),c=String(e.headers["sec-fetch-dest"]||"").toLowerCase(),m=String(e.headers["x-requested-with"]||"").trim(),u=!a||E.test(a)||!a.includes("Mozilla/"),p=!r.includes("text/html"),d="navigate"!==l||"document"!==c,f=Boolean(m);return u||p||!n||d||f?t.status(403).type("text/plain").send("403 Forbidden: Browser navigation required."):(t.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private"),t.setHeader("Pragma","no-cache"),t.setHeader("Expires","0"),s())});const I=t(v),$=new s(I,{cors:{origin:"*",methods:["GET","POST"]},transports:["websocket","polling"],allowEIO3:!0});!async function(){m(),await j(),u();const e=await async function(){const e={serialize:null,functions:{},extra:null,utils:{},store:null,socket:null,multidb:null,metadata:null,lid:null,database:null,mapping:null},t=[{key:"mapping",file:"mapping.js"},{key:"serialize",file:"serialize.js"},{key:"functions",file:"functions.js"},{key:"extra",file:"extra.js"},{key:"utils",file:"utils.js"},{key:"store",file:"store.js"},{key:"socket",file:"socket.js"},{key:"multidb",file:"multidb.js"},{key:"metadata",file:"metadata.js"},{key:"lid",file:"lid.js"},{key:"database",file:"database.js"}];for(const s of t){const t=i.join(c,s.file);if(o.existsSync(t))try{const o=await(import(`${a(t).href}?v=${Date.now()}`)),i=o.default||o;e[s.key]="extra"===s.key&&"function"==typeof i?new i:i}catch(e){console.error(`[SYSTEM WARN] Gagal memuat system/${s.file}: ${e.message}`)}}return e.extra&&"function"==typeof e.extra.registerPrototype&&e.extra.registerPrototype(),e}();if(e.multidb&&"function"==typeof e.multidb.initDatabase){if(await e.multidb.initDatabase(),"function"==typeof e.multidb.save){const t=e.multidb.save.bind(e.multidb);e.multidb.save=(...e)=>{const s=t(...e);return x(),s}}setInterval(()=>e.multidb.save(),6e4).unref()}p(),d($),f(v),h($,e),w(g),I.listen(n,"0.0.0.0",()=>{console.log(`[XU CORE] Aktif di port ${n} | Volume: ${l} | Plugins: ${r}`),b($,e),S(g),y()});let t=!1;const s=async e=>{t||(t=!0,console.log(`[XU CORE] Menerima ${e}, menyinkronkan data terakhir ke Supabase Vault...`),await k(),process.exit(0))};process.on("SIGTERM",()=>s("SIGTERM")),process.on("SIGINT",()=>s("SIGINT"))}();
+// Entry point utama xu core platform
+import express from 'express';
+import { createServer } from 'http';
+import { Server as SocketIOServer } from 'socket.io';
+import fs from 'fs';
+import path from 'path';
+import { pathToFileURL } from 'url';
+import {
+  PLUGINS_ROOT_DIR,
+  SERVER_PORT,
+  SESSIONS_VOLUME_ROOT,
+  SYSTEM_ROOT_DIR,
+  initPersistentDirectories
+} from './core/config.js';
+import { reloadPersistentSessionSecret } from './core/auth.js';
+import { initializeDefaultPlugin, watchPluginsDirectory } from './core/plugin-manager.js';
+import { registerHttpRoutes, registerSocketHandlers } from './core/socket-routes.js';
+import { startAutoBackupWorker } from './core/auto-backup.js';
+// --- impor pemulihan sesi dan penyedia daftar sesi aktif untuk whitelist vault ---
+import { getActiveSessionNamesSet, restoreExistingSessionsOnBoot } from './core/session-manager.js';
+import {
+  flushPendingVaultSyncOnShutdown,
+  registerActiveSessionsProvider,
+  restoreVaultFromSupabaseOnBoot,
+  scheduleVaultExtrasSync,
+  startPeriodicSessionsVaultWorker
+} from './core/supabase-vault.js';
+
+const app = express();
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// perbesar batas body json dan simpan rawBody untuk verifikasi hmac webhook tako
+app.use(express.json({
+  limit: '20mb',
+  verify: (req, _res, buf) => {
+    req.rawBody = buf;
+  }
+}));
+
+app.use(express.urlencoded({ extended: true, limit: '20mb' }));
+
+// Daftar rute halaman html dan pola user-agent klien otomatis
+const PROTECTED_HTML_PATHS = new Set([
+  '/',
+  '/login',
+  '/dashboard',
+  '/chat',
+  '/admin',
+  '/sewabot',
+  '/dokumentasi',
+  '/tutorial',
+  '/terms-of-service',
+  '/privacy-policy'
+]);
+
+const AUTOMATED_CLIENT_UA_REGEX = /(axios|curl|wget|node-fetch|undici|got\/|python|requests|httpx|aiohttp|postman|insomnia|httpie|scrapy|okhttp|go-http-client|java\/|libwww|headless|puppeteer|playwright|phantomjs)/i;
+
+// Middleware anti-scraping untuk memblokir axios, curl, dan fetch pada semua rute html
+function htmlAntiScrapingGuard(req, res, next) {
+  const reqPath = String(req.path || '').toLowerCase();
+  const isDirectHtmlFile = reqPath.endsWith('.html') || reqPath.endsWith('.htm');
+  const isHtmlPageRoute = PROTECTED_HTML_PATHS.has(reqPath) || isDirectHtmlFile;
+
+  if (!isHtmlPageRoute) return next();
+
+  // Blokir akses langsung ke file .html agar tidak bisa bypass middleware rute
+  if (isDirectHtmlFile) {
+    return res.status(403).type('text/plain').send('403 Forbidden');
+  }
+
+  const userAgent = String(req.headers['user-agent'] || '').trim();
+  const acceptHeader = String(req.headers['accept'] || '').toLowerCase();
+  const acceptLang = String(req.headers['accept-language'] || '').trim();
+  const secFetchMode = String(req.headers['sec-fetch-mode'] || '').toLowerCase();
+  const secFetchDest = String(req.headers['sec-fetch-dest'] || '').toLowerCase();
+  const requestedWith = String(req.headers['x-requested-with'] || '').trim();
+
+  const isAutomatedUa = !userAgent || AUTOMATED_CLIENT_UA_REGEX.test(userAgent) || !userAgent.includes('Mozilla/');
+  const isMissingHtmlAccept = !acceptHeader.includes('text/html');
+  const isInvalidFetchHeaders = secFetchMode !== 'navigate' || secFetchDest !== 'document';
+  const isAjaxRequest = Boolean(requestedWith);
+
+  if (isAutomatedUa || isMissingHtmlAccept || !acceptLang || isInvalidFetchHeaders || isAjaxRequest) {
+    return res.status(403).type('text/plain').send('403 Forbidden: Browser navigation required.');
+  }
+
+  // Cegah browser menyimpan cache halaman html setelah logout
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  return next();
+}
+
+app.use(htmlAntiScrapingGuard);
+
+const httpServer = createServer(app);
+const io = new SocketIOServer(httpServer, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST']
+  },
+  transports: ['websocket', 'polling'],
+  allowEIO3: true
+});
+
+// Muat seluruh modul sistem xu core dari folder system/
+async function loadSystemCoreModules() {
+  const loadedModules = {
+    serialize: null,
+    functions: {},
+    extra: null,
+    utils: {},
+    store: null,
+    socket: null,
+    multidb: null,
+    metadata: null,
+    lid: null,
+    database: null,
+    mapping: null
+  };
+
+  const moduleSpecs = [
+    { key: 'mapping', file: 'mapping.js' },
+    { key: 'serialize', file: 'serialize.js' },
+    { key: 'functions', file: 'functions.js' },
+    { key: 'extra', file: 'extra.js' },
+    { key: 'utils', file: 'utils.js' },
+    { key: 'store', file: 'store.js' },
+    { key: 'socket', file: 'socket.js' },
+    { key: 'multidb', file: 'multidb.js' },
+    { key: 'metadata', file: 'metadata.js' },
+    { key: 'lid', file: 'lid.js' },
+    { key: 'database', file: 'database.js' }
+  ];
+
+  for (const spec of moduleSpecs) {
+    const targetPath = path.join(SYSTEM_ROOT_DIR, spec.file);
+    if (!fs.existsSync(targetPath)) continue;
+
+    try {
+      const imported = await import(`${pathToFileURL(targetPath).href}?v=${Date.now()}`);
+      const exported = imported.default || imported;
+      loadedModules[spec.key] = spec.key === 'extra' && typeof exported === 'function' ? new exported() : exported;
+    } catch (loadError) {
+      console.error(`[SYSTEM WARN] Gagal memuat system/${spec.file}: ${loadError.message}`);
+    }
+  }
+
+  if (loadedModules.extra && typeof loadedModules.extra.registerPrototype === 'function') {
+    loadedModules.extra.registerPrototype();
+  }
+
+  return loadedModules;
+}
+
+// Jalankan bootstrap xu core beserta auto-restore vault, hook multidb, dan graceful shutdown
+async function bootstrap() {
+  initPersistentDirectories();
+  await restoreVaultFromSupabaseOnBoot();
+  reloadPersistentSessionSecret();
+
+  const coreModules = await loadSystemCoreModules();
+
+  if (coreModules.multidb && typeof coreModules.multidb.initDatabase === 'function') {
+    await coreModules.multidb.initDatabase();
+
+    // Bungkus multidb.save agar setiap penyimpanan otomatis memicu tier 3 vault sync
+    if (typeof coreModules.multidb.save === 'function') {
+      const originalMultidbSave = coreModules.multidb.save.bind(coreModules.multidb);
+      coreModules.multidb.save = (...saveArgs) => {
+        const result = originalMultidbSave(...saveArgs);
+        scheduleVaultExtrasSync();
+        return result;
+      };
+    }
+
+    setInterval(() => coreModules.multidb.save(), 60000).unref();
+  }
+
+  initializeDefaultPlugin();
+  watchPluginsDirectory(io);
+  registerHttpRoutes(app);
+  registerSocketHandlers(io, coreModules);
+  // --- daftarkan whitelist sesi aktif dan mulai worker backup sesi terenkripsi setiap 3 jam ---
+  registerActiveSessionsProvider(getActiveSessionNamesSet);
+
+  httpServer.listen(SERVER_PORT, '0.0.0.0', () => {
+    console.log(`[XU CORE] Aktif di port ${SERVER_PORT} | Volume: ${SESSIONS_VOLUME_ROOT} | Plugins: ${PLUGINS_ROOT_DIR}`);
+    restoreExistingSessionsOnBoot(io, coreModules);
+    startPeriodicSessionsVaultWorker(getActiveSessionNamesSet);
+    startAutoBackupWorker();
+  });
+
+  // Pastikan seluruh perubahan terakhir terkirim ke supabase sebelum proses berhenti
+  let isShuttingDown = false;
+  const handleGracefulShutdown = async (signalName) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`[XU CORE] Menerima ${signalName}, menyinkronkan data terakhir ke Supabase Vault...`);
+    await flushPendingVaultSyncOnShutdown();
+    process.exit(0);
+  };
+
+  process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => handleGracefulShutdown('SIGINT'));
+}
+
+bootstrap();
