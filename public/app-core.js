@@ -4728,7 +4728,94 @@ async function clearAllLocalChatAndMediaCaches() {
   }
 }
 
-// simpan snapshot ringkas ruang chat & preferensi beranda terisolasi per akun userId
+
+// masa simpan cache chat di browser selama 24 jam penuh
+const CHAT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+// menyaring daftar pesan yang masih berusia di bawah 24 jam
+function pruneExpiredMessages24h(messagesList = [], nowMs = Date.now()) {
+  if (!Array.isArray(messagesList)) return [];
+  const cutoffMs = nowMs - CHAT_CACHE_TTL_MS;
+  return messagesList.filter((msg) => {
+    const ts = Number(msg?.timestamp || msg?.cachedAt || 0);
+    return ts > 0 && ts >= cutoffMs;
+  });
+}
+
+// menggabungkan inbox wa server dengan cache 24 jam browser tanpa membangkitkan chat yang dihapus manual
+function mergeWaInboxWithLocalCache(serverList = [], localList = [], hiddenMap = {}) {
+  const nowMs = Date.now();
+  const cutoffMs = nowMs - CHAT_CACHE_TTL_MS;
+  const mergedMap = new Map();
+
+  const ingestChats = (sourceList, isFromServer) => {
+    if (!Array.isArray(sourceList)) return;
+    for (const chat of sourceList) {
+      const jid = String(chat?.jid || '').trim();
+      if (!jid) continue;
+
+      const hiddenAtMs = Number(hiddenMap?.[jid] || 0);
+      const existing = mergedMap.get(jid) || {
+        jid,
+        name: chat.name || jid.split('@')[0],
+        isGroup: Boolean(chat.isGroup || jid.endsWith('@g.us')),
+        lastMessage: chat.lastMessage || '',
+        lastTimestamp: 0,
+        unreadCount: 0,
+        messages: []
+      };
+
+      if (chat.name && chat.name !== jid.split('@')[0]) {
+        existing.name = chat.name;
+      }
+
+      const incomingMsgs = Array.isArray(chat.messages) ? chat.messages : [];
+      const dedupeMap = new Map();
+
+      for (const msg of [...existing.messages, ...incomingMsgs]) {
+        const ts = Number(msg?.timestamp || 0);
+        if (ts < cutoffMs || (hiddenAtMs > 0 && ts <= hiddenAtMs)) continue;
+        const msgKey = msg.id || `${ts}:${Boolean(msg.fromMe)}:${msg.text || ''}:${msg.mediaUrl || ''}`;
+        dedupeMap.set(msgKey, msg);
+      }
+
+      const sortedMsgs = Array.from(dedupeMap.values())
+        .sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0))
+        .slice(-40);
+
+      if (sortedMsgs.length === 0) continue;
+
+      const latestMsg = sortedMsgs[sortedMsgs.length - 1];
+      const fallbackMap = {
+        image: '[Foto]',
+        video: '[Video]',
+        sticker: '[Stiker]',
+        audio: '[Audio]',
+        document: '[Dokumen]',
+        location: '[Lokasi]',
+        contact: '[Kontak]'
+      };
+      existing.messages = sortedMsgs;
+      existing.lastMessage = latestMsg.text || fallbackMap[latestMsg.type] || chat.lastMessage || '[Pesan]';
+      existing.lastTimestamp = Number(latestMsg.timestamp || chat.lastTimestamp || 0);
+      existing.unreadCount = isFromServer
+        ? Math.max(Number(chat.unreadCount || 0), existing.unreadCount)
+        : Number(chat.unreadCount || existing.unreadCount || 0);
+
+      mergedMap.set(jid, existing);
+    }
+  };
+
+  ingestChats(localList, false);
+  ingestChats(serverList, true);
+
+  return Array.from(mergedMap.values())
+    .filter((chat) => Number(chat.lastTimestamp || 0) >= cutoffMs)
+    .sort((a, b) => Number(b.lastTimestamp || 0) - Number(a.lastTimestamp || 0))
+    .slice(0, MAX_CACHED_WA_CHATS);
+}
+
+// menyimpan seluruh cache ruang chat yang berusia di bawah 24 jam per akun ke browser
 function persistChatLocalCaches() {
   const activeUid = String(currentGoogleUserId || '').trim();
   if (!activeUid) return;
@@ -4737,9 +4824,12 @@ function persistChatLocalCaches() {
     localStorage.setItem(LAST_CHAT_CACHE_USER_KEY, activeUid);
   } catch {}
 
+  const validCommunityMsgs = pruneExpiredMessages24h(communityMessagesCache).slice(-MAX_CACHED_COMMUNITY_MSGS);
+  const validWaChats = mergeWaInboxWithLocalCache(waLiveInboxCache, [], hiddenWaChatsMapCache);
+
   safeSetLocalStorageJson(
     getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.community, activeUid),
-    (Array.isArray(communityMessagesCache) ? communityMessagesCache : []).slice(-MAX_CACHED_COMMUNITY_MSGS)
+    validCommunityMsgs
   );
   safeSetLocalStorageJson(
     getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.pinned, activeUid),
@@ -4755,12 +4845,7 @@ function persistChatLocalCaches() {
   );
   safeSetLocalStorageJson(
     getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.waInbox, activeUid),
-    Array.isArray(waLiveInboxCache)
-      ? waLiveInboxCache.slice(0, MAX_CACHED_WA_CHATS).map((chatItem) => ({
-          ...chatItem,
-          messages: Array.isArray(chatItem.messages) ? chatItem.messages.slice(-40) : []
-        }))
-      : []
+    validWaChats
   );
   safeSetLocalStorageJson(
     getScopedChatCacheKey('xu_core_chat_home_prefs_v1', activeUid),
@@ -4769,6 +4854,81 @@ function persistChatLocalCaches() {
       hiddenWaChats: hiddenWaChatsMapCache && typeof hiddenWaChatsMapCache === 'object' ? hiddenWaChatsMapCache : {}
     }
   );
+}
+
+// memulihkan cache chat 24 jam dari penyimpanan browser saat halaman dimuat
+function hydrateChatStateFromLocalStorage() {
+  let candidateUid = String(currentGoogleUserId || '').trim();
+  if (!candidateUid) {
+    try {
+      candidateUid = String(localStorage.getItem(LAST_CHAT_CACHE_USER_KEY) || '').trim();
+    } catch {
+      candidateUid = '';
+    }
+  }
+  if (!candidateUid) return;
+
+  if (!currentGoogleUserId) {
+    currentGoogleUserId = candidateUid;
+  }
+
+  const cachedHomePrefs = safeReadLocalStorageJson(getScopedChatCacheKey('xu_core_chat_home_prefs_v1', candidateUid), null);
+  if (cachedHomePrefs && typeof cachedHomePrefs === 'object') {
+    if (Array.isArray(cachedHomePrefs.pinnedHomeChats) && pinnedHomeChatsCache.length === 0) {
+      pinnedHomeChatsCache = cachedHomePrefs.pinnedHomeChats;
+    }
+    if (cachedHomePrefs.hiddenWaChats && typeof cachedHomePrefs.hiddenWaChats === 'object') {
+      hiddenWaChatsMapCache = cachedHomePrefs.hiddenWaChats;
+    }
+  }
+
+  const cachedCommunity = pruneExpiredMessages24h(
+    safeReadLocalStorageJson(getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.community, candidateUid), [])
+  );
+  const cachedPinned = safeReadLocalStorageJson(getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.pinned, candidateUid), []);
+  const cachedMembers = safeReadLocalStorageJson(getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.members, candidateUid), []);
+  const cachedDmRooms = safeReadLocalStorageJson(getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.dmRooms, candidateUid), []);
+  const cachedWaInbox = mergeWaInboxWithLocalCache(
+    safeReadLocalStorageJson(getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.waInbox, candidateUid), []),
+    [],
+    hiddenWaChatsMapCache
+  );
+
+  let hasAnyCachedData = false;
+  if (cachedCommunity.length > 0 && communityMessagesCache.length === 0) {
+    communityMessagesCache = cachedCommunity;
+    hasAnyCachedData = true;
+  }
+  if (Array.isArray(cachedPinned) && cachedPinned.length > 0 && communityPinnedCache.length === 0) {
+    communityPinnedCache = cachedPinned;
+  }
+  if (Array.isArray(cachedMembers) && cachedMembers.length > 0 && communityMembersCache.length === 0) {
+    communityMembersCache = cachedMembers;
+    hasAnyCachedData = true;
+  }
+  if (Array.isArray(cachedDmRooms) && cachedDmRooms.length > 0 && dmRoomsListCache.length === 0) {
+    dmRoomsListCache = cachedDmRooms;
+    hasAnyCachedData = true;
+  }
+  if (cachedWaInbox.length > 0 && waLiveInboxCache.length === 0) {
+    waLiveInboxCache = cachedWaInbox;
+    hasAnyCachedData = true;
+  }
+
+  if (chatOfflineFallbackTimer) {
+    clearTimeout(chatOfflineFallbackTimer);
+    chatOfflineFallbackTimer = null;
+  }
+  if (hasAnyCachedData) {
+    chatOfflineFallbackTimer = setTimeout(() => {
+      if (hasChatHomeServerReady) return;
+      isChatHomeHydratedOnce = true;
+      renderCommunityMembersDrawer();
+      renderChatHomeView(true);
+      const listEl = getEl('chatHomeActiveList');
+      if (listEl) listEl.classList.add('xu-content-reveal');
+    }, 1800);
+  }
 }
 
 // baca & tulis riwayat dm per peer terisolasi untuk akun aktif
@@ -4794,75 +4954,6 @@ function saveCachedDmMessages(peerUserId, messagesList) {
     .slice(0, MAX_CACHED_DM_ROOMS);
 
   safeSetLocalStorageJson(scopedKey, Object.fromEntries(sortedEntries));
-}
-
-// muat cache chat ke memori tanpa menimpa skeleton sebelum payload server siap
-function hydrateChatStateFromLocalStorage() {
-  let candidateUid = String(currentGoogleUserId || '').trim();
-  if (!candidateUid) {
-    try {
-      candidateUid = String(localStorage.getItem(LAST_CHAT_CACHE_USER_KEY) || '').trim();
-    } catch {
-      candidateUid = '';
-    }
-  }
-  if (!candidateUid) return;
-
-  if (!currentGoogleUserId) {
-    currentGoogleUserId = candidateUid;
-  }
-
-  const cachedCommunity = safeReadLocalStorageJson(getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.community, candidateUid), []);
-  const cachedPinned = safeReadLocalStorageJson(getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.pinned, candidateUid), []);
-  const cachedMembers = safeReadLocalStorageJson(getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.members, candidateUid), []);
-  const cachedDmRooms = safeReadLocalStorageJson(getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.dmRooms, candidateUid), []);
-  const cachedWaInbox = safeReadLocalStorageJson(getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.waInbox, candidateUid), []);
-  const cachedHomePrefs = safeReadLocalStorageJson(getScopedChatCacheKey('xu_core_chat_home_prefs_v1', candidateUid), null);
-
-  let hasAnyCachedData = false;
-  if (Array.isArray(cachedCommunity) && cachedCommunity.length > 0 && communityMessagesCache.length === 0) {
-    communityMessagesCache = cachedCommunity;
-    hasAnyCachedData = true;
-  }
-  if (Array.isArray(cachedPinned) && cachedPinned.length > 0 && communityPinnedCache.length === 0) {
-    communityPinnedCache = cachedPinned;
-  }
-  if (Array.isArray(cachedMembers) && cachedMembers.length > 0 && communityMembersCache.length === 0) {
-    communityMembersCache = cachedMembers;
-    hasAnyCachedData = true;
-  }
-  if (Array.isArray(cachedDmRooms) && cachedDmRooms.length > 0 && dmRoomsListCache.length === 0) {
-    dmRoomsListCache = cachedDmRooms;
-    hasAnyCachedData = true;
-  }
-  if (Array.isArray(cachedWaInbox) && cachedWaInbox.length > 0 && waLiveInboxCache.length === 0) {
-    waLiveInboxCache = cachedWaInbox;
-    hasAnyCachedData = true;
-  }
-  if (cachedHomePrefs && typeof cachedHomePrefs === 'object') {
-    if (Array.isArray(cachedHomePrefs.pinnedHomeChats) && pinnedHomeChatsCache.length === 0) {
-      pinnedHomeChatsCache = cachedHomePrefs.pinnedHomeChats;
-    }
-    if (cachedHomePrefs.hiddenWaChats && typeof cachedHomePrefs.hiddenWaChats === 'object') {
-      hiddenWaChatsMapCache = cachedHomePrefs.hiddenWaChats;
-    }
-  }
-
-  // tampilkan cache lokal hanya sebagai cadangan jika server lambat atau sedang offline
-  if (chatOfflineFallbackTimer) {
-    clearTimeout(chatOfflineFallbackTimer);
-    chatOfflineFallbackTimer = null;
-  }
-  if (hasAnyCachedData) {
-    chatOfflineFallbackTimer = setTimeout(() => {
-      if (hasChatHomeServerReady) return;
-      isChatHomeHydratedOnce = true;
-      renderCommunityMembersDrawer();
-      renderChatHomeView(true);
-      const listEl = getEl('chatHomeActiveList');
-      if (listEl) listEl.classList.add('xu-content-reveal');
-    }, 1800);
-  }
 }
 
 // buka koneksi indexeddb untuk penyimpanan poster thumbnail video
@@ -5310,10 +5401,17 @@ function renderCommunityStickerGrid() {
   gridEl.innerHTML = `${createTileHtml}${stickerTilesHtml}`;
 }
 
-// kirim stiker ke ruang aktif (community atau dm xu core) beserta efek audio kirim
+// mengirim stiker ke ruang community, dm xu core, atau bot whatsapp
 function sendCommunityStickerMessage(stickerUrl) {
   if (!stickerUrl) return;
-  if (activeChatRoomType === 'dm' && activeChatRoomTargetId) {
+  if (activeChatRoomType === 'wa' && activeChatRoomTargetId) {
+    socketClient.emit('inbox:reply', {
+      chatJid: activeChatRoomTargetId,
+      type: 'sticker',
+      mediaUrl: stickerUrl,
+      message: ''
+    });
+  } else if (activeChatRoomType === 'dm' && activeChatRoomTargetId) {
     socketClient.emit('dm:send', {
       peerUserId: activeChatRoomTargetId,
       type: 'sticker',
@@ -5513,7 +5611,7 @@ function triggerChatMediaUpload(mediaType) {
   }
 }
 
-// unggah foto atau video beserta poster thumbnail permanen ke supabase storage
+// mengunggah foto atau video lalu mengirimkannya ke community, dm, atau bot whatsapp
 async function handleChatMediaFileSelected(event, mediaType) {
   const fileObj = event?.target?.files?.[0];
   if (!fileObj) return;
@@ -5576,7 +5674,15 @@ async function handleChatMediaFileSelected(event, mediaType) {
       replyTo: activeCommunityReplyTarget
     };
 
-    if (activeChatRoomType === 'dm' && activeChatRoomTargetId) {
+    if (activeChatRoomType === 'wa' && activeChatRoomTargetId) {
+      socketClient.emit('inbox:reply', {
+        chatJid: activeChatRoomTargetId,
+        type: messagePayload.type,
+        mediaUrl: messagePayload.mediaUrl,
+        posterUrl: messagePayload.posterUrl,
+        message: messagePayload.text
+      });
+    } else if (activeChatRoomType === 'dm' && activeChatRoomTargetId) {
       socketClient.emit('dm:send', { peerUserId: activeChatRoomTargetId, ...messagePayload });
     } else {
       socketClient.emit('community:message:send', messagePayload);
@@ -6471,7 +6577,7 @@ function backToChatHomeView() {
   renderChatHomeView();
 }
 
-// buka ruang chat instan dari cache tanpa loader berlebih
+// membuka ruang chat aktif dengan dukungan lampiran media pada room wa dan pelacakan dilihat
 function openUnifiedChatRoom(roomType, targetId = '') {
   activeChatRoomType = roomType;
   activeChatRoomTargetId = targetId;
@@ -6497,8 +6603,8 @@ function openUnifiedChatRoom(roomType, targetId = '') {
   const inputEl = getEl('communityMessageInput');
 
   getEl('roomMembersDrawerBtn')?.classList.toggle('hidden', !isCommunity);
-  getEl('roomAttachBtn')?.classList.toggle('hidden', isWa);
-  getEl('roomStickerShortcutBtn')?.classList.toggle('hidden', isWa);
+  getEl('roomAttachBtn')?.classList.remove('hidden');
+  getEl('roomStickerShortcutBtn')?.classList.remove('hidden');
 
   if (isCommunity) {
     avatarEl?.classList.add('hidden');
@@ -6515,6 +6621,7 @@ function openUnifiedChatRoom(roomType, targetId = '') {
     if (communityMessagesCache.length > 0) {
       getEl('chatRoomLoadingOverlay')?.classList.add('hidden');
       renderCommunityMessagesTimeline(true);
+      emitVisibleCommunityViews();
       requestAnimationFrame(() => forceScrollChatToBottomInstant());
     } else {
       showChatRoomLoader('Memuat chat...');
@@ -6546,7 +6653,7 @@ function openUnifiedChatRoom(roomType, targetId = '') {
     if (subEl) subEl.textContent = peerMember.isOnline ? 'Online • Chat Pribadi Xu Core' : 'Offline • Chat Pribadi Xu Core';
     if (inputEl) inputEl.placeholder = `Kirim pesan ke ${peerName}...`;
 
-    const cachedDmMsgs = readCachedDmMessages(targetId);
+    const cachedDmMsgs = pruneExpiredMessages24h(readCachedDmMessages(targetId));
     if (cachedDmMsgs.length > 0) {
       activeDmMessagesCache = cachedDmMsgs;
       getEl('chatRoomLoadingOverlay')?.classList.add('hidden');
@@ -6572,6 +6679,10 @@ function openUnifiedChatRoom(roomType, targetId = '') {
   if (isWa) {
     activeWaInboxJid = targetId;
     const waChat = waLiveInboxCache.find((chat) => chat.jid === targetId);
+    if (waChat && waChat.unreadCount > 0) {
+      waChat.unreadCount = 0;
+      persistChatLocalCaches();
+    }
     const isGroupWa = Boolean(waChat?.isGroup || String(targetId).endsWith('@g.us'));
     const chatTitle = waChat?.name || String(targetId).split('@')[0];
 
@@ -6587,11 +6698,11 @@ function openUnifiedChatRoom(roomType, targetId = '') {
         : 'inline-flex items-center px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono-code text-[9px] font-bold uppercase shrink-0';
     }
     if (subEl) subEl.textContent = formatCleanWhatsappSubtitle(targetId);
-    if (inputEl) inputEl.placeholder = isGroupWa ? 'Kirim pesan ke grup WhatsApp via Bot...' : 'Balas pesan WhatsApp via Bot...';
+    if (inputEl) inputEl.placeholder = isGroupWa ? 'Kirim pesan atau media ke grup WA...' : 'Balas pesan atau media ke WhatsApp...';
 
     socketClient.emit('inbox:read', { chatJid: targetId });
     getEl('chatRoomLoadingOverlay')?.classList.add('hidden');
-    renderActiveWaRoomTimeline(true);
+    renderActiveWaRoomTimeline(true, true);
     requestAnimationFrame(() => forceScrollChatToBottomInstant());
   }
 }
@@ -6836,16 +6947,16 @@ function renderChatHomeView(forceRender = false) {
   }
 }
 
-// render ruang chat whatsapp bot dengan diff signature agar tidak berkedip saat pembaruan
+// merender linimasa chat bot whatsapp dengan dukungan teks, foto, video, stiker, audio, dan dokumen
 function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = false) {
   const viewport = getEl('communityMessagesContainer');
   if (!viewport || activeChatRoomType !== 'wa') return;
 
   const activeChat = waLiveInboxCache.find((chat) => chat.jid === activeChatRoomTargetId);
-  const rawMsgs = Array.isArray(activeChat?.messages) ? activeChat.messages : [];
+  const rawMsgs = pruneExpiredMessages24h(Array.isArray(activeChat?.messages) ? activeChat.messages : []);
   const msgs = activeInChatSearchQuery
     ? rawMsgs.filter((msg) => {
-        const hay = `${msg.senderName || ''} ${msg.text || ''}`.toLowerCase();
+        const hay = `${msg.senderName || ''} ${msg.text || ''} ${msg.type || ''} ${msg.fileName || ''}`.toLowerCase();
         return hay.includes(activeInChatSearchQuery);
       })
     : rawMsgs;
@@ -6858,7 +6969,7 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
   const nextWaSignature = JSON.stringify({
     jid: activeChatRoomTargetId,
     q: activeInChatSearchQuery,
-    m: msgs.map((msg) => [msg.id || msg.timestamp, msg.fromMe, msg.text])
+    m: msgs.map((msg) => [msg.id || msg.timestamp, msg.fromMe, msg.type || 'text', msg.text || '', msg.mediaUrl || ''])
   });
 
   if (!forceRender && nextWaSignature === lastWaTimelineRenderSignature && viewport.childElementCount > 0) {
@@ -6878,155 +6989,113 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
   viewport.innerHTML = msgs.map((msg) => {
     const isMine = Boolean(msg.fromMe);
     const senderName = msg.senderName || (isMine ? 'Bot WA' : 'User WA');
+    const senderAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(senderName)}&background=${isMine ? '064e3b' : '0f172a'}&color=6ee7b7`;
+    const timeLabel = formatWibTimeOnly(msg.timestamp);
     const currentSenderKey = `${isMine ? 'me' : 'other'}:${senderName}`;
     const isGrouped = currentSenderKey === prevSenderKey;
     prevSenderKey = currentSenderKey;
 
+    const msgType = String(msg.type || 'text').toLowerCase();
+    const isMediaOnlyCard = (msgType === 'image' || msgType === 'video') && Boolean(msg.mediaUrl);
+    let bodyContentHtml = '';
+
+    if (msgType === 'sticker' && msg.mediaUrl) {
+      bodyContentHtml = `
+        <div class="py-0.5">
+          <img src="${escapeHtmlString(msg.mediaUrl)}" data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" alt="Stiker" decoding="async" onclick="openStickerFavoriteSheet(this.dataset.mediaUrl, this.dataset.senderName, event)" class="w-28 h-28 sm:w-32 sm:h-32 object-contain rounded-xl select-none cursor-pointer hover:scale-105 active:scale-95 transition-transform drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]" />
+        </div>
+      `;
+    } else if (msgType === 'image' && msg.mediaUrl) {
+      bodyContentHtml = `
+        <div class="space-y-1">
+          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('image', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative max-w-[230px] sm:max-w-[260px] rounded-2xl overflow-hidden bg-slate-900 border border-slate-800/90 cursor-zoom-in shadow-lg">
+            <img src="${escapeHtmlString(msg.mediaUrl)}" alt="Foto" decoding="async" class="w-full max-h-72 object-cover block" />
+          </div>
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+        </div>
+      `;
+    } else if (msgType === 'video' && msg.mediaUrl) {
+      const resolvedVideoPoster = String(msg.posterUrl || '').trim() || videoPosterMemoryMap.get(msg.mediaUrl) || '';
+      const posterImgHtml = resolvedVideoPoster
+        ? `<img src="${escapeHtmlString(resolvedVideoPoster)}" alt="Video" decoding="async" class="w-full max-h-72 min-h-[160px] object-cover block" />`
+        : `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-video-poster-src="${escapeHtmlString(msg.mediaUrl)}" alt="Video" decoding="async" class="w-full aspect-[4/3] min-h-[160px] max-h-72 object-cover block opacity-0 transition-opacity duration-200" />`;
+
+      bodyContentHtml = `
+        <div class="space-y-1">
+          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('video', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative w-[230px] sm:w-[260px] rounded-2xl overflow-hidden bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800/90 cursor-pointer group/vid shadow-lg">
+            ${posterImgHtml}
+            <div class="absolute inset-0 bg-black/25 group-hover/vid:bg-black/35 flex items-center justify-center transition-colors">
+              <span class="w-12 h-12 rounded-full bg-black/65 backdrop-blur-md border border-white/25 text-white flex items-center justify-center shadow-xl group-hover/vid:scale-110 transition-transform">
+                <svg class="w-5 h-5 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              </span>
+            </div>
+          </div>
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+        </div>
+      `;
+    } else if (msgType === 'audio' && msg.mediaUrl) {
+      bodyContentHtml = `<audio src="${escapeHtmlString(msg.mediaUrl)}" controls preload="metadata" class="w-52 max-w-full h-9"></audio>`;
+    } else if (msgType === 'document' && msg.mediaUrl) {
+      bodyContentHtml = `
+        <div class="space-y-1">
+          <a href="${escapeHtmlString(msg.mediaUrl)}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-slate-700/80 text-xs font-mono-code text-sky-300 hover:text-sky-200">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+            <span class="truncate max-w-[180px]">${escapeHtmlString(msg.fileName || 'Dokumen')}</span>
+          </a>
+          ${msg.text ? `<p class="emoji-ios text-[13px] leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+        </div>
+      `;
+    } else {
+      const fallbackText = msg.text || `[${msgType.toUpperCase()}]`;
+      bodyContentHtml = `<p class="emoji-ios text-[13px] leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${formatTextWithAppleEmojis(fallbackText)}</p>`;
+    }
+
+    const bubbleClass = msgType === 'sticker' || isMediaOnlyCard
+      ? 'bg-transparent p-0'
+      : (isMine
+        ? 'bg-emerald-500/20 border border-emerald-500/35 text-slate-100 rounded-tr-sm px-3 py-1.5'
+        : 'bg-slate-900/95 border border-slate-800 text-slate-200 rounded-tl-sm px-3 py-1.5');
+
     return `
       <div class="flex ${isMine ? 'justify-end' : 'justify-start'} ${isGrouped ? 'mt-0.5' : 'mt-2.5'}">
-        <div class="max-w-[78%] sm:max-w-[65%] w-fit rounded-2xl px-3 py-1.5 text-xs ${isMine ? 'bg-emerald-500/20 border border-emerald-500/35 text-slate-100 rounded-tr-sm' : 'bg-slate-900/95 border border-slate-800 text-slate-200 rounded-tl-sm'}">
-          ${!isGrouped ? `<p class="text-[10px] font-bold mb-0.5 ${isMine ? 'text-emerald-300' : 'text-sky-300'}">${escapeHtmlString(senderName)}</p>` : ''}
-          <p class="emoji-ios text-[13px] leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${formatTextWithAppleEmojis(msg.text || '')}</p>
-          <p class="text-[9px] font-mono-code text-slate-400 text-right mt-0.5">${escapeHtmlString(formatWibTimeOnly(msg.timestamp))}</p>
+        <div class="max-w-[78%] sm:max-w-[65%] w-fit rounded-2xl text-xs ${bubbleClass}">
+          ${!isGrouped ? `<p class="text-[10px] font-bold mb-1 ${isMine ? 'text-emerald-300 text-right' : 'text-sky-300'} ${isMediaOnlyCard || msgType === 'sticker' ? 'px-1' : ''}">${escapeHtmlString(senderName)}</p>` : ''}
+          ${bodyContentHtml}
+          <p class="text-[9px] font-mono-code text-slate-400 text-right mt-1 ${isMediaOnlyCard || msgType === 'sticker' ? 'px-1' : ''}">${escapeHtmlString(timeLabel)}</p>
         </div>
       </div>
     `;
   }).join('');
+
+  hydrateMissingVideoPosters(viewport);
+  attachRoomMediaScrollSettlers(viewport, shouldScrollBottom);
 
   if (shouldScrollBottom) {
     requestAnimationFrame(() => forceScrollChatToBottomInstant());
   }
 }
 
-// modul efek audio singkat kirim & terima pesan berbasis web audio api
-let chatAudioContextInstance = null;
-let lastIncomingSoundAtMs = 0;
+// mengirim daftar id pesan komunitas yang belum ditandai dilihat oleh akun ini
+function emitVisibleCommunityViews() {
+  if (activeChatRoomType !== 'community' || !currentGoogleUserId) return;
+  const unseenIds = [];
 
-function ensureChatAudioContextReady() {
-  const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtxClass) return null;
-  if (!chatAudioContextInstance) {
-    chatAudioContextInstance = new AudioCtxClass();
-  }
-  if (chatAudioContextInstance.state === 'suspended') {
-    chatAudioContextInstance.resume().catch(() => {});
-  }
-  return chatAudioContextInstance;
-}
-
-// buka kunci audio browser mobile pada interaksi pertama pengguna
-(function bindChatAudioUnlockListeners() {
-  const unlockOnce = () => {
-    ensureChatAudioContextReady();
-    window.removeEventListener('pointerdown', unlockOnce);
-    window.removeEventListener('keydown', unlockOnce);
-  };
-  window.addEventListener('pointerdown', unlockOnce, { passive: true });
-  window.addEventListener('keydown', unlockOnce, { passive: true });
-})();
-
-function playChatNotificationSound(soundType = 'receive') {
-  try {
-    if (localStorage.getItem('xu_core_chat_sound_muted') === '1') return;
-  } catch {}
-
-  const nowMs = Date.now();
-  if (soundType === 'receive') {
-    if (nowMs - lastIncomingSoundAtMs < 450) return;
-    lastIncomingSoundAtMs = nowMs;
+  for (const msg of communityMessagesCache) {
+    if (!msg?.id) continue;
+    const viewers = Array.isArray(msg.viewedBy) ? msg.viewedBy : [];
+    if (!viewers.includes(currentGoogleUserId)) {
+      unseenIds.push(msg.id);
+      msg.viewedBy = [...viewers, currentGoogleUserId];
+      msg.viewCount = msg.viewedBy.length;
+    }
   }
 
-  const audioCtx = ensureChatAudioContextReady();
-  if (!audioCtx || audioCtx.state !== 'running') return;
-
-  const startAt = audioCtx.currentTime;
-
-  if (soundType === 'send') {
-    // efek soft pop naik singkat ala whatsapp/imessage
-    const osc = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(380, startAt);
-    osc.frequency.exponentialRampToValueAtTime(760, startAt + 0.055);
-
-    gainNode.gain.setValueAtTime(0.0001, startAt);
-    gainNode.gain.linearRampToValueAtTime(0.13, startAt + 0.008);
-    gainNode.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.075);
-
-    osc.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-    osc.start(startAt);
-    osc.stop(startAt + 0.08);
-    return;
-  }
-
-  // efek soft double-chime dua nada harmonis untuk pesan masuk
-  const notes = [
-    { freq: 659.25, delay: 0, duration: 0.095, peak: 0.11 },
-    { freq: 880.0, delay: 0.075, duration: 0.15, peak: 0.1 }
-  ];
-
-  for (const note of notes) {
-    const osc = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-    const t0 = startAt + note.delay;
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(note.freq, t0);
-
-    gainNode.gain.setValueAtTime(0.0001, t0);
-    gainNode.gain.linearRampToValueAtTime(note.peak, t0 + 0.01);
-    gainNode.gain.exponentialRampToValueAtTime(0.0001, t0 + note.duration);
-
-    osc.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-    osc.start(t0);
-    osc.stop(t0 + note.duration + 0.01);
+  if (unseenIds.length > 0) {
+    socketClient.emit('community:messages:view', { messageIds: unseenIds });
   }
 }
 
-// pengirim pesan terpadu sesuai ruang aktif beserta efek audio kirim
-function submitActiveRoomMessageForm(event) {
-  if (event) event.preventDefault();
-  const inputEl = getEl('communityMessageInput');
-  const messageText = String(inputEl?.value || '').trim();
-  if (!messageText) return;
-
-  if (activeChatRoomType === 'wa') {
-    if (!activeChatRoomTargetId) return;
-    const sendBtn = getEl('roomSendSubmitBtn');
-    if (sendBtn) sendBtn.disabled = true;
-    socketClient.emit('inbox:reply', { chatJid: activeChatRoomTargetId, message: messageText });
-    playChatNotificationSound('send');
-    if (inputEl) inputEl.value = '';
-    return;
-  }
-
-  if (activeChatRoomType === 'dm') {
-    if (!activeChatRoomTargetId) return;
-    socketClient.emit('dm:send', {
-      peerUserId: activeChatRoomTargetId,
-      type: 'text',
-      text: messageText,
-      replyTo: activeCommunityReplyTarget
-    });
-    playChatNotificationSound('send');
-    if (inputEl) inputEl.value = '';
-    clearCommunityReplyTarget();
-    return;
-  }
-
-  socketClient.emit('community:message:send', {
-    type: 'text',
-    text: messageText,
-    replyTo: activeCommunityReplyTarget
-  });
-  playChatNotificationSound('send');
-  if (inputEl) inputEl.value = '';
-  clearCommunityReplyTarget();
-}
-
-// render linimasa pesan dengan diff signature anti-flicker dan atribut data-* aman
+// merender linimasa pesan komunitas dan dm lengkap dengan indikator ikon mata total dilihat
 function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender = false) {
   const viewport = getEl('communityMessagesContainer');
   if (!viewport) return;
@@ -7048,7 +7117,6 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
     searchCountEl.textContent = activeInChatSearchQuery ? `${sourceList.length} hasil` : '';
   }
 
-  // lewati penulisan ulang innerHTML bila isi linimasa tidak berubah
   const nextTimelineSignature = JSON.stringify({
     t: activeChatRoomType,
     id: activeChatRoomTargetId,
@@ -7059,6 +7127,7 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
       item.text || '',
       item.mediaUrl || '',
       item.posterUrl || '',
+      Array.isArray(item.viewedBy) ? item.viewedBy.length : Number(item.viewCount || 1),
       Array.isArray(item.reactions) ? item.reactions.map((r) => `${r.userId}:${r.emoji}`).join('|') : ''
     ])
   });
@@ -7092,6 +7161,13 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
       `);
     }
 
+    const viewedCount = Array.isArray(msg.viewedBy)
+      ? Math.max(1, msg.viewedBy.length)
+      : Math.max(1, Number(msg.viewCount || 1));
+    const viewCountBadgeHtml = activeChatRoomType === 'community'
+      ? `<span data-msg-views-id="${escapeHtmlString(msg.id)}" class="inline-flex items-center gap-0.5 text-[10px] font-mono-code text-slate-400"><svg class="w-3 h-3 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg><span data-msg-views-num="${escapeHtmlString(msg.id)}">${viewedCount}</span></span>`
+      : '';
+
     if (msg.type === 'welcome' || msg.isWelcome) {
       previousNormalMsg = null;
       const targetName = msg.welcomeTargetName || msg.name || 'Anggota Baru';
@@ -7109,7 +7185,10 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
                   <span class="text-xs font-bold text-white truncate">Xu Core Bot</span>
                   <span class="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-500/35 text-violet-300 font-mono-code text-[9px] font-bold">BOT</span>
                 </div>
-                <span class="text-[10px] font-mono-code text-slate-500 shrink-0">${escapeHtmlString(formatWibTimeOnly(msg.timestamp))}</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="text-[10px] font-mono-code text-slate-500">${escapeHtmlString(formatWibTimeOnly(msg.timestamp))}</span>
+                  ${viewCountBadgeHtml}
+                </div>
               </div>
               <p class="emoji-ios text-xs text-slate-300 leading-relaxed">${formatTextWithAppleEmojis(msg.text || `${targetName} baru saja mendarat di Xu Core Community! Yuk sapa dia.`)}</p>
               <div class="flex items-center justify-between pt-0.5">
@@ -7257,6 +7336,7 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
 
             <div class="flex items-center justify-end gap-1.5 mt-1 text-[10px] font-mono-code text-slate-400 ${isMediaOnlyCard ? 'px-1' : ''}">
               <span>${escapeHtmlString(timeLabel)}</span>
+              ${viewCountBadgeHtml}
               ${reactBtnHtml}
               <button type="button" data-msg-id="${escapeHtmlString(msg.id)}" onclick="setCommunityReplyTarget(this.dataset.msgId)" title="Balas Pesan" class="p-0.5 rounded hover:bg-slate-800/80 text-slate-400 hover:text-white transition-colors">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
@@ -7278,6 +7358,134 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
   if (shouldScrollBottom) {
     requestAnimationFrame(() => forceScrollChatToBottomInstant());
   }
+}
+
+// modul efek audio singkat kirim & terima pesan berbasis web audio api
+let chatAudioContextInstance = null;
+let lastIncomingSoundAtMs = 0;
+
+function ensureChatAudioContextReady() {
+  const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtxClass) return null;
+  if (!chatAudioContextInstance) {
+    chatAudioContextInstance = new AudioCtxClass();
+  }
+  if (chatAudioContextInstance.state === 'suspended') {
+    chatAudioContextInstance.resume().catch(() => {});
+  }
+  return chatAudioContextInstance;
+}
+
+// buka kunci audio browser mobile pada interaksi pertama pengguna
+(function bindChatAudioUnlockListeners() {
+  const unlockOnce = () => {
+    ensureChatAudioContextReady();
+    window.removeEventListener('pointerdown', unlockOnce);
+    window.removeEventListener('keydown', unlockOnce);
+  };
+  window.addEventListener('pointerdown', unlockOnce, { passive: true });
+  window.addEventListener('keydown', unlockOnce, { passive: true });
+})();
+
+function playChatNotificationSound(soundType = 'receive') {
+  try {
+    if (localStorage.getItem('xu_core_chat_sound_muted') === '1') return;
+  } catch {}
+
+  const nowMs = Date.now();
+  if (soundType === 'receive') {
+    if (nowMs - lastIncomingSoundAtMs < 450) return;
+    lastIncomingSoundAtMs = nowMs;
+  }
+
+  const audioCtx = ensureChatAudioContextReady();
+  if (!audioCtx || audioCtx.state !== 'running') return;
+
+  const startAt = audioCtx.currentTime;
+
+  if (soundType === 'send') {
+    // efek soft pop naik singkat ala whatsapp/imessage
+    const osc = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(380, startAt);
+    osc.frequency.exponentialRampToValueAtTime(760, startAt + 0.055);
+
+    gainNode.gain.setValueAtTime(0.0001, startAt);
+    gainNode.gain.linearRampToValueAtTime(0.13, startAt + 0.008);
+    gainNode.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.075);
+
+    osc.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    osc.start(startAt);
+    osc.stop(startAt + 0.08);
+    return;
+  }
+
+  // efek soft double-chime dua nada harmonis untuk pesan masuk
+  const notes = [
+    { freq: 659.25, delay: 0, duration: 0.095, peak: 0.11 },
+    { freq: 880.0, delay: 0.075, duration: 0.15, peak: 0.1 }
+  ];
+
+  for (const note of notes) {
+    const osc = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    const t0 = startAt + note.delay;
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(note.freq, t0);
+
+    gainNode.gain.setValueAtTime(0.0001, t0);
+    gainNode.gain.linearRampToValueAtTime(note.peak, t0 + 0.01);
+    gainNode.gain.exponentialRampToValueAtTime(0.0001, t0 + note.duration);
+
+    osc.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + note.duration + 0.01);
+  }
+}
+
+// pengirim pesan terpadu sesuai ruang aktif beserta efek audio kirim
+function submitActiveRoomMessageForm(event) {
+  if (event) event.preventDefault();
+  const inputEl = getEl('communityMessageInput');
+  const messageText = String(inputEl?.value || '').trim();
+  if (!messageText) return;
+
+  if (activeChatRoomType === 'wa') {
+    if (!activeChatRoomTargetId) return;
+    const sendBtn = getEl('roomSendSubmitBtn');
+    if (sendBtn) sendBtn.disabled = true;
+    socketClient.emit('inbox:reply', { chatJid: activeChatRoomTargetId, message: messageText });
+    playChatNotificationSound('send');
+    if (inputEl) inputEl.value = '';
+    return;
+  }
+
+  if (activeChatRoomType === 'dm') {
+    if (!activeChatRoomTargetId) return;
+    socketClient.emit('dm:send', {
+      peerUserId: activeChatRoomTargetId,
+      type: 'text',
+      text: messageText,
+      replyTo: activeCommunityReplyTarget
+    });
+    playChatNotificationSound('send');
+    if (inputEl) inputEl.value = '';
+    clearCommunityReplyTarget();
+    return;
+  }
+
+  socketClient.emit('community:message:send', {
+    type: 'text',
+    text: messageText,
+    replyTo: activeCommunityReplyTarget
+  });
+  playChatNotificationSound('send');
+  if (inputEl) inputEl.value = '';
+  clearCommunityReplyTarget();
 }
 
 // long-press mobile, popup floating emoji reaction, pin admin, dan hapus pesan
@@ -8073,7 +8281,7 @@ function openClearChatConfirmModal(scopeMode = 'self') {
   toggleModalVisibility('clearChatConfirmModal', true);
 }
 
-// eksekusi aksi pembersihan atau penghapusan chat sesuai mode konfirmasi
+// mengeksekusi hapus chat manual dari beranda termasuk pembersihan cache lokal 24 jam
 function confirmExecuteClearChat() {
   if (pendingClearChatScope === 'global') {
     if (!isCurrentUserAdmin || !getEl('clearChatGlobalGuardCheck')?.checked) return;
@@ -8093,6 +8301,7 @@ function confirmExecuteClearChat() {
     const labelName = selectedHomeChatTarget.title || 'WhatsApp';
     socketClient.emit('chat:home:delete', { roomType: 'wa', targetId: waJid });
     hiddenWaChatsMapCache = { ...(hiddenWaChatsMapCache || {}), [waJid]: Date.now() };
+    waLiveInboxCache = waLiveInboxCache.filter((chat) => chat.jid !== waJid);
     pinnedHomeChatsCache = pinnedHomeChatsCache.filter((key) => key !== `wa:${waJid}`);
     persistChatLocalCaches();
     closeHomeChatSelectionBar();
@@ -8289,9 +8498,10 @@ socketClient.on('public:chat:message', (msg) => {
   if (getEl('publicChatMessagesList')) renderPublicChatMessages();
 });
 
-// sinkronkan wa bot inbox tanpa memicu render prematur sebelum community:ready tiba
+// menggabungkan pembaruan inbox wa dengan cache 24 jam browser agar tidak hilang saat restart server
 socketClient.on('inbox:update', (list) => {
-  waLiveInboxCache = Array.isArray(list) ? list : [];
+  const incomingList = Array.isArray(list) ? list : [];
+  waLiveInboxCache = mergeWaInboxWithLocalCache(incomingList, waLiveInboxCache, hiddenWaChatsMapCache);
   persistChatLocalCaches();
   markChatHomeRefreshStepDone('inbox');
   if ((hasChatHomeServerReady || isChatHomeHydratedOnce) && getEl('chatHomeActiveList')) {
@@ -8316,7 +8526,7 @@ socketClient.on('connect', () => {
   }
 });
 
-// inisialisasi beranda chat utuh dari server dengan jeda skeleton mulus anti-flicker
+// inisialisasi beranda chat dari server dengan mempertahankan cache 24 jam wa inbox
 socketClient.on('community:ready', async (payload) => {
   if (!payload) return;
 
@@ -8348,15 +8558,25 @@ socketClient.on('community:ready', async (payload) => {
   communityPinnedCache = Array.isArray(payload.pinnedMessages) ? payload.pinnedMessages : [];
   communityMembersCache = Array.isArray(payload.members) ? payload.members : [];
   if (Array.isArray(payload.pinnedHomeChats)) pinnedHomeChatsCache = payload.pinnedHomeChats;
-  if (payload.hiddenWaChats && typeof payload.hiddenWaChats === 'object') hiddenWaChatsMapCache = payload.hiddenWaChats;
+  if (payload.hiddenWaChats && typeof payload.hiddenWaChats === 'object') {
+    hiddenWaChatsMapCache = { ...hiddenWaChatsMapCache, ...payload.hiddenWaChats };
+  }
   if (Array.isArray(payload.dmRooms)) dmRoomsListCache = payload.dmRooms;
-  if (Array.isArray(payload.waInbox)) waLiveInboxCache = payload.waInbox;
+
+  const savedLocalWaChats = safeReadLocalStorageJson(
+    getScopedChatCacheKey(CHAT_CACHE_STORAGE_KEYS.waInbox, currentGoogleUserId),
+    []
+  );
+  waLiveInboxCache = mergeWaInboxWithLocalCache(
+    Array.isArray(payload.waInbox) ? payload.waInbox : [],
+    waLiveInboxCache.length > 0 ? waLiveInboxCache : savedLocalWaChats,
+    hiddenWaChatsMapCache
+  );
 
   persistChatLocalCaches();
   syncRoomMoreMenuOptions();
   renderCommunityMembersDrawer();
 
-  // tahan skeleton singkat pada pemuatan pertama agar transisi splash -> skeleton -> konten mulus
   const isFirstServerReveal = !hasChatHomeServerReady;
   if (isFirstServerReveal) {
     if (chatOfflineFallbackTimer) {
@@ -8382,6 +8602,7 @@ socketClient.on('community:ready', async (payload) => {
   if (activeChatRoomType === 'community') {
     renderCommunityPinnedBar();
     renderCommunityMessagesTimeline(false);
+    emitVisibleCommunityViews();
     hideChatRoomLoaderNow();
   } else if (activeChatRoomType === 'wa') {
     renderActiveWaRoomTimeline(false);
@@ -8571,7 +8792,7 @@ socketClient.on('dm:message:deleted', (payload) => {
   }
 });
 
-// terima pesan komunitas baru, putar audio pesan masuk, lalu perbarui cache & linimasa
+// menerima pesan komunitas baru dan langsung mencatat jumlah dilihat jika sedang berada di room
 socketClient.on('community:message:new', (newMessage) => {
   if (!newMessage?.id) return;
   if (communityMessagesCache.some((existing) => existing.id === newMessage.id)) return;
@@ -8586,6 +8807,7 @@ socketClient.on('community:message:new', (newMessage) => {
   if (getEl('chatHomeActiveList')) renderChatHomeView();
   if (activeChatRoomType === 'community' && getEl('communityMessagesContainer')) {
     renderCommunityMessagesTimeline(true);
+    emitVisibleCommunityViews();
   }
 });
 
@@ -8603,6 +8825,31 @@ socketClient.on('community:message:reacted', (payload) => {
   }
   if (activeDetailReactionMessageId === payload.messageId) {
     renderReactionDetailSheetContent();
+  }
+});
+
+// memperbarui angka ikon mata total dilihat secara real-time pada pesan komunitas
+socketClient.on('community:messages:viewed', (updates) => {
+  if (!Array.isArray(updates) || updates.length === 0) return;
+  const updateMap = new Map(updates.map((u) => [u.messageId, u]));
+  let hasChanged = false;
+
+  communityMessagesCache = communityMessagesCache.map((msg) => {
+    const matched = updateMap.get(msg.id);
+    if (!matched) return msg;
+    hasChanged = true;
+    const nextCount = Math.max(1, Number(matched.viewCount || 1));
+    const numEl = document.querySelector(`[data-msg-views-num="${CSS.escape(msg.id)}"]`);
+    if (numEl) numEl.textContent = String(nextCount);
+    return {
+      ...msg,
+      viewedBy: Array.isArray(matched.viewedBy) ? matched.viewedBy : msg.viewedBy,
+      viewCount: nextCount
+    };
+  });
+
+  if (hasChanged) {
+    persistChatLocalCaches();
   }
 });
 
