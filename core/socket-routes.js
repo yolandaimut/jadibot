@@ -89,7 +89,8 @@ import {
   getUserHiddenWaChats,
   getUserPinnedHomeChats,
   hideWaChatForUser,
-  toggleUserPinnedHomeChat
+  toggleUserPinnedHomeChat,
+  markCommunityMessagesViewed,
 } from './database.js';
 import {
   deletePluginFile,
@@ -602,8 +603,9 @@ export function registerHttpRoutes(app) {
   app.use((request, _response, next) => {
     const cleanPath = String(request.path || '/').split('?')[0];
     const isAsset = /\.(css|js|png|jpg|jpeg|svg|ico|webp|woff2?)$/i.test(cleanPath);
-    const isInternalPath = /^\/(socket\.io|health|favicon\.ico|api\/admin\/|api\/auth\/me)/i.test(cleanPath);
-    if (!isAsset && !isInternalPath) {
+    // const isInternalPath = /^\/(socket\.io|health|favicon\.ico|api\/admin\/|api\/auth\/me)/i.test(cleanPath);
+    // if (!isAsset && !isInternalPath) {
+    if (!isAsset && !cleanPath.startsWith('/socket.io')) {
       recordRealtimeActivityHit(request.method, cleanPath);
       emitRealtimeVelocityThrottled(activeSocketIoServer);
     }
@@ -2126,6 +2128,20 @@ export function registerSocketHandlers(io, coreModules) {
       }
     });
 
+    // mencatat pembacaan pesan komunitas dan menyiarkan total dilihat secara real-time
+    clientSocket.on('community:messages:view', (payload) => {
+      try {
+        const messageIds = Array.isArray(payload?.messageIds) ? payload.messageIds : [];
+        if (messageIds.length === 0) return;
+        const updatedViews = markCommunityMessagesViewed(authenticatedGoogleId, messageIds);
+        if (updatedViews.length > 0) {
+          io.emit('community:messages:viewed', updatedViews);
+        }
+      } catch {
+        // abaikan error sementara pembaruan jumlah dilihat
+      }
+    });
+
     // Hapus pesan live chat real-time
     clientSocket.on('community:message:delete', (payload) => {
       try {
@@ -2537,17 +2553,52 @@ export function registerSocketHandlers(io, coreModules) {
       }
     });
 
+    // membalas pesan whatsapp dari browser dengan dukungan teks, foto, video, dan stiker
     clientSocket.on('inbox:reply', async (payload) => {
       const targetJid = String(payload?.chatJid || '').trim();
-      const text = String(payload?.message || '').trim();
-      if (!targetJid || !text) {
-        clientSocket.emit('inbox:reply:result', { isSuccess: false, errorMessage: 'Tujuan dan isi pesan wajib diisi.' });
+      const mediaType = ['text', 'image', 'video', 'sticker', 'audio', 'document'].includes(
+        String(payload?.type || 'text').toLowerCase()
+      )
+        ? String(payload.type).toLowerCase()
+        : 'text';
+      const text = String(payload?.message || payload?.text || '').trim();
+      const mediaUrl = String(payload?.mediaUrl || '').trim();
+      const posterUrl = String(payload?.posterUrl || '').trim();
+
+      if (!targetJid) {
+        clientSocket.emit('inbox:reply:result', { isSuccess: false, errorMessage: 'Tujuan WhatsApp wajib diisi.' });
         return;
       }
+      if (mediaType === 'text' && !text) {
+        clientSocket.emit('inbox:reply:result', { isSuccess: false, errorMessage: 'Isi pesan wajib diisi.' });
+        return;
+      }
+      if (mediaType !== 'text' && !mediaUrl) {
+        clientSocket.emit('inbox:reply:result', { isSuccess: false, errorMessage: 'Media lampiran tidak ditemukan.' });
+        return;
+      }
+
+      let mediaBase64 = '';
+      if (mediaUrl.startsWith('/api/uploads/')) {
+        const parts = mediaUrl.replace(/^\/api\/uploads\//, '').split('/');
+        if (parts.length === 3) {
+          const localPath = resolveLocalUploadFilePath(parts[0], parts[1], parts[2]);
+          if (localPath && fs.existsSync(localPath)) {
+            mediaBase64 = fs.readFileSync(localPath).toString('base64');
+          }
+        }
+      }
+
       const result = await sendDirectWhatsAppMessage(io, authenticatedGoogleId, {
         targetJid,
-        mediaType: 'text',
+        mediaType,
         message: text,
+        caption: text,
+        mediaUrl,
+        mediaBase64,
+        posterUrl,
+        fileName: payload?.fileName || '',
+        mimetype: payload?.mimetype || '',
         sourceRoute: '/api/whatsapp/live-inbox'
       });
       clientSocket.emit('inbox:reply:result', result);

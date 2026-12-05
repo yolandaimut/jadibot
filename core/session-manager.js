@@ -10,8 +10,10 @@ import makeWASocket, {
   fetchLatestWaWebVersion,
   makeCacheableSignalKeyStore,
   Browsers,
-  jidNormalizedUser
+  jidNormalizedUser,
+  downloadMediaMessage
 } from '@whiskeysockets/baileys';
+import { uploadMediaToSupabaseStorage } from './supabase-storage.js';
 import {
   ADMIN_WA_NUMBER,
   AI_PROVIDER_CONFIG,
@@ -143,18 +145,34 @@ export function getRealtimeTrafficSnapshot() {
   };
 }
 
-// catat pesan masuk atau keluar ke cache wa live chat inbox per user
+// merekam semua jenis pesan teks maupun media ke cache live inbox dengan batas 24 jam
 export function recordLiveInboxMessage(io, googleUserId, {
   chatJid = '',
   chatName = '',
   senderName = '',
   fromMe = false,
+  type = 'text',
   text = '',
+  mediaUrl = '',
+  posterUrl = '',
+  fileName = '',
+  mimetype = '',
   timestamp = Date.now()
 } = {}) {
   const cleanJid = String(chatJid || '').trim();
+  const normalizedType = ['text', 'image', 'video', 'sticker', 'audio', 'document', 'location', 'contact'].includes(
+    String(type || 'text').toLowerCase()
+  )
+    ? String(type).toLowerCase()
+    : 'text';
   const cleanText = String(text || '').trim().slice(0, 1000);
-  if (!googleUserId || !cleanJid || !cleanText || cleanJid === 'status@broadcast') return;
+  const cleanMediaUrl = String(mediaUrl || '').trim().slice(0, 500);
+  const cleanPosterUrl = String(posterUrl || '').trim().slice(0, 500);
+  const cleanFileName = String(fileName || '').trim().slice(0, 160);
+  const cleanMime = String(mimetype || '').trim().slice(0, 100);
+
+  if (!googleUserId || !cleanJid || cleanJid === 'status@broadcast') return;
+  if (!cleanText && !cleanMediaUrl && normalizedType === 'text') return;
 
   if (!userLiveInboxCache.has(googleUserId)) {
     userLiveInboxCache.set(googleUserId, new Map());
@@ -176,16 +194,35 @@ export function recordLiveInboxMessage(io, googleUserId, {
     existing.name = chatName;
   }
 
+  const fallbackLabelMap = {
+    image: '[Foto]',
+    video: '[Video]',
+    sticker: '[Stiker]',
+    audio: '[Audio]',
+    document: cleanFileName ? `[Dokumen] ${cleanFileName}` : '[Dokumen]',
+    location: '[Lokasi]',
+    contact: '[Kontak]'
+  };
+  const previewText = cleanText || fallbackLabelMap[normalizedType] || '[Pesan]';
+
   const msgEntry = {
     id: `inb_${timestamp}_${Math.random().toString(36).slice(2, 6)}`,
     fromMe: Boolean(fromMe),
     senderName: String(senderName || (fromMe ? 'Bot' : existing.name)).slice(0, 60),
+    type: normalizedType,
     text: cleanText,
+    mediaUrl: cleanMediaUrl,
+    posterUrl: cleanPosterUrl,
+    fileName: cleanFileName,
+    mimetype: cleanMime,
     timestamp: Number(timestamp || Date.now())
   };
 
-  existing.messages = [...existing.messages, msgEntry].slice(-MAX_INBOX_MESSAGES_PER_CHAT);
-  existing.lastMessage = cleanText;
+  const cutoff24h = Date.now() - 24 * 60 * 60 * 1000;
+  existing.messages = [...existing.messages, msgEntry]
+    .filter((item) => Number(item?.timestamp || 0) >= cutoff24h)
+    .slice(-MAX_INBOX_MESSAGES_PER_CHAT);
+  existing.lastMessage = previewText;
   existing.lastTimestamp = msgEntry.timestamp;
   if (!fromMe) {
     existing.unreadCount = Number(existing.unreadCount || 0) + 1;
@@ -195,13 +232,101 @@ export function recordLiveInboxMessage(io, googleUserId, {
 
   if (chatsMap.size > MAX_INBOX_CHATS_PER_USER) {
     const sortedEntries = Array.from(chatsMap.entries()).sort((a, b) => b[1].lastTimestamp - a[1].lastTimestamp);
-    const trimmedMap = new Map(sortedEntries.slice(0, MAX_INBOX_CHATS_PER_USER));
-    userLiveInboxCache.set(googleUserId, trimmedMap);
+    userLiveInboxCache.set(googleUserId, new Map(sortedEntries.slice(0, MAX_INBOX_CHATS_PER_USER)));
   }
 
   if (io) {
     io.to(`user_${googleUserId}`).emit('inbox:update', getLiveInboxSnapshot(googleUserId));
   }
+}
+
+// mengekstrak tipe pesan dan mengunggah media masuk whatsapp agar dapat ditampilkan di chat
+async function extractIncomingWhatsappInboxMedia(client, messageItem, m, googleUserId) {
+  const rawMsg = messageItem?.message || {};
+  const unwrappedMsg =
+    rawMsg.ephemeralMessage?.message ||
+    rawMsg.viewOnceMessage?.message ||
+    rawMsg.viewOnceMessageV2?.message ||
+    rawMsg.documentWithCaptionMessage?.message ||
+    rawMsg;
+
+  let type = 'text';
+  let text = String(m?.body || '').trim();
+  let mediaUrl = '';
+  let fileName = '';
+  let mimetype = '';
+  let shouldDownload = false;
+  let storageFolder = 'chat-images';
+  let maxBytes = 6 * 1024 * 1024;
+
+  if (unwrappedMsg.imageMessage) {
+    type = 'image';
+    text = text || String(unwrappedMsg.imageMessage.caption || '').trim();
+    mimetype = unwrappedMsg.imageMessage.mimetype || 'image/jpeg';
+    shouldDownload = true;
+    storageFolder = 'chat-images';
+    maxBytes = 6 * 1024 * 1024;
+  } else if (unwrappedMsg.videoMessage) {
+    type = 'video';
+    text = text || String(unwrappedMsg.videoMessage.caption || '').trim();
+    mimetype = unwrappedMsg.videoMessage.mimetype || 'video/mp4';
+    shouldDownload = true;
+    storageFolder = 'chat-videos';
+    maxBytes = 14 * 1024 * 1024;
+  } else if (unwrappedMsg.stickerMessage) {
+    type = 'sticker';
+    mimetype = unwrappedMsg.stickerMessage.mimetype || 'image/webp';
+    shouldDownload = true;
+    storageFolder = 'stickers';
+    maxBytes = 4 * 1024 * 1024;
+  } else if (unwrappedMsg.audioMessage) {
+    type = 'audio';
+    mimetype = unwrappedMsg.audioMessage.mimetype || 'audio/ogg';
+    shouldDownload = true;
+    storageFolder = 'chat-audio';
+    maxBytes = 8 * 1024 * 1024;
+  } else if (unwrappedMsg.documentMessage) {
+    type = 'document';
+    fileName = String(unwrappedMsg.documentMessage.fileName || 'dokumen').trim();
+    text = text || String(unwrappedMsg.documentMessage.caption || '').trim();
+    mimetype = unwrappedMsg.documentMessage.mimetype || 'application/octet-stream';
+    shouldDownload = true;
+    storageFolder = 'chat-docs';
+    maxBytes = 10 * 1024 * 1024;
+  } else if (unwrappedMsg.locationMessage || unwrappedMsg.liveLocationMessage) {
+    type = 'location';
+    const loc = unwrappedMsg.locationMessage || unwrappedMsg.liveLocationMessage;
+    text = loc?.name || loc?.address || `Lokasi (${loc?.degreesLatitude || 0}, ${loc?.degreesLongitude || 0})`;
+  } else if (unwrappedMsg.contactMessage || unwrappedMsg.contactsArrayMessage) {
+    type = 'contact';
+    text = unwrappedMsg.contactMessage?.displayName || 'Kontak WhatsApp';
+  }
+
+  if (shouldDownload) {
+    try {
+      const mediaBuffer = await downloadMediaMessage(
+        messageItem,
+        'buffer',
+        {},
+        { logger: silentLogger, reuploadRequest: client.updateMediaMessage }
+      );
+      if (Buffer.isBuffer(mediaBuffer) && mediaBuffer.length > 0 && mediaBuffer.length <= maxBytes) {
+        const cleanMime = String(mimetype || 'application/octet-stream').split(';')[0].trim();
+        const dataUrl = `data:${cleanMime};base64,${mediaBuffer.toString('base64')}`;
+        const uploaded = await uploadMediaToSupabaseStorage({
+          folder: storageFolder,
+          ownerId: googleUserId,
+          dataUrl,
+          maxBytes
+        });
+        mediaUrl = uploaded?.url || '';
+      }
+    } catch {
+      // tetap simpan log pesan ke inbox meski media gagal diunduh
+    }
+  }
+
+  return { type, text, mediaUrl, fileName, mimetype };
 }
 
 // ambil daftar percakapan wa live chat inbox terurut dari terbaru
@@ -711,6 +836,16 @@ export async function sendDirectWhatsAppMessage(io, googleUserId, payload = {}) 
               author: botDatabase?.settings?.author || 'Xu Core'
             });
             recordRealtimeActivityHit('POST', payload.sourceRoute || '/api/whatsapp/direct-send');
+            recordLiveInboxMessage(io, googleUserId, {
+              chatJid: targetJid,
+              chatName: global.db?.metadata?.[targetJid]?.subject || global.db?.users?.[targetJid]?.name || targetJid.split('@')[0],
+              senderName: botDatabase?.settings?.botName || 'Bot',
+              fromMe: true,
+              type: 'sticker',
+              text: '',
+              mediaUrl: mediaUrl || '',
+              timestamp: Date.now()
+            });
             emitLog(googleUserId, 'SUCCESS', `Pesan [STICKER] terkirim ke [${targetJid.split('@')[0]}].`);
             return { isSuccess: true, targetJid, messageId: null };
           }
@@ -774,7 +909,12 @@ export async function sendDirectWhatsAppMessage(io, googleUserId, payload = {}) 
       chatName: global.db?.metadata?.[targetJid]?.subject || global.db?.users?.[targetJid]?.name || shortTarget,
       senderName: botDatabase?.settings?.botName || 'Bot',
       fromMe: true,
-      text: formattedCaption || `[${mediaType.toUpperCase()}]`,
+      type: mediaType,
+      text: formattedCaption,
+      mediaUrl: String(payload.mediaUrl || '').trim(),
+      posterUrl: String(payload.posterUrl || '').trim(),
+      fileName: String(payload.fileName || '').trim(),
+      mimetype: String(payload.mimetype || '').trim(),
       timestamp: Date.now()
     });
     emitLog(
@@ -2050,14 +2190,14 @@ export async function startWhatsAppSession(
             }
           }
 
-          if (m.body) {
-            emitLog(googleUserId, 'MSG', `${m.fromMe ? '[OUT]' : '[IN]'} ${resolvedSenderNumber}: ${m.body.slice(0, 80)}`);
+          const isGroupChat = resolvedIdentity.isGroup;
+          const resolvedChatName = isGroupChat
+            ? (global.db?.metadata?.[remoteJid]?.subject || remoteJid.split('@')[0])
+            : (m.pushname || resolvedSenderNumber);
 
-            const isGroupChat = resolvedIdentity.isGroup;
-            const resolvedChatName = isGroupChat
-              ? (global.db?.metadata?.[remoteJid]?.subject || remoteJid.split('@')[0])
-              : (m.pushname || resolvedSenderNumber);
-
+          // merekam semua tipe pesan masuk maupun keluar termasuk foto, video, dan stiker tanpa caption
+          const inboxMediaPayload = await extractIncomingWhatsappInboxMedia(client, messageItem, m, googleUserId);
+          if (inboxMediaPayload.text || inboxMediaPayload.mediaUrl || inboxMediaPayload.type !== 'text') {
             recordLiveInboxMessage(io, googleUserId, {
               chatJid: remoteJid,
               chatName: resolvedChatName,
@@ -2065,9 +2205,17 @@ export async function startWhatsAppSession(
                 ? (currentDatabase.settings?.botName || 'Bot')
                 : (m.pushname || resolvedSenderNumber),
               fromMe: Boolean(m.fromMe),
-              text: m.body,
+              type: inboxMediaPayload.type,
+              text: inboxMediaPayload.text,
+              mediaUrl: inboxMediaPayload.mediaUrl,
+              fileName: inboxMediaPayload.fileName,
+              mimetype: inboxMediaPayload.mimetype,
               timestamp: Date.now()
             });
+          }
+
+          if (m.body) {
+            emitLog(googleUserId, 'MSG', `${m.fromMe ? '[OUT]' : '[IN]'} ${resolvedSenderNumber}: ${m.body.slice(0, 80)}`);
 
             if (!m.fromMe && currentDatabase.settings.webhookUrl) {
               forwardIncomingToUserWebhook(
@@ -2080,7 +2228,7 @@ export async function startWhatsAppSession(
                   phoneNumber: resolvedSenderNumber,
                   pushName: m.pushname || '',
                   isGroup: isGroupChat,
-                  messageType: m.mtype || 'text',
+                  messageType: m.mtype || inboxMediaPayload.type || 'text',
                   text: m.body,
                   timestamp: Date.now()
                 },

@@ -1,1 +1,2681 @@
-import e from"crypto";import t from"fs";import r from"path";import{ADMIN_EMAILS as s,ADMIN_GOOGLE_IDS as a,CONFIG as i,DEFAULT_TRIAL_DAYS as n,MAIN_DATABASE_FILE_PATH as o,SESSIONS_ROOT_FOLDER_PATH as l,SESSIONS_VOLUME_ROOT as u}from"./config.js";import{scheduleDatabaseVaultSync as c,syncDatabaseToVaultImmediate as m}from"./supabase-vault.js";const d=["INFO","SUCCESS","WARN","DANGER"],p=432e5;export function formatBytesReadable(e){const t=Number(e)||0;return t<1024?`${t} B`:t<1048576?`${(t/1024).toFixed(1)} KB`:t<1073741824?`${(t/1048576).toFixed(1)} MB`:`${(t/1073741824).toFixed(2)} GB`}function g(e){const t=String(e||"INFO").trim().toUpperCase();return d.includes(t)?t:"INFO"}function f(e=[]){const t=Array.isArray(e)&&e.length>0?e[0]:null;return t?{text:t.text,level:g(t.category).toLowerCase(),updatedAt:Number(t.createdAt||Date.now())}:{text:"",level:"info",updatedAt:Date.now()}}function b(t){const r=e.randomBytes(16).toString("hex");return{saltHex:r,hashHex:e.scryptSync(String(t),r,64).toString("hex")}}function y(t,r,s){if(!r||!s)return!1;const a=e.scryptSync(String(t),r,64),i=Buffer.from(s,"hex");return a.length===i.length&&e.timingSafeEqual(a,i)}export function getJakartaDateKey(e=new Date){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).format(e)}export function readMasterDatabaseFile(){const e={users:{},authAccounts:{},platformAdmins:[],vouchers:{},passwordOtps:{},publicChatMessages:[],pinnedMessages:[],pendingMediaDeletions:[],userProfiles:{},directMessages:{},communityWelcomedIds:[],announcement:{text:"",level:"info",updatedAt:0},announcements:[]};if(!t.existsSync(o))return e;try{const r=JSON.parse(t.readFileSync(o,"utf-8"));if(!r||"object"!=typeof r.users)return e;const s=function(e){if(Array.isArray(e?.announcements))return e.announcements.filter(e=>e&&String(e.text||"").trim()).map(e=>({id:String(e.id||`ann_${e.createdAt||Date.now()}`),title:String(e.title||"Pengumuman / Update API").trim().slice(0,100),category:g(e.category),text:String(e.text||"").trim().slice(0,1200),createdAt:Number(e.createdAt||Date.now())})).sort((e,t)=>t.createdAt-e.createdAt);const t=String(e?.announcement?.text||"").trim();return t?[{id:`ann_${e.announcement.updatedAt||Date.now()}`,title:"Pengumuman / Update API",category:g(e.announcement.level),text:t,createdAt:Number(e.announcement.updatedAt||Date.now())}]:[]}(r);return{...e,...r,authAccounts:r.authAccounts&&"object"==typeof r.authAccounts?r.authAccounts:{},platformAdmins:Array.isArray(r.platformAdmins)?r.platformAdmins:[],vouchers:r.vouchers&&"object"==typeof r.vouchers?r.vouchers:{},passwordOtps:r.passwordOtps&&"object"==typeof r.passwordOtps?r.passwordOtps:{},publicChatMessages:Array.isArray(r.publicChatMessages)?r.publicChatMessages.slice(-120):[],pinnedMessages:Array.isArray(r.pinnedMessages)?r.pinnedMessages.slice(0,10):[],pendingMediaDeletions:Array.isArray(r.pendingMediaDeletions)?r.pendingMediaDeletions:[],userProfiles:r.userProfiles&&"object"==typeof r.userProfiles?r.userProfiles:{},communityWelcomedIds:Array.isArray(r.communityWelcomedIds)?r.communityWelcomedIds:[],announcement:r.announcement&&"object"==typeof r.announcement?r.announcement:e.announcement,announcements:s,directMessages:r.directMessages&&"object"==typeof r.directMessages?r.directMessages:{}}}catch{return e}}export function writeMasterDatabaseFileAtomic(e,{immediate:r=!1}={}){t.mkdirSync(u,{recursive:!0});const s=`${o}.${process.pid}.${Date.now()}.tmp`;t.writeFileSync(s,JSON.stringify(e),"utf-8"),t.renameSync(s,o),r?m().catch(()=>{}):c()}export async function flushDatabaseToVaultImmediate(){return m()}export function getPublicChatMessages(){const e=readMasterDatabaseFile();return Array.isArray(e.publicChatMessages)?e.publicChatMessages.slice(-120):[]}export function appendPublicChatMessage({userId:e="",name:t="User",avatarUrl:r="",isAdmin:s=!1,text:a=""}={}){const i=String(a||"").trim().slice(0,600);if(!i||!e)return null;const n=readMasterDatabaseFile(),o=Array.isArray(n.publicChatMessages)?n.publicChatMessages:[],l={id:`pub_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,userId:String(e).trim(),name:String(t||"User").trim().slice(0,48),handle:"",avatarUrl:String(r||"").trim().slice(0,400),role:s?"DEVELOPER":"MEMBER",isAdmin:Boolean(s),type:"text",text:i,mediaUrl:"",replyTo:null,reactions:[],timestamp:Date.now()};return n.publicChatMessages=[...o,l].slice(-120),writeMasterDatabaseFileAtomic(n),{item:l,list:n.publicChatMessages}}export function deletePublicChatMessage(e){const t=String(e||"").trim();if(!t)return null;const r=readMasterDatabaseFile(),s=Array.isArray(r.publicChatMessages)?r.publicChatMessages:[],a=s.filter(e=>e.id!==t);return a.length===s.length?null:(r.publicChatMessages=a,writeMasterDatabaseFileAtomic(r),a)}export function clearPublicChatMessages(){const e=readMasterDatabaseFile();return e.publicChatMessages=[],writeMasterDatabaseFileAtomic(e),[]}export function getOrSyncUserProfile(e,t=!1){const r=String(e?.googleId||"").trim();if(!r)return null;const s=readMasterDatabaseFile();s.userProfiles=s.userProfiles&&"object"==typeof s.userProfiles?s.userProfiles:{};const a=s.userProfiles[r],i=t?"DEVELOPER":"MEMBER",n=String(e?.email||"").trim().toLowerCase(),o=String(e?.fullName||e?.givenName||"Member").trim().slice(0,60),l=String(e?.givenName||o||"Member").trim().slice(0,20),u=String(e?.pictureUrl||"").trim().slice(0,400);if(!a){const e={userId:r,email:n,fullName:o,displayName:l,handle:"",avatarUrl:u,role:i,isAdmin:Boolean(t),stickers:[],createdAt:Date.now(),updatedAt:Date.now()};return s.userProfiles[r]=e,writeMasterDatabaseFileAtomic(s),e}let c=!1;const m={...a,userId:r,stickers:Array.isArray(a.stickers)?a.stickers:[]};return m.isAdmin===Boolean(t)&&m.role===i||(m.isAdmin=Boolean(t),m.role=i,c=!0),!m.email&&n&&(m.email=n,c=!0),!m.fullName&&o&&(m.fullName=o,c=!0),m.displayName||(m.displayName=l,c=!0),!m.avatarUrl&&u&&(m.avatarUrl=u,c=!0),c&&(m.updatedAt=Date.now(),s.userProfiles[r]=m,writeMasterDatabaseFileAtomic(s)),m}export function updateUserProfileAtomic(e,{displayName:t,handle:r,avatarUrl:s}={}){const a=String(e||"").trim();if(!a)throw new Error("User ID tidak valid.");const i=readMasterDatabaseFile();i.userProfiles=i.userProfiles&&"object"==typeof i.userProfiles?i.userProfiles:{};const n=i.userProfiles[a]||{userId:a,email:"",fullName:"Member",displayName:"Member",handle:"",avatarUrl:"",role:isPlatformAdminById(a)?"DEVELOPER":"MEMBER",isAdmin:isPlatformAdminById(a),stickers:[],createdAt:Date.now()},o=String(n.avatarUrl||"").trim(),l={...n,stickers:Array.isArray(n.stickers)?n.stickers:[]};if("string"==typeof t&&t.trim()){const e=t.trim();if(e.length>20)throw new Error("Nama akun maksimal 20 karakter.");l.displayName=e,l.fullName=e}if("string"==typeof r){const e=r.trim().replace(/\s+/g,"").slice(0,32);l.handle=e}return"string"==typeof s&&s.trim()&&(l.avatarUrl=s.trim().slice(0,450)),l.updatedAt=Date.now(),i.userProfiles[a]=l,l.email&&i.authAccounts?.[l.email]&&(i.authAccounts[l.email]={...i.authAccounts[l.email],fullName:l.displayName,givenName:l.displayName}),o&&o!==l.avatarUrl&&enqueuePendingMediaDeletion([o],p,i),writeMasterDatabaseFileAtomic(i),l}export function deleteUserAccountPermanently(e){const t=String(e||"").trim();if(!t)return!1;const r=readMasterDatabaseFile(),s=[],a=r.userProfiles?.[t];if(a){a.avatarUrl&&s.push(a.avatarUrl);for(const e of Array.isArray(a.stickers)?a.stickers:[])e?.url&&s.push(e.url)}if(r.users&&r.users[t]&&delete r.users[t],r.userProfiles&&r.userProfiles[t]&&delete r.userProfiles[t],r.authAccounts&&"object"==typeof r.authAccounts)for(const[e,s]of Object.entries(r.authAccounts))s?.userId===t&&delete r.authAccounts[e];if(r.passwordOtps&&"object"==typeof r.passwordOtps)for(const[e,s]of Object.entries(r.passwordOtps))s?.userId===t&&delete r.passwordOtps[e];return Array.isArray(r.platformAdmins)&&(r.platformAdmins=r.platformAdmins.filter(e=>e!==t)),Array.isArray(r.communityWelcomedIds)&&(r.communityWelcomedIds=r.communityWelcomedIds.filter(e=>e!==t)),Array.isArray(r.publicChatMessages)&&(r.publicChatMessages=r.publicChatMessages.map(e=>Array.isArray(e?.reactions)?{...e,reactions:e.reactions.filter(e=>e.userId!==t)}:e)),enqueuePendingMediaDeletion(s,p,r),writeMasterDatabaseFileAtomic(r,{immediate:!0}),!0}export function getUserStickerUrls(e){const t=String(e||"").trim();if(!t)return[];const r=readMasterDatabaseFile(),s=r.userProfiles?.[t]?.stickers;return Array.isArray(s)?s:[]}export function appendUserStickerUrls(e,t=[]){const r=String(e||"").trim();if(!r)return[];const s=readMasterDatabaseFile();s.userProfiles=s.userProfiles&&"object"==typeof s.userProfiles?s.userProfiles:{};const a=s.userProfiles[r]||{userId:r,displayName:"Member",fullName:"Member",role:isPlatformAdminById(r)?"DEVELOPER":"MEMBER",isAdmin:isPlatformAdminById(r),stickers:[]},i=Array.isArray(a.stickers)?a.stickers:[],n=new Set(i.map(e=>e.url)),o=[...(Array.isArray(t)?t:[]).filter(e=>e&&"string"==typeof e.url&&e.url.trim()&&!n.has(e.url.trim())).map(e=>({id:String(e.id||`stk_${Date.now()}_${Math.random().toString(36).slice(2,7)}`),url:e.url.trim().slice(0,500),createdAt:Number(e.createdAt||Date.now())})),...i].slice(0,60);return s.userProfiles[r]={...a,stickers:o,updatedAt:Date.now()},writeMasterDatabaseFileAtomic(s),o}export function removeUserStickerUrl(e,t){const r=String(e||"").trim(),s=String(t||"").trim();if(!r)return[];const a=readMasterDatabaseFile(),i=a.userProfiles?.[r];if(!i||!Array.isArray(i.stickers))return[];const n=i.stickers.filter(e=>e.id!==s);return a.userProfiles[r]={...i,stickers:n,updatedAt:Date.now()},writeMasterDatabaseFileAtomic(a),n}export function removeUserStickerByUrl(e,t){const r=String(e||"").trim(),s=String(t||"").trim();if(!r||!s)return[];const a=readMasterDatabaseFile(),i=a.userProfiles?.[r];if(!i||!Array.isArray(i.stickers))return[];const n=i.stickers.filter(e=>e?.url!==s);return a.userProfiles[r]={...i,stickers:n,updatedAt:Date.now()},writeMasterDatabaseFileAtomic(a),n}export function getCommunityMembersList(e=new Set){const t=readMasterDatabaseFile(),r=t.userProfiles&&"object"==typeof t.userProfiles?t.userProfiles:{},s=Object.values(r).filter(e=>e&&e.userId).map(t=>({userId:t.userId,displayName:t.displayName||t.fullName||"Member",handle:t.handle||"",avatarUrl:t.avatarUrl||"",role:t.isAdmin||"DEVELOPER"===String(t.role||"").toUpperCase()?"DEVELOPER":"MEMBER",isAdmin:Boolean(t.isAdmin||"DEVELOPER"===String(t.role||"").toUpperCase()),isOnline:e instanceof Set&&e.has(t.userId)}));return s.sort((e,t)=>e.isAdmin!==t.isAdmin?e.isAdmin?-1:1:e.isOnline!==t.isOnline?e.isOnline?-1:1:String(e.displayName).localeCompare(String(t.displayName))),s}export function createAutoWelcomeIfFirstVisit(e){const t=String(e?.userId||"").trim();if(!t)return null;const r=readMasterDatabaseFile(),s=Array.isArray(r.communityWelcomedIds)?r.communityWelcomedIds:[];if(s.includes(t))return null;const a=Math.max(1,Object.keys(r.userProfiles||{}).length),i=String(e.displayName||e.fullName||"Anggota Baru").trim().slice(0,48),n=Date.now(),o={id:`wlc_${n}_${Math.random().toString(36).slice(2,7)}`,userId:"system_xucore_bot",name:"Xu Core Bot",handle:"@xucore",avatarUrl:"",role:"BOT",isAdmin:!0,type:"welcome",isWelcome:!0,welcomeTargetUserId:t,welcomeTargetName:i,welcomeTargetAvatar:String(e.avatarUrl||"").trim().slice(0,450),text:`Halo ${i}, selamat bergabung di Xu Core Community! Sekarang kita ${a} anggota.`,mediaUrl:"",replyTo:null,reactions:[],timestamp:n};r.communityWelcomedIds=[...s,t];const l=Array.isArray(r.publicChatMessages)?r.publicChatMessages:[];return r.publicChatMessages=[...l,o].slice(-120),writeMasterDatabaseFileAtomic(r),o}function h(e){return e&&"object"==typeof e?[e.mediaUrl,e.posterUrl,e.replyTo?.mediaUrl,e.replyTo?.posterUrl].filter(Boolean):[]}export function appendCommunityChatMessage({userId:e="",name:t="Member",handle:r="",avatarUrl:s="",role:a="MEMBER",isAdmin:i=!1,type:n="text",text:o="",mediaUrl:l="",posterUrl:u="",replyTo:c=null}={}){const m=String(e||"").trim();if(!m)return null;const d=["text","image","video","sticker","announcement"].includes(String(n||"text").toLowerCase())?String(n).toLowerCase():"text",g=String(o||"").trim().slice(0,600),f=String(l||"").trim().slice(0,500),b=String(u||"").trim().slice(0,500);if(("text"===d||"announcement"===d)&&!g)return null;if("text"!==d&&"announcement"!==d&&!f)return null;const y=String(c?.type||"text").trim().toLowerCase(),A=c&&"object"==typeof c&&String(c.id||"").trim()?{id:String(c.id).trim().slice(0,80),userId:String(c.userId||"").trim().slice(0,80),name:String(c.name||"Member").trim().slice(0,48),type:["text","image","video","sticker","audio","document","announcement","welcome"].includes(y)?y:"text",mediaUrl:String(c.mediaUrl||"").trim().slice(0,500),posterUrl:String(c.posterUrl||"").trim().slice(0,500),text:String(c.text||"[Pesan]").trim().slice(0,140)||"[Pesan]"}:null,M=readMasterDatabaseFile(),S=Array.isArray(M.publicChatMessages)?M.publicChatMessages:[],D={id:`msg_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,userId:m,name:String(t||"Member").trim().slice(0,48),handle:String(r||"").trim().slice(0,32),avatarUrl:String(s||"").trim().slice(0,450),role:i||"DEVELOPER"===String(a||"").toUpperCase()?"DEVELOPER":"MEMBER",isAdmin:Boolean(i),type:d,text:g,mediaUrl:f,posterUrl:b,replyTo:A,reactions:[],timestamp:Date.now()},x=[...S,D],C=x.length-120,N=[];if(C>0)for(const e of x.slice(0,C))N.push(...h(e));M.publicChatMessages=x.slice(-120);const P=w(M);return N.length>0&&enqueuePendingMediaDeletion(N,p,M),writeMasterDatabaseFileAtomic(M),{item:D,list:M.publicChatMessages,pinsChanged:P.changed,pinnedMessages:P.pins}}export function toggleCommunityMessageReaction(e,t,r){const s=String(e||"").trim(),a=String(t||"").trim().slice(0,16),i=String(r?.userId||"").trim();if(!s||!a||!i)return null;const n=readMasterDatabaseFile(),o=Array.isArray(n.publicChatMessages)?n.publicChatMessages:[],l=o.findIndex(e=>e?.id===s);if(-1===l)return null;const u=o[l],c=Array.isArray(u.reactions)?[...u.reactions]:[],m=c.findIndex(e=>e.userId===i);if(-1!==m&&c[m].emoji===a)c.splice(m,1);else{const e={userId:i,name:String(r.displayName||r.fullName||"Member").trim().slice(0,48),avatarUrl:String(r.avatarUrl||"").trim().slice(0,450),emoji:a,reactedAt:Date.now()};-1!==m?c[m]=e:c.push(e)}const d={...u,reactions:c};return o[l]=d,n.publicChatMessages=o,writeMasterDatabaseFileAtomic(n),d}function A(e){const t=String(e||"").trim();return!!t&&(t.startsWith("/api/uploads/")||t.includes("/storage/v1/object/public/"))}function M(e){const t=new Set,r=new Set(["pendingMediaDeletions","pinnedCommunityMessages"]);return function e(s,a=!1){if("string"==typeof s){const e=s.trim();return void(A(e)&&(t.add(e),t.add(e.split("?")[0])))}if(Array.isArray(s))for(const t of s)e(t,!1);else if(s&&"object"==typeof s)for(const[t,i]of Object.entries(s))a&&r.has(t)||e(i,!1)}(e||{},!0),t}export function getUnreferencedMediaUrls(e=[],t=null){const r=Array.from(new Set((Array.isArray(e)?e:[e]).map(e=>String(e||"").trim()).filter(e=>A(e))));if(0===r.length)return[];const s=M(t||readMasterDatabaseFile());return r.filter(e=>{const t=e.split("?")[0];return!s.has(e)&&!s.has(t)})}export function enqueuePendingMediaDeletion(e=[],t=432e5,r=null){const s=!r,a=r||readMasterDatabaseFile(),i=getUnreferencedMediaUrls(e,a);if(0===i.length)return[];const n=Array.isArray(a.pendingMediaDeletions)?[...a.pendingMediaDeletions]:[],o=new Set(n.map(e=>String(e?.url||"").trim())),l=Date.now(),u=Math.max(0,Number(t)||0),c=[];for(const e of i){if(o.has(e))continue;const t={url:e,queuedAt:l,deleteAfter:l+u};n.push(t),o.add(e),c.push(e)}return a.pendingMediaDeletions=n.slice(-500),s&&c.length>0&&writeMasterDatabaseFileAtomic(a),c}export function popExpiredUnreferencedMediaUrls(e=Date.now()){const t=readMasterDatabaseFile(),r=Array.isArray(t.pendingMediaDeletions)?t.pendingMediaDeletions:[];if(0===r.length)return[];const s=M(t),a=[],i=[];let n=!1;for(const t of r){const r=String(t?.url||"").trim();if(!A(r)){n=!0;continue}const o=r.split("?")[0];s.has(r)||s.has(o)?n=!0:Number(t.deleteAfter||0)<=e?(a.push(r),n=!0):i.push(t)}return n&&(t.pendingMediaDeletions=i,writeMasterDatabaseFileAtomic(t)),Array.from(new Set(a))}export function deleteCommunityMessageAuthorized(e,t,r=!1){const s=String(e||"").trim(),a=String(t||"").trim();if(!s||!a)return{isSuccess:!1,errorMessage:"ID pesan tidak valid."};const i=readMasterDatabaseFile(),n=Array.isArray(i.publicChatMessages)?i.publicChatMessages:[],o=n.find(e=>e?.id===s);if(!o)return{isSuccess:!1,errorMessage:"Pesan tidak ditemukan atau sudah dihapus."};const l=o.userId===a;if(!r&&!l)return{isSuccess:!1,errorMessage:"Akses ditolak: Anda hanya dapat menghapus pesan Anda sendiri."};const u=h(o);return i.publicChatMessages=n.filter(e=>e?.id!==s),i.pinnedMessages=(Array.isArray(i.pinnedMessages)?i.pinnedMessages:[]).filter(e=>e?.messageId!==s),enqueuePendingMediaDeletion(u,p,i),writeMasterDatabaseFileAtomic(i),{isSuccess:!0,deletedId:s,pinnedMessages:i.pinnedMessages}}function w(e){const t=Array.isArray(e.pinnedMessages)?e.pinnedMessages:[];if(0===t.length)return{changed:!1,pins:[]};const r=new Set((Array.isArray(e.publicChatMessages)?e.publicChatMessages:[]).map(e=>e?.id).filter(Boolean)),s=[],a=[];for(const e of t)e?.messageId&&r.has(e.messageId)?s.push(e):(e?.mediaUrl&&a.push(e.mediaUrl),e?.posterUrl&&a.push(e.posterUrl));const i=s.length!==t.length;return i&&(e.pinnedMessages=s,a.length>0&&enqueuePendingMediaDeletion(a,p,e)),{changed:i,pins:s}}export function getUserPinnedHomeChats(e){const t=String(e||"").trim();if(!t)return[];const r=readMasterDatabaseFile(),s=r.userProfiles?.[t]?.pinnedHomeChats;return Array.isArray(s)?s:[]}export function toggleUserPinnedHomeChat(e,t){const r=String(e||"").trim(),s=String(t||"").trim().slice(0,120);if(!r||!s)return[];const a=readMasterDatabaseFile();a.userProfiles=a.userProfiles&&"object"==typeof a.userProfiles?a.userProfiles:{};const i=a.userProfiles[r]||{userId:r},n=Array.isArray(i.pinnedHomeChats)?i.pinnedHomeChats.filter(Boolean):[],o=n.includes(s)?n.filter(e=>e!==s):[s,...n].slice(0,10);return a.userProfiles[r]={...i,pinnedHomeChats:o,updatedAt:Date.now()},writeMasterDatabaseFileAtomic(a),o}export function getUserHiddenWaChats(e){const t=String(e||"").trim();if(!t)return{};const r=readMasterDatabaseFile(),s=r.userProfiles?.[t]?.hiddenWaChats;return s&&"object"==typeof s?s:{}}export function hideWaChatForUser(e,t){const r=String(e||"").trim(),s=String(t||"").trim().slice(0,120);if(!r||!s)return{hiddenWaChats:{},pinnedHomeChats:[]};const a=readMasterDatabaseFile();a.userProfiles=a.userProfiles&&"object"==typeof a.userProfiles?a.userProfiles:{};const i=a.userProfiles[r]||{userId:r},n={...i.hiddenWaChats&&"object"==typeof i.hiddenWaChats?i.hiddenWaChats:{},[s]:Date.now()},o=(Array.isArray(i.pinnedHomeChats)?i.pinnedHomeChats:[]).filter(e=>e!==`wa:${s}`);return a.userProfiles[r]={...i,hiddenWaChats:n,pinnedHomeChats:o,updatedAt:Date.now()},writeMasterDatabaseFileAtomic(a),{hiddenWaChats:n,pinnedHomeChats:o}}export function deleteDmRoomForUser(e,t){const r=String(e||"").trim(),s=String(t||"").trim(),a=buildDmRoomKey(r,s);if(!r||!s||!a)return{isSuccess:!1,pinnedHomeChats:[]};const i=readMasterDatabaseFile(),n=Date.now(),o=i.directMessages?.[a];if(o){const e={...o.hiddenBy||{},[r]:!0},t={...o.clearedAtBy||{},[r]:n},l={...o.unreadBy||{},[r]:0},u=Array.isArray(o.participants)?o.participants:[r,s],c=u.every(e=>Number(t[e]||0)>0)?Math.min(...u.map(e=>Number(t[e]||0))):0,m=Array.isArray(o.messages)?o.messages:[];let d=m;const g=[];c>0&&(d=m.filter(e=>{const t=Number(e?.timestamp||0)>c;return t||g.push(...h(e)),t})),i.directMessages[a]={...o,hiddenBy:e,clearedAtBy:t,unreadBy:l,messages:d},g.length>0&&enqueuePendingMediaDeletion(g,p,i)}i.userProfiles=i.userProfiles&&"object"==typeof i.userProfiles?i.userProfiles:{};const l=i.userProfiles[r]||{userId:r},u=(Array.isArray(l.pinnedHomeChats)?l.pinnedHomeChats:[]).filter(e=>e!==`dm:${s}`);return i.userProfiles[r]={...l,pinnedHomeChats:u,updatedAt:n},writeMasterDatabaseFileAtomic(i),{isSuccess:!0,pinnedHomeChats:u}}export function getPinnedCommunityMessages(e=0){const t=readMasterDatabaseFile(),{changed:r,pins:s}=w(t);r&&writeMasterDatabaseFileAtomic(t);const a=Math.max(0,Number(e)||0);if(a<=0)return s.slice(0,10);const i=new Map((Array.isArray(t.publicChatMessages)?t.publicChatMessages:[]).filter(e=>e?.id).map(e=>[e.id,e]));return s.filter(e=>{const t=i.get(e.messageId);return t&&Number(t.timestamp||0)>a}).slice(0,10)}export function addPinnedCommunityMessage({messageId:e="",text:t="",pinnedBy:r="Admin",mediaType:s="text",mediaUrl:a="",posterUrl:i=""}={}){const n=String(e||"").trim().slice(0,80),o=String(t||"").trim().slice(0,400);if(!n||!o)return getPinnedCommunityMessages();const l=readMasterDatabaseFile(),u=(Array.isArray(l.pinnedMessages)?l.pinnedMessages:[]).filter(e=>e?.messageId!==n),c={id:`pin_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,messageId:n,text:o,mediaType:String(s||"text").trim().toLowerCase().slice(0,24),mediaUrl:String(a||"").trim().slice(0,500),posterUrl:String(i||"").trim().slice(0,500),pinnedBy:String(r||"Admin").trim().slice(0,48),pinnedAt:Date.now()};return l.pinnedMessages=[c,...u].slice(0,10),delete l.pinnedCommunityMessages,writeMasterDatabaseFileAtomic(l),l.pinnedMessages}export function removePinnedCommunityMessage(e){const t=String(e||"").trim(),r=readMasterDatabaseFile(),s=Array.isArray(r.pinnedMessages)?r.pinnedMessages:[],a=s.find(e=>e?.id===t),i=s.filter(e=>e?.id!==t);return r.pinnedMessages=i,a&&enqueuePendingMediaDeletion([a.mediaUrl,a.posterUrl].filter(Boolean),p,r),writeMasterDatabaseFileAtomic(r),i}export function buildDmRoomKey(e,t){const r=[String(e||"").trim(),String(t||"").trim()].filter(Boolean).sort();return 2!==r.length||r[0]===r[1]?"":`dm_${r[0]}__${r[1]}`}export function getUserDmRoomsList(e,t=new Set){const r=String(e||"").trim();if(!r)return[];const s=readMasterDatabaseFile(),a=s.directMessages||{},i=s.userProfiles||{},n=[];for(const[e,s]of Object.entries(a)){if(!s||!Array.isArray(s.participants)||!s.participants.includes(r))continue;if(!0===s.hiddenBy?.[r])continue;const a=s.participants.find(e=>e!==r);if(!a)continue;const o=Number(s.clearedAtBy?.[r]||0),l=i[a]||{},u=(Array.isArray(s.messages)?s.messages:[]).filter(e=>Number(e?.timestamp||0)>o),c=u.length>0?u[u.length-1]:null,m=Number(s.unreadBy?.[r]||0);n.push({roomKey:e,peerUserId:a,name:l.displayName||l.fullName||"Member",handle:l.handle||"",avatarUrl:l.avatarUrl||"",role:l.isAdmin||"DEVELOPER"===String(l.role||"").toUpperCase()?"DEVELOPER":"MEMBER",isAdmin:Boolean(l.isAdmin),isOnline:t instanceof Set&&t.has(a),lastMessage:c?c.text||("sticker"===c.type?"[Stiker]":`[${String(c.type||"Media").toUpperCase()}]`):"",lastSenderName:c?.name||"",lastTimestamp:Number(c?.timestamp||s.updatedAt||0),unreadCount:m})}return n.sort((e,t)=>Number(t.lastTimestamp||0)-Number(e.lastTimestamp||0))}export function getDmRoomMessages(e,t){const r=buildDmRoomKey(e,t);if(!r)return[];const s=readMasterDatabaseFile(),a=s.directMessages?.[r],i=Number(a?.clearedAtBy?.[String(e||"").trim()]||0);return(Array.isArray(a?.messages)?a.messages:[]).filter(e=>Number(e?.timestamp||0)>i).slice(-80)}export function appendDmMessage({fromUserId:e="",toUserId:t="",senderProfile:r=null,isAdmin:s=!1,type:a="text",text:i="",mediaUrl:n="",posterUrl:o="",replyTo:l=null}={}){const u=buildDmRoomKey(e,t);if(!u)return null;const c=["text","image","video","sticker"].includes(String(a||"text").toLowerCase())?String(a).toLowerCase():"text",m=String(i||"").trim().slice(0,600),d=String(n||"").trim().slice(0,500),g=String(o||"").trim().slice(0,500);if("text"===c&&!m)return null;if("text"!==c&&!d)return null;const f=String(l?.type||"text").trim().toLowerCase(),b=l&&"object"==typeof l&&String(l.id||"").trim()?{id:String(l.id).trim().slice(0,80),userId:String(l.userId||"").trim().slice(0,80),name:String(l.name||"Member").trim().slice(0,48),type:["text","image","video","sticker","audio","document"].includes(f)?f:"text",mediaUrl:String(l.mediaUrl||"").trim().slice(0,500),posterUrl:String(l.posterUrl||"").trim().slice(0,500),text:String(l.text||"[Pesan]").trim().slice(0,140)||"[Pesan]"}:null,y=readMasterDatabaseFile();y.directMessages=y.directMessages&&"object"==typeof y.directMessages?y.directMessages:{};const A=String(e).trim(),M=String(t).trim(),w=y.directMessages[u]||{roomKey:u,participants:[A,M],unreadBy:{},hiddenBy:{},clearedAtBy:{},messages:[],updatedAt:Date.now()},S={id:`dm_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,roomKey:u,userId:A,toUserId:M,name:String(r?.displayName||r?.fullName||"Member").trim().slice(0,48),handle:String(r?.handle||"").trim().slice(0,32),avatarUrl:String(r?.avatarUrl||"").trim().slice(0,450),role:s||"DEVELOPER"===String(r?.role||"").toUpperCase()?"DEVELOPER":"MEMBER",isAdmin:Boolean(s),type:c,text:m,mediaUrl:d,posterUrl:g,replyTo:b,reactions:[],timestamp:Date.now()},D={...w.unreadBy||{}};D[M]=Number(D[M]||0)+1,D[A]=0;const x={...w.hiddenBy||{},[A]:!1,[M]:!1},C=[...Array.isArray(w.messages)?w.messages:[],S],N=C.length-80,P=[];if(N>0)for(const e of C.slice(0,N))P.push(...h(e));return y.directMessages[u]={...w,participants:[A,M],unreadBy:D,hiddenBy:x,messages:C.slice(-80),updatedAt:S.timestamp},P.length>0&&enqueuePendingMediaDeletion(P,p,y),writeMasterDatabaseFileAtomic(y),{roomKey:u,item:S}}export function markDmRoomRead(e,t){const r=buildDmRoomKey(e,t);if(!r)return!1;const s=readMasterDatabaseFile(),a=s.directMessages?.[r];return!!a&&(a.unreadBy={...a.unreadBy||{},[String(e).trim()]:0},s.directMessages[r]=a,writeMasterDatabaseFileAtomic(s),!0)}export function deleteDmMessageAuthorized(e,t,r,s,a=!1){const i=buildDmRoomKey(e,t),n=String(r||"").trim();if(!i||!n)return{isSuccess:!1,errorMessage:"ID pesan DM tidak valid."};const o=readMasterDatabaseFile(),l=o.directMessages?.[i];if(!l||!Array.isArray(l.messages))return{isSuccess:!1,errorMessage:"Pesan tidak ditemukan."};const u=l.messages.find(e=>e?.id===n);if(!u)return{isSuccess:!1,errorMessage:"Pesan tidak ditemukan."};if(!a&&u.userId!==String(s||"").trim())return{isSuccess:!1,errorMessage:"Anda hanya dapat menghapus pesan Anda sendiri."};const c=h(u);return l.messages=l.messages.filter(e=>e?.id!==n),o.directMessages[i]=l,enqueuePendingMediaDeletion(c,p,o),writeMasterDatabaseFileAtomic(o),{isSuccess:!0,roomKey:i,deletedId:n}}export function getCommunityMessagesPage({beforeId:e="",beforeTimestamp:t=0,limit:r=30,minTimestamp:s=0}={}){const a=Math.max(10,Math.min(60,Number(r)||30)),i=Math.max(0,Number(s)||0),n=getPublicChatMessages().filter(e=>Number(e?.timestamp||0)>i);let o=n.length;const l=String(e||"").trim(),u=Number(t)||0;if(l){const e=n.findIndex(e=>e?.id===l);-1!==e?o=e:u>0&&(o=n.filter(e=>Number(e?.timestamp||0)<u).length)}else u>0&&(o=n.filter(e=>Number(e?.timestamp||0)<u).length);const c=Math.max(0,o-a);return{messages:n.slice(c,o),hasMore:c>0}}export function getDmMessagesPage(e,t,{beforeId:r="",beforeTimestamp:s=0,limit:a=30}={}){const i=Math.max(10,Math.min(60,Number(a)||30)),n=getDmRoomMessages(e,t);let o=n.length;const l=String(r||"").trim(),u=Number(s)||0;if(l){const e=n.findIndex(e=>e?.id===l);-1!==e?o=e:u>0&&(o=n.filter(e=>Number(e?.timestamp||0)<u).length)}else u>0&&(o=n.filter(e=>Number(e?.timestamp||0)<u).length);const c=Math.max(0,o-i);return{messages:n.slice(c,o),hasMore:c>0}}export function getUserCommunityClearedAt(e){const t=String(e||"").trim();if(!t)return 0;const r=readMasterDatabaseFile();return Number(r.userProfiles?.[t]?.communityClearedAt||0)}export function setUserCommunityClearedAt(e,t=Date.now()){const r=String(e||"").trim();if(!r)return 0;const s=Math.max(0,Number(t)||Date.now()),a=readMasterDatabaseFile();a.userProfiles=a.userProfiles&&"object"==typeof a.userProfiles?a.userProfiles:{};const i=a.userProfiles[r]||{userId:r};return a.userProfiles[r]={...i,communityClearedAt:s,updatedAt:Date.now()},writeMasterDatabaseFileAtomic(a),s}export function clearCommunityMessagesGlobal(){const e=readMasterDatabaseFile(),t=[];for(const r of Array.isArray(e.publicChatMessages)?e.publicChatMessages:[])t.push(...h(r));for(const r of Array.isArray(e.pinnedMessages)?e.pinnedMessages:[])r?.mediaUrl&&t.push(r.mediaUrl),r?.posterUrl&&t.push(r.posterUrl);return e.publicChatMessages=[],e.pinnedMessages=[],delete e.pinnedCommunityMessages,enqueuePendingMediaDeletion(t,p,e),writeMasterDatabaseFileAtomic(e),{isSuccess:!0,clearedAt:Date.now()}}export function findAuthAccountByEmail(e){const t=String(e||"").trim().toLowerCase();if(!t)return null;const r=readMasterDatabaseFile();return r.authAccounts?.[t]||null}export function findAuthAccountByUserId(e){const t=String(e||"").trim();if(!t)return null;const r=readMasterDatabaseFile();for(const e of Object.values(r.authAccounts||{}))if(e&&e.userId===t)return e;return null}export function saveAuthAccountAtomic(e){const t=String(e?.email||"").trim().toLowerCase();if(!t)return null;const r=readMasterDatabaseFile();return r.authAccounts=r.authAccounts&&"object"==typeof r.authAccounts?r.authAccounts:{},r.authAccounts[t]={...e,email:t},writeMasterDatabaseFileAtomic(r,{immediate:!0}),r.authAccounts[t]}export function changeLocalAccountPassword({userId:e="",email:t="",currentPassword:r="",newPassword:s=""}={}){const a=String(r||""),i=String(s||"");if(!a||i.length<6)throw new Error("Kata sandi lama wajib diisi dan kata sandi baru minimal 6 karakter.");const n=readMasterDatabaseFile(),o=String(t||"").trim().toLowerCase();let l=o?n.authAccounts?.[o]:null;if(!l&&e&&(l=Object.values(n.authAccounts||{}).find(t=>t?.userId===e)||null),!l)throw new Error("Akun ini login melalui Google OAuth dan tidak memiliki kata sandi lokal.");if(!y(a,l.passwordSalt,l.passwordHash))throw new Error("Kata sandi lama tidak sesuai.");const{saltHex:u,hashHex:c}=b(i);return n.authAccounts[l.email]={...l,passwordSalt:u,passwordHash:c,passwordUpdatedAt:Date.now()},writeMasterDatabaseFileAtomic(n,{immediate:!0}),{email:l.email,userId:l.userId}}export function createPasswordResetOtp({email:t="",userId:r="",targetPhone:s=""}={}){const a=String(t||"").trim().toLowerCase(),i=String(s||"").replace(/\D/g,"");if(!a||!r)throw new Error("Data akun untuk pembuatan OTP tidak lengkap.");if(i.length<8)throw new Error("Nomor WhatsApp owner terdaftar tidak ditemukan untuk akun ini.");const n=String(e.randomInt(1e5,1e6)),{saltHex:o,hashHex:l}=b(n),u=Date.now(),c=u+6e5,m=readMasterDatabaseFile();m.passwordOtps=m.passwordOtps&&"object"==typeof m.passwordOtps?m.passwordOtps:{};for(const[e,t]of Object.entries(m.passwordOtps))(!t||Number(t.expiresAt||0)<=u)&&delete m.passwordOtps[e];return m.passwordOtps[a]={email:a,userId:r,targetPhone:i,otpSalt:o,otpHash:l,attempts:0,createdAt:u,expiresAt:c},writeMasterDatabaseFileAtomic(m),{otpCode:n,targetPhone:i,expiresAt:c}}export function verifyAndResetPasswordWithOtp({email:e="",otpCode:t="",newPassword:r=""}={}){const s=String(e||"").trim().toLowerCase(),a=String(t||"").trim(),i=String(r||"");if(!s||!/^\d{6}$/.test(a))throw new Error("Email dan kode OTP 6 digit wajib diisi dengan benar.");if(i.length<6)throw new Error("Kata sandi baru minimal terdiri dari 6 karakter.");const n=readMasterDatabaseFile(),o=n.passwordOtps?.[s],l=n.authAccounts?.[s];if(!l)throw new Error("Akun email lokal tidak ditemukan.");if(!o)throw new Error("Kode OTP tidak ditemukan atau sudah digunakan. Silakan minta kode baru.");if(Date.now()>Number(o.expiresAt||0))throw delete n.passwordOtps[s],writeMasterDatabaseFileAtomic(n),new Error("Kode OTP telah kedaluwarsa. Silakan minta kode OTP baru.");if(Number(o.attempts||0)>=5)throw delete n.passwordOtps[s],writeMasterDatabaseFileAtomic(n),new Error("Terlalu banyak percobaan gagal. Silakan minta kode OTP baru.");if(!y(a,o.otpSalt,o.otpHash))throw n.passwordOtps[s]={...o,attempts:Number(o.attempts||0)+1},writeMasterDatabaseFileAtomic(n),new Error("Kode OTP tidak cocok.");const{saltHex:u,hashHex:c}=b(i);return n.authAccounts[s]={...l,passwordSalt:u,passwordHash:c,passwordUpdatedAt:Date.now()},delete n.passwordOtps[s],writeMasterDatabaseFileAtomic(n,{immediate:!0}),{email:s,userId:l.userId}}export function listVouchers(){const e=readMasterDatabaseFile();return Object.values(e.vouchers||{}).sort((e,t)=>Number(t.createdAt||0)-Number(e.createdAt||0))}export function createVoucher({code:e="",durationDays:t=7,planName:r="",maxUses:s=10,expiresAt:a=0}={}){const i=String(e||"").trim().toUpperCase().replace(/[^A-Z0-9_-]/g,"").slice(0,32);if(!i||i.length<3)throw new Error("Kode voucher minimal 3 karakter (huruf, angka, - atau _).");const n=Math.max(1,Math.min(365,parseInt(t,10)||7)),o=Math.max(1,Math.min(1e5,parseInt(s,10)||1)),l=Number(a||0),u=readMasterDatabaseFile();if(u.vouchers=u.vouchers&&"object"==typeof u.vouchers?u.vouchers:{},u.vouchers[i])throw new Error(`Kode voucher [${i}] sudah ada.`);const c={code:i,durationDays:n,planName:String(r||"").trim().slice(0,50)||`Voucher ${n} Hari`,maxUses:o,usedCount:0,usedBy:[],isActive:!0,expiresAt:l>0?l:0,createdAt:Date.now()};return u.vouchers[i]=c,writeMasterDatabaseFileAtomic(u,{immediate:!0}),c}export function updateVoucher(e,t={}){const r=String(e||"").trim().toUpperCase(),s=readMasterDatabaseFile(),a=s.vouchers?.[r];if(!a)throw new Error(`Voucher [${r}] tidak ditemukan.`);const i={...a};return"boolean"==typeof t.isActive&&(i.isActive=t.isActive),void 0!==t.durationDays&&(i.durationDays=Math.max(1,Math.min(365,parseInt(t.durationDays,10)||a.durationDays))),void 0!==t.maxUses&&(i.maxUses=Math.max(1,Math.min(1e5,parseInt(t.maxUses,10)||a.maxUses))),"string"==typeof t.planName&&t.planName.trim()&&(i.planName=t.planName.trim().slice(0,50)),void 0!==t.expiresAt&&(i.expiresAt=Math.max(0,Number(t.expiresAt)||0)),s.vouchers[r]=i,writeMasterDatabaseFileAtomic(s,{immediate:!0}),i}export function deleteVoucher(e){const t=String(e||"").trim().toUpperCase(),r=readMasterDatabaseFile();return!!r.vouchers?.[t]&&(delete r.vouchers[t],writeMasterDatabaseFileAtomic(r,{immediate:!0}),!0)}export function redeemVoucherForUser(e,t){const r=String(e||"").trim(),s=String(t||"").trim().toUpperCase();if(!r)throw new Error("User ID tidak valid.");if(!s)throw new Error("Masukkan kode voucher terlebih dahulu.");const a=readMasterDatabaseFile(),i=a.vouchers?.[s];if(!i)throw new Error("Kode voucher tidak ditemukan.");if(!i.isActive)throw new Error("Kode voucher sedang dinonaktifkan.");if(i.expiresAt>0&&Date.now()>Number(i.expiresAt))throw new Error("Masa berlaku kode voucher ini sudah habis.");const n=Array.isArray(i.usedBy)?i.usedBy:[];if(n.includes(r))throw new Error("Anda sudah pernah mengklaim kode voucher ini.");if(Number(i.usedCount||0)>=Number(i.maxUses||1))throw new Error("Kuota klaim kode voucher ini sudah habis.");const o=readBotDatabase(r),l=Math.max(Date.now(),Number(o.subscription?.expiresAt||0)),u=Math.max(1,Number(i.durationDays||1)),c=l+24*u*60*60*1e3;return o.subscription={...o.subscription||{},plan:i.planName||`Voucher ${u} Hari`,expiresAt:c,notifiedH3:!1,notifiedH1:!1,lastNotifiedExpiresAt:0},a.users[r]=o,a.vouchers[s]={...i,usedCount:Number(i.usedCount||0)+1,usedBy:[...n,r],lastRedeemedAt:Date.now()},writeMasterDatabaseFileAtomic(a,{immediate:!0}),{voucher:a.vouchers[s],userDatabase:o,addedDays:u,expiresAt:c}}export function extendUserSubscriptionAtomic(e,t,r=""){const s=String(e||"").trim().replace(/[^a-zA-Z0-9_-]/g,""),a=Math.max(1,parseInt(t,10)||0);if(!s||a<=0)throw new Error("User ID atau durasi perpanjangan tidak valid.");const i=readBotDatabase(s),n=Math.max(Date.now(),Number(i.subscription?.expiresAt||0))+24*a*60*60*1e3,o=r?String(r).trim().slice(0,50):a>=90?"Pro 90 Hari":a>=30?"Pro 30 Hari":`Starter ${a} Hari`;return i.subscription={...i.subscription||{},plan:o,expiresAt:n,notifiedH3:!1,notifiedH1:!1,lastNotifiedExpiresAt:0},writeBotDatabaseAtomic(s,i,{immediate:!0}),i}export function generateUserApiKey(t){const r=readBotDatabase(t),s=`xuc_${e.randomBytes(24).toString("hex")}`;return r.apiKey=s,r.apiKeyStats={createdAt:Date.now(),lastUsedAt:0,totalCalls:0},writeBotDatabaseAtomic(t,r,{immediate:!0}),{apiKey:s,apiKeyStats:r.apiKeyStats}}export function revokeUserApiKey(e){const t=readBotDatabase(e);return t.apiKey=null,t.apiKeyStats={createdAt:0,lastUsedAt:0,totalCalls:0},writeBotDatabaseAtomic(e,t,{immediate:!0}),!0}export function findUserByApiKey(t){const r=String(t||"").trim();if(!r||!r.startsWith("xuc_"))return null;const s=readMasterDatabaseFile(),a=Buffer.from(r,"utf-8");for(const[t,r]of Object.entries(s.users||{})){const s=String(r?.apiKey||"");if(!s)continue;const i=Buffer.from(s,"utf-8");if(i.length===a.length&&e.timingSafeEqual(i,a))return{googleUserId:t,userDatabase:readBotDatabase(t)}}return null}export function recordApiKeyUsage(e){const t=readBotDatabase(e);return t.apiKeyStats={createdAt:Number(t.apiKeyStats?.createdAt||Date.now()),lastUsedAt:Date.now(),totalCalls:Number(t.apiKeyStats?.totalCalls||0)+1},writeBotDatabaseAtomic(e,t),t.apiKeyStats}export function appendWebhookDeliveryLog(e,t={}){const r=readBotDatabase(e),s=Array.isArray(r.webhookLogs)?r.webhookLogs:[],a={id:`whl_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,event:String(t.event||"message.received").slice(0,40),url:String(t.url||"").slice(0,220),statusCode:Number(t.statusCode||0),isSuccess:Boolean(t.isSuccess),durationMs:Math.max(0,Math.round(Number(t.durationMs||0))),errorMessage:t.errorMessage?String(t.errorMessage).slice(0,180):"",timestamp:Number(t.timestamp||Date.now())};return r.webhookLogs=[a,...s].slice(0,15),writeBotDatabaseAtomic(e,r),r.webhookLogs}export function clearWebhookDeliveryLogs(e){const t=readBotDatabase(e);return t.webhookLogs=[],writeBotDatabaseAtomic(e,t),[]}export function exportUserBotConfig(e){const t=readBotDatabase(e);return{schemaVersion:"xu-core-config-v2",exportedAt:(new Date).toISOString(),settings:t.settings}}export function importUserBotConfig(e,t){if(!t||"object"!=typeof t)throw new Error("Format file JSON konfigurasi tidak valid.");const r=t.settings&&"object"==typeof t.settings?t.settings:t,s=readBotDatabase(e),a={...s.settings};if("string"==typeof r.botName&&r.botName.trim()&&(a.botName=r.botName.trim().slice(0,60)),"string"==typeof r.packname&&(a.packname=r.packname.trim().slice(0,60)),"string"==typeof r.author&&(a.author=r.author.trim().slice(0,60)),"boolean"==typeof r.autoRead&&(a.autoRead=r.autoRead),"boolean"==typeof r.publicMode&&(a.publicMode=r.publicMode),"boolean"==typeof r.isNoPrefix&&(a.isNoPrefix=r.isNoPrefix),"boolean"==typeof r.allowedPc&&(a.allowedPc=r.allowedPc),"boolean"==typeof r.isAiEnabled&&(a.isAiEnabled=r.isAiEnabled),"boolean"==typeof r.aiGroupAutoReply&&(a.aiGroupAutoReply=r.aiGroupAutoReply),"string"==typeof r.aiSystemPrompt&&(a.aiSystemPrompt=r.aiSystemPrompt.trim().slice(0,2e3)),"string"==typeof r.webhookUrl&&(a.webhookUrl=r.webhookUrl.trim().slice(0,300)),"string"==typeof r.webhookSecret&&(a.webhookSecret=r.webhookSecret.trim().slice(0,120)),Array.isArray(r.owners)&&(a.owners=Array.from(new Set(r.owners.map(e=>String(e).replace(/\D/g,"")).filter(e=>e.length>=6&&e.length<=18))).slice(0,20)),Array.isArray(r.toxic)&&(a.toxic=r.toxic.map(e=>String(e).trim().toLowerCase()).filter(Boolean).slice(0,100)),Array.isArray(r.disabledCategories)&&(a.disabledCategories=Array.from(new Set(r.disabledCategories.map(e=>String(e).trim().toLowerCase()).filter(Boolean)))),Array.isArray(r.autoReplies)&&(a.autoReplies=r.autoReplies.filter(e=>e&&String(e.trigger||"").trim()).map(e=>({trigger:String(e.trigger).trim().slice(0,80),response:String(e.response||"").trim().slice(0,500),matchType:["exact","contains","starts"].includes(String(e.matchType||"exact").toLowerCase())?String(e.matchType).toLowerCase():"exact",mediaType:["text","image","sticker","document"].includes(String(e.mediaType||"text").toLowerCase())?String(e.mediaType).toLowerCase():"text",mediaUrl:String(e.mediaUrl||"").trim().slice(0,400)})).slice(0,30)),r.customMessages&&"object"==typeof r.customMessages){const e=["wait","limit","premium","owner","group","private","admin","botAdmin"];a.customMessages={...a.customMessages||{}};for(const t of e)"string"==typeof r.customMessages[t]&&(a.customMessages[t]=r.customMessages[t].trim().slice(0,300))}if(r.prefixConfig&&"object"==typeof r.prefixConfig){const e=String(r.prefixConfig.prefixes??a.prefixConfig.prefixes??".!/#").trim().slice(0,20);a.prefixConfig={prefixes:e||".!/#",cooldownSeconds:Math.max(0,Math.min(60,Number(r.prefixConfig.cooldownSeconds??3)||0)),spamLimit:Math.max(2,Math.min(30,Number(r.prefixConfig.spamLimit??5)||5)),spamCooldownSeconds:Math.max(5,Math.min(300,Number(r.prefixConfig.spamCooldownSeconds??15)||15))}}return r.menuConfig&&"object"==typeof r.menuConfig&&(a.menuConfig={header:String(r.menuConfig.header||"").trim().slice(0,200),footer:String(r.menuConfig.footer||"").trim().slice(0,200),thumbnailUrl:String(r.menuConfig.thumbnailUrl||"").trim().slice(0,400)}),r.limitConfig&&"object"==typeof r.limitConfig&&(a.limitConfig={...a.limitConfig||{},defaultLimit:Math.max(1,Math.min(1e4,parseInt(r.limitConfig.defaultLimit??25,10)||25)),resetHourWib:Math.max(0,Math.min(23,parseInt(r.limitConfig.resetHourWib??0,10)||0)),autoResetEnabled:Boolean(r.limitConfig.autoResetEnabled??!0)}),r.groupConfigs&&"object"==typeof r.groupConfigs&&(a.groupConfigs=r.groupConfigs),s.settings=a,writeBotDatabaseAtomic(e,s,{immediate:!0}),s}export function getGlobalAnnouncements(){return readMasterDatabaseFile().announcements||[]}export function getGlobalAnnouncement(){const e=getGlobalAnnouncements();return 0===e.length?{text:"",level:"info",updatedAt:0}:f(e)}export function addGlobalAnnouncement({title:e="",category:t="INFO",text:r=""}={}){const s=String(r||"").trim().slice(0,1200);if(!s)return null;const a=readMasterDatabaseFile(),i=g(t),n=String(e||"").trim().slice(0,100)||"Pengumuman / Update API",o=Date.now(),l={id:`ann_${o}_${Math.random().toString(36).slice(2,7)}`,title:n,category:i,text:s,createdAt:o};return a.announcements=[l,...a.announcements||[]].slice(0,50),a.announcement=f(a.announcements),writeMasterDatabaseFileAtomic(a),{item:l,list:a.announcements}}export function deleteGlobalAnnouncementById(e){const t=String(e||"").trim();if(!t)return null;const r=readMasterDatabaseFile(),s=(r.announcements||[]).length;return r.announcements=(r.announcements||[]).filter(e=>e.id!==t),r.announcements.length===s?null:(r.announcement=f(r.announcements),writeMasterDatabaseFileAtomic(r),r.announcements)}export function clearAllGlobalAnnouncements(){const e=readMasterDatabaseFile();return e.announcements=[],e.announcement=f([]),writeMasterDatabaseFileAtomic(e),[]}export function setGlobalAnnouncement(e,t="info",r="Pengumuman / Update API"){const s=String(e||"").trim();if(!s)return clearAllGlobalAnnouncements(),{text:"",level:"info",updatedAt:Date.now()};const a=addGlobalAnnouncement({title:r,category:g(t),text:s});return f(a?a.list:[])}export function isPlatformAdminUser(e){if(!e?.googleId)return!1;const t=String(e.googleId).toLowerCase(),r=String(e.email||"").toLowerCase();if(s.length>0||a.length>0)return a.includes(t)||r&&s.includes(r);const i=readMasterDatabaseFile();return 0===i.platformAdmins.length?(i.platformAdmins.push(e.googleId),writeMasterDatabaseFileAtomic(i),!0):i.platformAdmins.some(e=>String(e).toLowerCase()===t)}export function isPlatformAdminById(e){if(!e)return!1;const t=String(e).toLowerCase();return!!a.includes(t)||readMasterDatabaseFile().platformAdmins.some(e=>String(e).toLowerCase()===t)}export function readBotDatabase(e){const t=readMasterDatabaseFile(),r=t.users[e],s={wait:i.mess.wait,limit:i.mess.limit,premium:i.mess.premium,owner:i.mess.owner,group:i.mess.group,private:i.mess.private,admin:i.mess.admin,botAdmin:i.mess.botAdmin},a={prefixes:".!/#",cooldownSeconds:3,spamLimit:5,spamCooldownSeconds:15},o={header:i.header,footer:i.footer,thumbnailUrl:""},l={defaultLimit:25,resetHourWib:0,autoResetEnabled:!0,lastResetDate:""},u={autoRead:!0,publicMode:!0,botName:i.platformName,packname:i.platformName,author:"Surya Core",isNoPrefix:!0,allowedPc:!0,isAiEnabled:!1,aiGroupAutoReply:!1,aiSystemPrompt:"Kamu adalah asisten WhatsApp profesional yang ramah, informatif, dan menjawab singkat dalam Bahasa Indonesia.",webhookUrl:"",webhookSecret:"",groupConfigs:{},customMessages:s,prefixConfig:a,menuConfig:o,limitConfig:l,toxic:[],owners:[],disabledCategories:[],autoReplies:[]},c={plan:"Starter Trial",expiresAt:Date.now()+24*n*60*60*1e3,isReseller:!1,maxSlots:1,notifiedH3:!1,notifiedH1:!1,lastNotifiedExpiresAt:0},m={createdAt:0,lastUsedAt:0,totalCalls:0},d={googleUserId:e,phoneNumber:null,sessionName:null,apiKey:null,apiKeyStats:m,totalMessagesReceived:0,totalMessagesSent:0,uniqueUsers:[],trafficHistory:{},scheduledMessages:[],webhookLogs:[],startTime:Date.now(),subscription:c,settings:u};if(!r)return t.users[e]=d,writeMasterDatabaseFileAtomic(t),d;const p={...u,...r.settings||{}};p.toxic=Array.isArray(p.toxic)?p.toxic:[],p.owners=Array.isArray(p.owners)?p.owners:[],p.disabledCategories=Array.isArray(p.disabledCategories)?p.disabledCategories:[],p.autoReplies=Array.isArray(p.autoReplies)?p.autoReplies:[],p.isAiEnabled=Boolean(p.isAiEnabled),p.aiGroupAutoReply=Boolean(p.aiGroupAutoReply),p.aiSystemPrompt=String(p.aiSystemPrompt||u.aiSystemPrompt).slice(0,2e3),p.webhookUrl=String(p.webhookUrl||"").trim().slice(0,300),p.webhookSecret=String(p.webhookSecret||"").trim().slice(0,120),p.groupConfigs=p.groupConfigs&&"object"==typeof p.groupConfigs?p.groupConfigs:{},p.customMessages={...s,...p.customMessages&&"object"==typeof p.customMessages?p.customMessages:{}},p.prefixConfig={...a,...p.prefixConfig&&"object"==typeof p.prefixConfig?p.prefixConfig:{}},p.menuConfig={...o,...p.menuConfig&&"object"==typeof p.menuConfig?p.menuConfig:{}},p.limitConfig={...l,...p.limitConfig&&"object"==typeof p.limitConfig?p.limitConfig:{}};const g={...c,...r.subscription||{}},f={...m,...r.apiKeyStats||{}};return{...d,...r,apiKey:r.apiKey||null,apiKeyStats:f,uniqueUsers:Array.isArray(r.uniqueUsers)?r.uniqueUsers:[],trafficHistory:r.trafficHistory&&"object"==typeof r.trafficHistory?r.trafficHistory:{},scheduledMessages:Array.isArray(r.scheduledMessages)?r.scheduledMessages:[],webhookLogs:Array.isArray(r.webhookLogs)?r.webhookLogs.slice(0,15):[],subscription:g,settings:p}}export function writeBotDatabaseAtomic(e,t,r={}){const s=readMasterDatabaseFile(),a=s.users[e]||{};s.users[e]={...a,...t,googleUserId:e},writeMasterDatabaseFileAtomic(s,r)}export function incrementDailyTrafficRecord(e,t="in"){const r=getJakartaDateKey(new Date),s=e.trafficHistory&&"object"==typeof e.trafficHistory?{...e.trafficHistory}:{};s[r]||(s[r]={in:0,out:0}),"out"===t?s[r].out+=1:s[r].in+=1;const a=Object.keys(s).sort();for(;a.length>14;)delete s[a.shift()];return e.trafficHistory=s,e}export function buildLast7DaysTrafficSeries(e={}){const t=[],r=new Date;for(let s=6;s>=0;s-=1){const a=new Date(r.getTime()-24*s*60*60*1e3),i=getJakartaDateKey(a),n=new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jakarta",day:"2-digit",month:"short"}).format(a),o=e?.[i]||{in:0,out:0};t.push({date:i,label:n,in:Number(o.in||0),out:Number(o.out||0)})}return t}export function getUserSessionFolderPath(e,t=null){const s=readBotDatabase(e),a=t||s.sessionName||`qr_${e}`,i=String(a).replace(/[^a-zA-Z0-9_-]/g,"");return r.join(l,i)}export function getGlobalPlatformStatistics(e){const t=readMasterDatabaseFile();let r=0,s=0,a=0;for(const[,t]of e.entries())"CONNECTED"===t.status&&(a+=1);for(const e of Object.keys(t.users)){const a=t.users[e];r+=Number(a?.totalMessagesReceived||0),s+=Number(a?.totalMessagesSent||0)}return{totalActiveBots:a,globalMessagesReceived:r,globalMessagesSent:s}}export function calculateDirectorySizeBytes(e){if(!t.existsSync(e))return 0;let s=0;try{const a=t.readdirSync(e,{withFileTypes:!0});for(const i of a){const a=r.join(e,i.name);try{i.isDirectory()?s+=calculateDirectorySizeBytes(a):i.isFile()&&(s+=t.statSync(a).size)}catch{}}}catch{return 0}return s}export function getAllUsersGlobalMonitorSnapshot(e){const r=readMasterDatabaseFile(),s=Date.now(),a=new Map;for(const e of Object.values(r.authAccounts||{}))e?.userId&&a.set(e.userId,e);const i=new Set([...Object.keys(r.users||{}),...Array.from(e?e.keys():[])]),n=[];let o=0,l=0,u=0,c=0;for(const r of i){const i=readBotDatabase(r),m=e?e.get(r):null,d=a.get(r)||null;let p="OFFLINE";"CONNECTED"===m?.status?(p="ONLINE",o+=1):"CONNECTING"===m?.status?(p="CONNECTING",l+=1):u+=1;const g=i.sessionName?getUserSessionFolderPath(r,i.sessionName):getUserSessionFolderPath(r,`qr_${r}`),f=t.existsSync(g)?calculateDirectorySizeBytes(g):0;c+=f;const b=Number(i.subscription?.expiresAt||0),y=b>0?Math.max(0,b-s):0,h=b>0?Math.ceil(y/864e5):0,A=!isPlatformAdminById(r)&&b>0&&s>b;n.push({googleUserId:r,accountType:r.startsWith("local_")?"LOCAL":"GOOGLE",email:d?.email||null,displayName:m?.profile?.name||d?.fullName||i.settings?.botName||r,phoneNumber:m?.profile?.number||i.phoneNumber||null,ownerNumbers:Array.isArray(i.settings?.owners)?i.settings.owners:[],sessionName:i.sessionName||null,status:p,sessionSizeBytes:f,sessionSizeLabel:formatBytesReadable(f),subscription:{plan:i.subscription?.plan||"Starter Trial",expiresAt:b,remainingMs:y,remainingDays:h,isExpired:A,notifiedH3:Boolean(i.subscription?.notifiedH3),notifiedH1:Boolean(i.subscription?.notifiedH1)},totalMessagesReceived:Number(i.totalMessagesReceived||0),totalMessagesSent:Number(i.totalMessagesSent||0),uniqueUsersCount:Array.isArray(i.uniqueUsers)?i.uniqueUsers.length:0,isAiEnabled:Boolean(i.settings?.isAiEnabled),hasApiKey:Boolean(i.apiKey),apiKeyCalls:Number(i.apiKeyStats?.totalCalls||0)})}const m={ONLINE:0,CONNECTING:1,OFFLINE:2};return n.sort((e,t)=>{const r=(m[e.status]??3)-(m[t.status]??3);return 0!==r?r:Number(t.totalMessagesReceived||0)-Number(e.totalMessagesReceived||0)}),{summary:{totalUsers:n.length,onlineCount:o,connectingCount:l,offlineCount:u,totalSessionsBytes:c,totalSessionsSizeLabel:formatBytesReadable(c),timestamp:s},sessions:n}}
+// Manajemen database.json persisten dengan atomic write dan 3-tier priority sync ke supabase vault
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import {
+  ADMIN_EMAILS,
+  ADMIN_GOOGLE_IDS,
+  CONFIG,
+  DEFAULT_TRIAL_DAYS,
+  MAIN_DATABASE_FILE_PATH,
+  SESSIONS_ROOT_FOLDER_PATH,
+  SESSIONS_VOLUME_ROOT
+} from './config.js';
+import {
+  scheduleDatabaseVaultSync,
+  syncDatabaseToVaultImmediate
+} from './supabase-vault.js';
+
+const ALLOWED_ANNOUNCEMENT_CATEGORIES = ['INFO', 'SUCCESS', 'WARN', 'DANGER'];
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+const MAX_PUBLIC_CHAT_HISTORY = 120;
+const MAX_STICKERS_PER_USER = 60;
+const MAX_PINNED_MESSAGES = 10;
+const MEDIA_DELETE_GRACE_PERIOD_MS = 12 * 60 * 60 * 1000;
+
+// Format ukuran byte ke satuan mudah dibaca
+export function formatBytesReadable(bytes) {
+  const num = Number(bytes) || 0;
+  if (num < 1024) return `${num} B`;
+  if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`;
+  if (num < 1024 * 1024 * 1024) return `${(num / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(num / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+// Normalisasi kategori pengumuman ke format baku
+function normalizeAnnouncementCategory(rawCategory) {
+  const upper = String(rawCategory || 'INFO').trim().toUpperCase();
+  return ALLOWED_ANNOUNCEMENT_CATEGORIES.includes(upper) ? upper : 'INFO';
+}
+
+// Konversi item pengumuman terbaru ke format tunggal kompatibilitas lama
+function buildLegacyAnnouncementFromList(announcementsList = []) {
+  const latest = Array.isArray(announcementsList) && announcementsList.length > 0 ? announcementsList[0] : null;
+  if (!latest) {
+    return { text: '', level: 'info', updatedAt: Date.now() };
+  }
+  return {
+    text: latest.text,
+    level: normalizeAnnouncementCategory(latest.category).toLowerCase(),
+    updatedAt: Number(latest.createdAt || Date.now())
+  };
+}
+
+// Buat hash kata sandi atau otp aman menggunakan scrypt dan random salt
+function createScryptHashRecord(plainSecret) {
+  const saltHex = crypto.randomBytes(16).toString('hex');
+  const hashHex = crypto.scryptSync(String(plainSecret), saltHex, 64).toString('hex');
+  return { saltHex, hashHex };
+}
+
+// Verifikasi kata sandi atau otp terhadap hash tersimpan dengan timing-safe comparison
+function verifyScryptHashRecord(plainSecret, storedSaltHex, storedHashHex) {
+  if (!storedSaltHex || !storedHashHex) return false;
+  const computedBuffer = crypto.scryptSync(String(plainSecret), storedSaltHex, 64);
+  const storedBuffer = Buffer.from(storedHashHex, 'hex');
+  if (computedBuffer.length !== storedBuffer.length) return false;
+  return crypto.timingSafeEqual(computedBuffer, storedBuffer);
+}
+
+// Format kunci tanggal YYYY-MM-DD zona waktu Asia/Jakarta
+export function getJakartaDateKey(dateObj = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(dateObj);
+}
+
+// Normalisasi daftar pengumuman agar kompatibel dengan format lama dan baru
+function normalizeAnnouncementsList(parsedContent) {
+  if (Array.isArray(parsedContent?.announcements)) {
+    return parsedContent.announcements
+      .filter((item) => item && String(item.text || '').trim())
+      .map((item) => ({
+        id: String(item.id || `ann_${item.createdAt || Date.now()}`),
+        title: String(item.title || 'Pengumuman / Update API').trim().slice(0, 100),
+        category: normalizeAnnouncementCategory(item.category),
+        text: String(item.text || '').trim().slice(0, 1200),
+        createdAt: Number(item.createdAt || Date.now())
+      }))
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  const legacyText = String(parsedContent?.announcement?.text || '').trim();
+  if (legacyText) {
+    return [{
+      id: `ann_${parsedContent.announcement.updatedAt || Date.now()}`,
+      title: 'Pengumuman / Update API',
+      category: normalizeAnnouncementCategory(parsedContent.announcement.level),
+      text: legacyText,
+      createdAt: Number(parsedContent.announcement.updatedAt || Date.now())
+    }];
+  }
+
+  return [];
+}
+
+// Baca berkas master database.json secara aman beserta antrean hapus media
+export function readMasterDatabaseFile() {
+  const defaultMaster = {
+    users: {},
+    authAccounts: {},
+    platformAdmins: [],
+    vouchers: {},
+    passwordOtps: {},
+    publicChatMessages: [],
+    pinnedMessages: [],
+    pendingMediaDeletions: [],
+    userProfiles: {},
+    directMessages: {},
+    communityWelcomedIds: [],
+    announcement: { text: '', level: 'info', updatedAt: 0 },
+    announcements: []
+  };
+
+  if (!fs.existsSync(MAIN_DATABASE_FILE_PATH)) {
+    return defaultMaster;
+  }
+
+  try {
+    const parsedContent = JSON.parse(fs.readFileSync(MAIN_DATABASE_FILE_PATH, 'utf-8'));
+    if (!parsedContent || typeof parsedContent.users !== 'object') {
+      return defaultMaster;
+    }
+    const normalizedAnnouncements = normalizeAnnouncementsList(parsedContent);
+    return {
+      ...defaultMaster,
+      ...parsedContent,
+      authAccounts: parsedContent.authAccounts && typeof parsedContent.authAccounts === 'object'
+        ? parsedContent.authAccounts
+        : {},
+      platformAdmins: Array.isArray(parsedContent.platformAdmins) ? parsedContent.platformAdmins : [],
+      vouchers: parsedContent.vouchers && typeof parsedContent.vouchers === 'object'
+        ? parsedContent.vouchers
+        : {},
+      passwordOtps: parsedContent.passwordOtps && typeof parsedContent.passwordOtps === 'object'
+        ? parsedContent.passwordOtps
+        : {},
+      publicChatMessages: Array.isArray(parsedContent.publicChatMessages)
+        ? parsedContent.publicChatMessages.slice(-MAX_PUBLIC_CHAT_HISTORY)
+        : [],
+      pinnedMessages: Array.isArray(parsedContent.pinnedMessages)
+        ? parsedContent.pinnedMessages.slice(0, MAX_PINNED_MESSAGES)
+        : [],
+      pendingMediaDeletions: Array.isArray(parsedContent.pendingMediaDeletions)
+        ? parsedContent.pendingMediaDeletions
+        : [],
+      userProfiles: parsedContent.userProfiles && typeof parsedContent.userProfiles === 'object'
+        ? parsedContent.userProfiles
+        : {},
+      communityWelcomedIds: Array.isArray(parsedContent.communityWelcomedIds)
+        ? parsedContent.communityWelcomedIds
+        : [],
+      announcement: parsedContent.announcement && typeof parsedContent.announcement === 'object'
+        ? parsedContent.announcement
+        : defaultMaster.announcement,
+      announcements: normalizedAnnouncements,
+      directMessages: parsedContent.directMessages && typeof parsedContent.directMessages === 'object'
+        ? parsedContent.directMessages
+        : {}
+    };
+  } catch {
+    return defaultMaster;
+  }
+}
+
+// Tulis master database.json secara atomic lalu picu tier 1 immediate atau tier 2 debounced sync
+export function writeMasterDatabaseFileAtomic(masterDatabaseObject, { immediate = false } = {}) {
+  fs.mkdirSync(SESSIONS_VOLUME_ROOT, { recursive: true });
+  const tempFilePath = `${MAIN_DATABASE_FILE_PATH}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tempFilePath, JSON.stringify(masterDatabaseObject), 'utf-8');
+  fs.renameSync(tempFilePath, MAIN_DATABASE_FILE_PATH);
+
+  if (immediate) {
+    syncDatabaseToVaultImmediate().catch(() => {});
+  } else {
+    scheduleDatabaseVaultSync();
+  }
+}
+
+// Paksa sinkronisasi instan database.json ke supabase vault dengan await untuk transaksi kritis
+export async function flushDatabaseToVaultImmediate() {
+  return syncDatabaseToVaultImmediate();
+}
+
+// Manajemen ruang public live chat dan komunitas xu core
+export function getPublicChatMessages() {
+  const masterDb = readMasterDatabaseFile();
+  return Array.isArray(masterDb.publicChatMessages)
+    ? masterDb.publicChatMessages.slice(-MAX_PUBLIC_CHAT_HISTORY)
+    : [];
+}
+
+export function appendPublicChatMessage({
+  userId = '',
+  name = 'User',
+  avatarUrl = '',
+  isAdmin = false,
+  text = ''
+} = {}) {
+  const cleanText = String(text || '').trim().slice(0, 600);
+  if (!cleanText || !userId) return null;
+
+  const masterDb = readMasterDatabaseFile();
+  const list = Array.isArray(masterDb.publicChatMessages) ? masterDb.publicChatMessages : [];
+
+  const chatEntry = {
+    id: `pub_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    userId: String(userId).trim(),
+    name: String(name || 'User').trim().slice(0, 48),
+    handle: '',
+    avatarUrl: String(avatarUrl || '').trim().slice(0, 400),
+    role: isAdmin ? 'DEVELOPER' : 'MEMBER',
+    isAdmin: Boolean(isAdmin),
+    type: 'text',
+    text: cleanText,
+    mediaUrl: '',
+    replyTo: null,
+    reactions: [],
+    timestamp: Date.now()
+  };
+
+  masterDb.publicChatMessages = [...list, chatEntry].slice(-MAX_PUBLIC_CHAT_HISTORY);
+  writeMasterDatabaseFileAtomic(masterDb);
+  return { item: chatEntry, list: masterDb.publicChatMessages };
+}
+
+export function deletePublicChatMessage(messageId) {
+  const targetId = String(messageId || '').trim();
+  if (!targetId) return null;
+
+  const masterDb = readMasterDatabaseFile();
+  const list = Array.isArray(masterDb.publicChatMessages) ? masterDb.publicChatMessages : [];
+  const nextList = list.filter((item) => item.id !== targetId);
+  if (nextList.length === list.length) return null;
+
+  masterDb.publicChatMessages = nextList;
+  writeMasterDatabaseFileAtomic(masterDb);
+  return nextList;
+}
+
+export function clearPublicChatMessages() {
+  const masterDb = readMasterDatabaseFile();
+  masterDb.publicChatMessages = [];
+  writeMasterDatabaseFileAtomic(masterDb);
+  return [];
+}
+
+// Sinkronisasi dan manajemen profil akun user untuk settings profile dan komunitas
+export function getOrSyncUserProfile(sessionUser, isAdmin = false) {
+  const userId = String(sessionUser?.googleId || '').trim();
+  if (!userId) return null;
+
+  const masterDb = readMasterDatabaseFile();
+  masterDb.userProfiles = masterDb.userProfiles && typeof masterDb.userProfiles === 'object'
+    ? masterDb.userProfiles
+    : {};
+
+  const existingProfile = masterDb.userProfiles[userId];
+  const resolvedRole = isAdmin ? 'DEVELOPER' : 'MEMBER';
+  const sessionEmail = String(sessionUser?.email || '').trim().toLowerCase();
+  const sessionFullName = String(sessionUser?.fullName || sessionUser?.givenName || 'Member').trim().slice(0, 60);
+  const defaultDisplayName = String(sessionUser?.givenName || sessionFullName || 'Member').trim().slice(0, 20);
+  const sessionAvatar = String(sessionUser?.pictureUrl || '').trim().slice(0, 400);
+
+  if (!existingProfile) {
+    const newProfile = {
+      userId,
+      email: sessionEmail,
+      fullName: sessionFullName,
+      displayName: defaultDisplayName,
+      handle: '',
+      avatarUrl: sessionAvatar,
+      role: resolvedRole,
+      isAdmin: Boolean(isAdmin),
+      stickers: [],
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    masterDb.userProfiles[userId] = newProfile;
+    writeMasterDatabaseFileAtomic(masterDb);
+    return newProfile;
+  }
+
+  let hasProfileChanges = false;
+  const nextProfile = {
+    ...existingProfile,
+    userId,
+    stickers: Array.isArray(existingProfile.stickers) ? existingProfile.stickers : []
+  };
+
+  if (nextProfile.isAdmin !== Boolean(isAdmin) || nextProfile.role !== resolvedRole) {
+    nextProfile.isAdmin = Boolean(isAdmin);
+    nextProfile.role = resolvedRole;
+    hasProfileChanges = true;
+  }
+  if (!nextProfile.email && sessionEmail) {
+    nextProfile.email = sessionEmail;
+    hasProfileChanges = true;
+  }
+  if (!nextProfile.fullName && sessionFullName) {
+    nextProfile.fullName = sessionFullName;
+    hasProfileChanges = true;
+  }
+  if (!nextProfile.displayName) {
+    nextProfile.displayName = defaultDisplayName;
+    hasProfileChanges = true;
+  }
+  if (!nextProfile.avatarUrl && sessionAvatar) {
+    nextProfile.avatarUrl = sessionAvatar;
+    hasProfileChanges = true;
+  }
+
+  if (hasProfileChanges) {
+    nextProfile.updatedAt = Date.now();
+    masterDb.userProfiles[userId] = nextProfile;
+    writeMasterDatabaseFileAtomic(masterDb);
+  }
+
+  return nextProfile;
+}
+
+// Perbarui profil akun dan antrekan foto avatar lama bila diganti
+export function updateUserProfileAtomic(userId, { displayName, handle, avatarUrl } = {}) {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) {
+    throw new Error('User ID tidak valid.');
+  }
+
+  const masterDb = readMasterDatabaseFile();
+  masterDb.userProfiles = masterDb.userProfiles && typeof masterDb.userProfiles === 'object'
+    ? masterDb.userProfiles
+    : {};
+
+  const existingProfile = masterDb.userProfiles[cleanUserId] || {
+    userId: cleanUserId,
+    email: '',
+    fullName: 'Member',
+    displayName: 'Member',
+    handle: '',
+    avatarUrl: '',
+    role: isPlatformAdminById(cleanUserId) ? 'DEVELOPER' : 'MEMBER',
+    isAdmin: isPlatformAdminById(cleanUserId),
+    stickers: [],
+    createdAt: Date.now()
+  };
+
+  const previousAvatarUrl = String(existingProfile.avatarUrl || '').trim();
+  const nextProfile = {
+    ...existingProfile,
+    stickers: Array.isArray(existingProfile.stickers) ? existingProfile.stickers : []
+  };
+
+  if (typeof displayName === 'string' && displayName.trim()) {
+    const cleanDisplayName = displayName.trim();
+    if (cleanDisplayName.length > 20) {
+      throw new Error('Nama akun maksimal 20 karakter.');
+    }
+    nextProfile.displayName = cleanDisplayName;
+    nextProfile.fullName = cleanDisplayName;
+  }
+
+  if (typeof handle === 'string') {
+    const sanitizedHandle = handle.trim().replace(/\s+/g, '').slice(0, 32);
+    nextProfile.handle = sanitizedHandle;
+  }
+
+  if (typeof avatarUrl === 'string' && avatarUrl.trim()) {
+    nextProfile.avatarUrl = avatarUrl.trim().slice(0, 450);
+  }
+
+  nextProfile.updatedAt = Date.now();
+  masterDb.userProfiles[cleanUserId] = nextProfile;
+
+  // Sinkronkan juga nama terbaru ke akun lokal jika terdaftar di authAccounts
+  if (nextProfile.email && masterDb.authAccounts?.[nextProfile.email]) {
+    masterDb.authAccounts[nextProfile.email] = {
+      ...masterDb.authAccounts[nextProfile.email],
+      fullName: nextProfile.displayName,
+      givenName: nextProfile.displayName
+    };
+  }
+
+  if (previousAvatarUrl && previousAvatarUrl !== nextProfile.avatarUrl) {
+    enqueuePendingMediaDeletion([previousAvatarUrl], MEDIA_DELETE_GRACE_PERIOD_MS, masterDb);
+  }
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return nextProfile;
+}
+
+// Hapus seluruh data akun user permanen dengan tier 1 immediate sync
+export function deleteUserAccountPermanently(userId) {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return false;
+
+  const masterDb = readMasterDatabaseFile();
+  const candidateUrls = [];
+
+  const targetProfile = masterDb.userProfiles?.[cleanUserId];
+  if (targetProfile) {
+    if (targetProfile.avatarUrl) candidateUrls.push(targetProfile.avatarUrl);
+    for (const stk of Array.isArray(targetProfile.stickers) ? targetProfile.stickers : []) {
+      if (stk?.url) candidateUrls.push(stk.url);
+    }
+  }
+
+  if (masterDb.users && masterDb.users[cleanUserId]) {
+    delete masterDb.users[cleanUserId];
+  }
+  if (masterDb.userProfiles && masterDb.userProfiles[cleanUserId]) {
+    delete masterDb.userProfiles[cleanUserId];
+  }
+
+  if (masterDb.authAccounts && typeof masterDb.authAccounts === 'object') {
+    for (const [emailKey, accountObj] of Object.entries(masterDb.authAccounts)) {
+      if (accountObj?.userId === cleanUserId) {
+        delete masterDb.authAccounts[emailKey];
+      }
+    }
+  }
+
+  if (masterDb.passwordOtps && typeof masterDb.passwordOtps === 'object') {
+    for (const [emailKey, otpObj] of Object.entries(masterDb.passwordOtps)) {
+      if (otpObj?.userId === cleanUserId) {
+        delete masterDb.passwordOtps[emailKey];
+      }
+    }
+  }
+
+  if (Array.isArray(masterDb.platformAdmins)) {
+    masterDb.platformAdmins = masterDb.platformAdmins.filter((id) => id !== cleanUserId);
+  }
+  if (Array.isArray(masterDb.communityWelcomedIds)) {
+    masterDb.communityWelcomedIds = masterDb.communityWelcomedIds.filter((id) => id !== cleanUserId);
+  }
+
+  if (Array.isArray(masterDb.publicChatMessages)) {
+    masterDb.publicChatMessages = masterDb.publicChatMessages.map((msg) => {
+      if (!Array.isArray(msg?.reactions)) return msg;
+      return {
+        ...msg,
+        reactions: msg.reactions.filter((reaction) => reaction.userId !== cleanUserId)
+      };
+    });
+  }
+
+  enqueuePendingMediaDeletion(candidateUrls, MEDIA_DELETE_GRACE_PERIOD_MS, masterDb);
+  writeMasterDatabaseFileAtomic(masterDb, { immediate: true });
+  return true;
+}
+
+// Manajemen koleksi url stiker hibrida per user
+export function getUserStickerUrls(userId) {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return [];
+  const masterDb = readMasterDatabaseFile();
+  const stickers = masterDb.userProfiles?.[cleanUserId]?.stickers;
+  return Array.isArray(stickers) ? stickers : [];
+}
+
+export function appendUserStickerUrls(userId, newStickersList = []) {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return [];
+
+  const masterDb = readMasterDatabaseFile();
+  masterDb.userProfiles = masterDb.userProfiles && typeof masterDb.userProfiles === 'object'
+    ? masterDb.userProfiles
+    : {};
+
+  const existingProfile = masterDb.userProfiles[cleanUserId] || {
+    userId: cleanUserId,
+    displayName: 'Member',
+    fullName: 'Member',
+    role: isPlatformAdminById(cleanUserId) ? 'DEVELOPER' : 'MEMBER',
+    isAdmin: isPlatformAdminById(cleanUserId),
+    stickers: []
+  };
+
+  const currentStickers = Array.isArray(existingProfile.stickers) ? existingProfile.stickers : [];
+  const existingUrlsSet = new Set(currentStickers.map((entry) => entry.url));
+
+  const validIncoming = (Array.isArray(newStickersList) ? newStickersList : [])
+    .filter((item) => item && typeof item.url === 'string' && item.url.trim() && !existingUrlsSet.has(item.url.trim()))
+    .map((item) => ({
+      id: String(item.id || `stk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`),
+      url: item.url.trim().slice(0, 500),
+      createdAt: Number(item.createdAt || Date.now())
+    }));
+
+  const mergedStickers = [...validIncoming, ...currentStickers].slice(0, MAX_STICKERS_PER_USER);
+  masterDb.userProfiles[cleanUserId] = {
+    ...existingProfile,
+    stickers: mergedStickers,
+    updatedAt: Date.now()
+  };
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return mergedStickers;
+}
+
+export function removeUserStickerUrl(userId, stickerId) {
+  const cleanUserId = String(userId || '').trim();
+  const targetStickerId = String(stickerId || '').trim();
+  if (!cleanUserId) return [];
+
+  const masterDb = readMasterDatabaseFile();
+  const existingProfile = masterDb.userProfiles?.[cleanUserId];
+  if (!existingProfile || !Array.isArray(existingProfile.stickers)) return [];
+
+  const nextStickers = existingProfile.stickers.filter((item) => item.id !== targetStickerId);
+  masterDb.userProfiles[cleanUserId] = {
+    ...existingProfile,
+    stickers: nextStickers,
+    updatedAt: Date.now()
+  };
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return nextStickers;
+}
+
+// Hapus stiker dari koleksi favorit user berdasarkan url
+export function removeUserStickerByUrl(userId, stickerUrl) {
+  const cleanUserId = String(userId || '').trim();
+  const cleanUrl = String(stickerUrl || '').trim();
+  if (!cleanUserId || !cleanUrl) return [];
+
+  const masterDb = readMasterDatabaseFile();
+  const existingProfile = masterDb.userProfiles?.[cleanUserId];
+  if (!existingProfile || !Array.isArray(existingProfile.stickers)) return [];
+
+  const nextStickers = existingProfile.stickers.filter((item) => item?.url !== cleanUrl);
+  masterDb.userProfiles[cleanUserId] = {
+    ...existingProfile,
+    stickers: nextStickers,
+    updatedAt: Date.now()
+  };
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return nextStickers;
+}
+
+// Susun daftar anggota komunitas lengkap dengan status online dan peran
+export function getCommunityMembersList(onlineUserIdsSet = new Set()) {
+  const masterDb = readMasterDatabaseFile();
+  const profilesMap = masterDb.userProfiles && typeof masterDb.userProfiles === 'object'
+    ? masterDb.userProfiles
+    : {};
+
+  const members = Object.values(profilesMap)
+    .filter((profile) => profile && profile.userId)
+    .map((profile) => ({
+      userId: profile.userId,
+      displayName: profile.displayName || profile.fullName || 'Member',
+      handle: profile.handle || '',
+      avatarUrl: profile.avatarUrl || '',
+      role: profile.isAdmin || String(profile.role || '').toUpperCase() === 'DEVELOPER' ? 'DEVELOPER' : 'MEMBER',
+      isAdmin: Boolean(profile.isAdmin || String(profile.role || '').toUpperCase() === 'DEVELOPER'),
+      isOnline: onlineUserIdsSet instanceof Set ? onlineUserIdsSet.has(profile.userId) : false
+    }));
+
+  members.sort((a, b) => {
+    if (a.isAdmin !== b.isAdmin) return a.isAdmin ? -1 : 1;
+    if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+    return String(a.displayName).localeCompare(String(b.displayName));
+  });
+
+  return members;
+}
+
+// Buat kartu ucapan selamat datang otomatis saat anggota pertama kali mengunjungi komunitas
+export function createAutoWelcomeIfFirstVisit(userProfile) {
+  const userId = String(userProfile?.userId || '').trim();
+  if (!userId) return null;
+
+  const masterDb = readMasterDatabaseFile();
+  const welcomedList = Array.isArray(masterDb.communityWelcomedIds) ? masterDb.communityWelcomedIds : [];
+  if (welcomedList.includes(userId)) {
+    return null;
+  }
+
+  const totalMembers = Math.max(1, Object.keys(masterDb.userProfiles || {}).length);
+  const targetName = String(userProfile.displayName || userProfile.fullName || 'Anggota Baru').trim().slice(0, 48);
+  const nowMs = Date.now();
+
+  const welcomeEntry = {
+    id: `wlc_${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
+    userId: 'system_xucore_bot',
+    name: 'Xu Core Bot',
+    handle: '@xucore',
+    avatarUrl: '',
+    role: 'BOT',
+    isAdmin: true,
+    type: 'welcome',
+    isWelcome: true,
+    welcomeTargetUserId: userId,
+    welcomeTargetName: targetName,
+    welcomeTargetAvatar: String(userProfile.avatarUrl || '').trim().slice(0, 450),
+    text: `Halo ${targetName}, selamat bergabung di Xu Core Community! Sekarang kita ${totalMembers} anggota.`,
+    mediaUrl: '',
+    replyTo: null,
+    reactions: [],
+    timestamp: nowMs
+  };
+
+  masterDb.communityWelcomedIds = [...welcomedList, userId];
+  const currentMessages = Array.isArray(masterDb.publicChatMessages) ? masterDb.publicChatMessages : [];
+  masterDb.publicChatMessages = [...currentMessages, welcomeEntry].slice(-MAX_PUBLIC_CHAT_HISTORY);
+  writeMasterDatabaseFileAtomic(masterDb);
+
+  return welcomeEntry;
+}
+
+// Kumpulkan seluruh url media dan poster termasuk yang tertaut pada kutipan balasan
+function extractMessageMediaUrls(messageObj) {
+  if (!messageObj || typeof messageObj !== 'object') return [];
+  return [
+    messageObj.mediaUrl,
+    messageObj.posterUrl,
+    messageObj.replyTo?.mediaUrl,
+    messageObj.replyTo?.posterUrl
+  ].filter(Boolean);
+}
+
+// menyimpan pesan komunitas baru beserta daftar pembaca awal
+export function appendCommunityChatMessage({
+  userId = '',
+  name = 'Member',
+  handle = '',
+  avatarUrl = '',
+  role = 'MEMBER',
+  isAdmin = false,
+  type = 'text',
+  text = '',
+  mediaUrl = '',
+  posterUrl = '',
+  replyTo = null
+} = {}) {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return null;
+
+  const allowedTypes = ['text', 'image', 'video', 'sticker', 'announcement'];
+  const normalizedType = allowedTypes.includes(String(type || 'text').toLowerCase())
+    ? String(type).toLowerCase()
+    : 'text';
+
+  const cleanText = String(text || '').trim().slice(0, 600);
+  const cleanMediaUrl = String(mediaUrl || '').trim().slice(0, 500);
+  const cleanPosterUrl = String(posterUrl || '').trim().slice(0, 500);
+
+  if ((normalizedType === 'text' || normalizedType === 'announcement') && !cleanText) return null;
+  if (normalizedType !== 'text' && normalizedType !== 'announcement' && !cleanMediaUrl) return null;
+
+  const allowedReplyTypes = ['text', 'image', 'video', 'sticker', 'audio', 'document', 'announcement', 'welcome'];
+  const rawReplyType = String(replyTo?.type || 'text').trim().toLowerCase();
+  const cleanReplyTo = replyTo && typeof replyTo === 'object' && String(replyTo.id || '').trim()
+    ? {
+        id: String(replyTo.id).trim().slice(0, 80),
+        userId: String(replyTo.userId || '').trim().slice(0, 80),
+        name: String(replyTo.name || 'Member').trim().slice(0, 48),
+        type: allowedReplyTypes.includes(rawReplyType) ? rawReplyType : 'text',
+        mediaUrl: String(replyTo.mediaUrl || '').trim().slice(0, 500),
+        posterUrl: String(replyTo.posterUrl || '').trim().slice(0, 500),
+        text: String(replyTo.text || '[Pesan]').trim().slice(0, 140) || '[Pesan]'
+      }
+    : null;
+
+  const masterDb = readMasterDatabaseFile();
+  const currentList = Array.isArray(masterDb.publicChatMessages) ? masterDb.publicChatMessages : [];
+
+  const chatEntry = {
+    id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    userId: cleanUserId,
+    name: String(name || 'Member').trim().slice(0, 48),
+    handle: String(handle || '').trim().slice(0, 32),
+    avatarUrl: String(avatarUrl || '').trim().slice(0, 450),
+    role: isAdmin || String(role || '').toUpperCase() === 'DEVELOPER' ? 'DEVELOPER' : 'MEMBER',
+    isAdmin: Boolean(isAdmin),
+    type: normalizedType,
+    text: cleanText,
+    mediaUrl: cleanMediaUrl,
+    posterUrl: cleanPosterUrl,
+    replyTo: cleanReplyTo,
+    reactions: [],
+    viewedBy: [cleanUserId],
+    viewCount: 1,
+    timestamp: Date.now()
+  };
+
+  const combinedList = [...currentList, chatEntry];
+  const overflowCount = combinedList.length - MAX_PUBLIC_CHAT_HISTORY;
+  const trimmedCandidateUrls = [];
+
+  if (overflowCount > 0) {
+    for (const droppedMsg of combinedList.slice(0, overflowCount)) {
+      trimmedCandidateUrls.push(...extractMessageMediaUrls(droppedMsg));
+    }
+  }
+
+  masterDb.publicChatMessages = combinedList.slice(-MAX_PUBLIC_CHAT_HISTORY);
+  const pinPruneResult = pruneOrphanPinnedMessages(masterDb);
+
+  if (trimmedCandidateUrls.length > 0) {
+    enqueuePendingMediaDeletion(trimmedCandidateUrls, MEDIA_DELETE_GRACE_PERIOD_MS, masterDb);
+  }
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return {
+    item: chatEntry,
+    list: masterDb.publicChatMessages,
+    pinsChanged: pinPruneResult.changed,
+    pinnedMessages: pinPruneResult.pins
+  };
+}
+
+// mencatat daftar user unik yang telah melihat pesan komunitas
+export function markCommunityMessagesViewed(userId, messageIds = []) {
+  const cleanUserId = String(userId || '').trim();
+  const targetIdSet = new Set(
+    (Array.isArray(messageIds) ? messageIds : [])
+      .map((id) => String(id || '').trim())
+      .filter(Boolean)
+  );
+  if (!cleanUserId || targetIdSet.size === 0) return [];
+
+  const masterDb = readMasterDatabaseFile();
+  const messagesList = Array.isArray(masterDb.publicChatMessages) ? masterDb.publicChatMessages : [];
+  const updatedViews = [];
+  let hasChanges = false;
+
+  for (let idx = 0; idx < messagesList.length; idx += 1) {
+    const msg = messagesList[idx];
+    if (!msg?.id || !targetIdSet.has(msg.id)) continue;
+
+    const existingViewers = Array.isArray(msg.viewedBy)
+      ? msg.viewedBy.filter(Boolean)
+      : (msg.userId ? [msg.userId] : []);
+
+    if (!existingViewers.includes(cleanUserId)) {
+      const nextViewers = [...existingViewers, cleanUserId];
+      messagesList[idx] = {
+        ...msg,
+        viewedBy: nextViewers,
+        viewCount: nextViewers.length
+      };
+      updatedViews.push({
+        messageId: msg.id,
+        viewedBy: nextViewers,
+        viewCount: nextViewers.length
+      });
+      hasChanges = true;
+    }
+  }
+
+  if (hasChanges) {
+    masterDb.publicChatMessages = messagesList;
+    writeMasterDatabaseFileAtomic(masterDb);
+  }
+
+  return updatedViews;
+}
+
+// Toggle emoji reaction pada pesan komunitas
+export function toggleCommunityMessageReaction(messageId, emojiChar, actorProfile) {
+  const targetMessageId = String(messageId || '').trim();
+  const cleanEmoji = String(emojiChar || '').trim().slice(0, 16);
+  const actorUserId = String(actorProfile?.userId || '').trim();
+
+  if (!targetMessageId || !cleanEmoji || !actorUserId) return null;
+
+  const masterDb = readMasterDatabaseFile();
+  const messagesList = Array.isArray(masterDb.publicChatMessages) ? masterDb.publicChatMessages : [];
+  const targetIndex = messagesList.findIndex((msg) => msg?.id === targetMessageId);
+  if (targetIndex === -1) return null;
+
+  const targetMsg = messagesList[targetIndex];
+  const existingReactions = Array.isArray(targetMsg.reactions) ? [...targetMsg.reactions] : [];
+  const existingUserIndex = existingReactions.findIndex((r) => r.userId === actorUserId);
+
+  if (existingUserIndex !== -1 && existingReactions[existingUserIndex].emoji === cleanEmoji) {
+    existingReactions.splice(existingUserIndex, 1);
+  } else {
+    const newReaction = {
+      userId: actorUserId,
+      name: String(actorProfile.displayName || actorProfile.fullName || 'Member').trim().slice(0, 48),
+      avatarUrl: String(actorProfile.avatarUrl || '').trim().slice(0, 450),
+      emoji: cleanEmoji,
+      reactedAt: Date.now()
+    };
+
+    if (existingUserIndex !== -1) {
+      existingReactions[existingUserIndex] = newReaction;
+    } else {
+      existingReactions.push(newReaction);
+    }
+  }
+
+  const updatedMsg = {
+    ...targetMsg,
+    reactions: existingReactions
+  };
+  messagesList[targetIndex] = updatedMsg;
+  masterDb.publicChatMessages = messagesList;
+  writeMasterDatabaseFileAtomic(masterDb);
+
+  return updatedMsg;
+}
+
+// Periksa apakah url merupakan aset milik supabase storage atau volume lokal xu core
+function isManagedStorageMediaUrl(rawUrl) {
+  const cleanUrl = String(rawUrl || '').trim();
+  if (!cleanUrl) return false;
+  return cleanUrl.startsWith('/api/uploads/') || cleanUrl.includes('/storage/v1/object/public/');
+}
+
+// Pindai seluruh struktur database.json secara rekursif untuk mengumpulkan semua url aktif
+function collectAllReferencedUrlsInMasterDb(masterDb) {
+  const referencedSet = new Set();
+  const skipRootKeys = new Set(['pendingMediaDeletions', 'pinnedCommunityMessages']);
+
+  function walkNode(currentNode, isRootLevel = false) {
+    if (typeof currentNode === 'string') {
+      const trimmed = currentNode.trim();
+      if (isManagedStorageMediaUrl(trimmed)) {
+        referencedSet.add(trimmed);
+        referencedSet.add(trimmed.split('?')[0]);
+      }
+      return;
+    }
+
+    if (Array.isArray(currentNode)) {
+      for (const item of currentNode) {
+        walkNode(item, false);
+      }
+      return;
+    }
+
+    if (currentNode && typeof currentNode === 'object') {
+      for (const [key, value] of Object.entries(currentNode)) {
+        if (isRootLevel && skipRootKeys.has(key)) continue;
+        walkNode(value, false);
+      }
+    }
+  }
+
+  walkNode(masterDb || {}, true);
+  return referencedSet;
+}
+
+// Saring url media milik storage yang benar-benar nol referensi di seluruh database
+export function getUnreferencedMediaUrls(candidateUrls = [], existingMasterDb = null) {
+  const uniqueCandidates = Array.from(
+    new Set(
+      (Array.isArray(candidateUrls) ? candidateUrls : [candidateUrls])
+        .map((url) => String(url || '').trim())
+        .filter((url) => isManagedStorageMediaUrl(url))
+    )
+  );
+  if (uniqueCandidates.length === 0) return [];
+
+  const masterDb = existingMasterDb || readMasterDatabaseFile();
+  const referencedSet = collectAllReferencedUrlsInMasterDb(masterDb);
+
+  return uniqueCandidates.filter((url) => {
+    const baseUrl = url.split('?')[0];
+    return !referencedSet.has(url) && !referencedSet.has(baseUrl);
+  });
+}
+
+// Masukkan url yatim ke antrean hapus tertunda untuk mencegah race condition cache
+export function enqueuePendingMediaDeletion(
+  candidateUrls = [],
+  gracePeriodMs = MEDIA_DELETE_GRACE_PERIOD_MS,
+  existingMasterDb = null
+) {
+  const shouldPersistDirectly = !existingMasterDb;
+  const masterDb = existingMasterDb || readMasterDatabaseFile();
+  const unreferencedUrls = getUnreferencedMediaUrls(candidateUrls, masterDb);
+  if (unreferencedUrls.length === 0) return [];
+
+  const currentQueue = Array.isArray(masterDb.pendingMediaDeletions)
+    ? [...masterDb.pendingMediaDeletions]
+    : [];
+  const existingQueueUrlSet = new Set(currentQueue.map((entry) => String(entry?.url || '').trim()));
+
+  const nowMs = Date.now();
+  const safeGraceMs = Math.max(0, Number(gracePeriodMs) || 0);
+  const newlyQueued = [];
+
+  for (const mediaUrl of unreferencedUrls) {
+    if (existingQueueUrlSet.has(mediaUrl)) continue;
+    const queueEntry = {
+      url: mediaUrl,
+      queuedAt: nowMs,
+      deleteAfter: nowMs + safeGraceMs
+    };
+    currentQueue.push(queueEntry);
+    existingQueueUrlSet.add(mediaUrl);
+    newlyQueued.push(mediaUrl);
+  }
+
+  masterDb.pendingMediaDeletions = currentQueue.slice(-500);
+  if (shouldPersistDirectly && newlyQueued.length > 0) {
+    writeMasterDatabaseFileAtomic(masterDb);
+  }
+  return newlyQueued;
+}
+
+// Verifikasi ulang seluruh database sebelum mengeluarkan url jatuh tempo untuk dihapus di supabase
+export function popExpiredUnreferencedMediaUrls(nowMs = Date.now()) {
+  const masterDb = readMasterDatabaseFile();
+  const currentQueue = Array.isArray(masterDb.pendingMediaDeletions)
+    ? masterDb.pendingMediaDeletions
+    : [];
+  if (currentQueue.length === 0) return [];
+
+  const referencedSet = collectAllReferencedUrlsInMasterDb(masterDb);
+  const readyToDelete = [];
+  const remainingQueue = [];
+  let hasQueueChanged = false;
+
+  for (const entry of currentQueue) {
+    const cleanUrl = String(entry?.url || '').trim();
+    if (!isManagedStorageMediaUrl(cleanUrl)) {
+      hasQueueChanged = true;
+      continue;
+    }
+
+    const baseUrl = cleanUrl.split('?')[0];
+    const isStillReferenced = referencedSet.has(cleanUrl) || referencedSet.has(baseUrl);
+    if (isStillReferenced) {
+      hasQueueChanged = true;
+      continue;
+    }
+
+    if (Number(entry.deleteAfter || 0) <= nowMs) {
+      readyToDelete.push(cleanUrl);
+      hasQueueChanged = true;
+    } else {
+      remainingQueue.push(entry);
+    }
+  }
+
+  if (hasQueueChanged) {
+    masterDb.pendingMediaDeletions = remainingQueue;
+    writeMasterDatabaseFileAtomic(masterDb);
+  }
+
+  return Array.from(new Set(readyToDelete));
+}
+
+// Hapus pesan live chat berbasis peran dan antrekan media yatim termasuk kutipan balasan
+export function deleteCommunityMessageAuthorized(messageId, actorUserId, isAdmin = false) {
+  const targetId = String(messageId || '').trim();
+  const cleanActorId = String(actorUserId || '').trim();
+  if (!targetId || !cleanActorId) {
+    return { isSuccess: false, errorMessage: 'ID pesan tidak valid.' };
+  }
+
+  const masterDb = readMasterDatabaseFile();
+  const messagesList = Array.isArray(masterDb.publicChatMessages) ? masterDb.publicChatMessages : [];
+  const targetMsg = messagesList.find((msg) => msg?.id === targetId);
+
+  if (!targetMsg) {
+    return { isSuccess: false, errorMessage: 'Pesan tidak ditemukan atau sudah dihapus.' };
+  }
+
+  const isOwnerOfMessage = targetMsg.userId === cleanActorId;
+  if (!isAdmin && !isOwnerOfMessage) {
+    return { isSuccess: false, errorMessage: 'Akses ditolak: Anda hanya dapat menghapus pesan Anda sendiri.' };
+  }
+
+  const candidateUrls = extractMessageMediaUrls(targetMsg);
+
+  masterDb.publicChatMessages = messagesList.filter((msg) => msg?.id !== targetId);
+  masterDb.pinnedMessages = (Array.isArray(masterDb.pinnedMessages) ? masterDb.pinnedMessages : []).filter(
+    (pin) => pin?.messageId !== targetId
+  );
+
+  enqueuePendingMediaDeletion(candidateUrls, MEDIA_DELETE_GRACE_PERIOD_MS, masterDb);
+  writeMasterDatabaseFileAtomic(masterDb);
+
+  return {
+    isSuccess: true,
+    deletedId: targetId,
+    pinnedMessages: masterDb.pinnedMessages
+  };
+}
+
+// Bersihkan otomatis sematan yang pesan aslinya sudah dihapus atau hilang dari riwayat
+function pruneOrphanPinnedMessages(masterDb) {
+  const currentPins = Array.isArray(masterDb.pinnedMessages) ? masterDb.pinnedMessages : [];
+  if (currentPins.length === 0) return { changed: false, pins: [] };
+
+  const activeMsgIds = new Set(
+    (Array.isArray(masterDb.publicChatMessages) ? masterDb.publicChatMessages : [])
+      .map((msg) => msg?.id)
+      .filter(Boolean)
+  );
+
+  const validPins = [];
+  const orphanUrls = [];
+
+  for (const pin of currentPins) {
+    if (pin?.messageId && activeMsgIds.has(pin.messageId)) {
+      validPins.push(pin);
+    } else {
+      if (pin?.mediaUrl) orphanUrls.push(pin.mediaUrl);
+      if (pin?.posterUrl) orphanUrls.push(pin.posterUrl);
+    }
+  }
+
+  const changed = validPins.length !== currentPins.length;
+  if (changed) {
+    masterDb.pinnedMessages = validPins;
+    if (orphanUrls.length > 0) {
+      enqueuePendingMediaDeletion(orphanUrls, MEDIA_DELETE_GRACE_PERIOD_MS, masterDb);
+    }
+  }
+
+  return { changed, pins: validPins };
+}
+
+// Baca daftar chat beranda yang disematkan oleh akun user
+export function getUserPinnedHomeChats(userId) {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return [];
+  const masterDb = readMasterDatabaseFile();
+  const pinnedList = masterDb.userProfiles?.[cleanUserId]?.pinnedHomeChats;
+  return Array.isArray(pinnedList) ? pinnedList : [];
+}
+
+// Sematkan atau lepas sematan chat di beranda milik akun user
+export function toggleUserPinnedHomeChat(userId, rawChatKey) {
+  const cleanUserId = String(userId || '').trim();
+  const cleanChatKey = String(rawChatKey || '').trim().slice(0, 120);
+  if (!cleanUserId || !cleanChatKey) return [];
+
+  const masterDb = readMasterDatabaseFile();
+  masterDb.userProfiles = masterDb.userProfiles && typeof masterDb.userProfiles === 'object'
+    ? masterDb.userProfiles
+    : {};
+
+  const existingProfile = masterDb.userProfiles[cleanUserId] || { userId: cleanUserId };
+  const currentPins = Array.isArray(existingProfile.pinnedHomeChats)
+    ? existingProfile.pinnedHomeChats.filter(Boolean)
+    : [];
+
+  const nextPins = currentPins.includes(cleanChatKey)
+    ? currentPins.filter((key) => key !== cleanChatKey)
+    : [cleanChatKey, ...currentPins].slice(0, 10);
+
+  masterDb.userProfiles[cleanUserId] = {
+    ...existingProfile,
+    pinnedHomeChats: nextPins,
+    updatedAt: Date.now()
+  };
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return nextPins;
+}
+
+// Baca dan simpan daftar chat bot wa yang disembunyikan dari beranda user
+export function getUserHiddenWaChats(userId) {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return {};
+  const masterDb = readMasterDatabaseFile();
+  const hiddenMap = masterDb.userProfiles?.[cleanUserId]?.hiddenWaChats;
+  return hiddenMap && typeof hiddenMap === 'object' ? hiddenMap : {};
+}
+
+export function hideWaChatForUser(userId, chatJid) {
+  const cleanUserId = String(userId || '').trim();
+  const cleanJid = String(chatJid || '').trim().slice(0, 120);
+  if (!cleanUserId || !cleanJid) return { hiddenWaChats: {}, pinnedHomeChats: [] };
+
+  const masterDb = readMasterDatabaseFile();
+  masterDb.userProfiles = masterDb.userProfiles && typeof masterDb.userProfiles === 'object'
+    ? masterDb.userProfiles
+    : {};
+
+  const existingProfile = masterDb.userProfiles[cleanUserId] || { userId: cleanUserId };
+  const nextHiddenMap = {
+    ...(existingProfile.hiddenWaChats && typeof existingProfile.hiddenWaChats === 'object' ? existingProfile.hiddenWaChats : {}),
+    [cleanJid]: Date.now()
+  };
+  const nextPinnedHome = (Array.isArray(existingProfile.pinnedHomeChats) ? existingProfile.pinnedHomeChats : []).filter(
+    (key) => key !== `wa:${cleanJid}`
+  );
+
+  masterDb.userProfiles[cleanUserId] = {
+    ...existingProfile,
+    hiddenWaChats: nextHiddenMap,
+    pinnedHomeChats: nextPinnedHome,
+    updatedAt: Date.now()
+  };
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return { hiddenWaChats: nextHiddenMap, pinnedHomeChats: nextPinnedHome };
+}
+
+// Hapus percakapan dm dari beranda akun sendiri tanpa merusak riwayat lawan bicara
+export function deleteDmRoomForUser(userId, peerUserId) {
+  const cleanUserId = String(userId || '').trim();
+  const cleanPeerId = String(peerUserId || '').trim();
+  const roomKey = buildDmRoomKey(cleanUserId, cleanPeerId);
+  if (!cleanUserId || !cleanPeerId || !roomKey) {
+    return { isSuccess: false, pinnedHomeChats: [] };
+  }
+
+  const masterDb = readMasterDatabaseFile();
+  const nowMs = Date.now();
+  const existingRoom = masterDb.directMessages?.[roomKey];
+
+  if (existingRoom) {
+    const nextHiddenBy = { ...(existingRoom.hiddenBy || {}), [cleanUserId]: true };
+    const nextClearedAtBy = { ...(existingRoom.clearedAtBy || {}), [cleanUserId]: nowMs };
+    const nextUnreadBy = { ...(existingRoom.unreadBy || {}), [cleanUserId]: 0 };
+
+    const participants = Array.isArray(existingRoom.participants)
+      ? existingRoom.participants
+      : [cleanUserId, cleanPeerId];
+    const minClearedAll = participants.every((pid) => Number(nextClearedAtBy[pid] || 0) > 0)
+      ? Math.min(...participants.map((pid) => Number(nextClearedAtBy[pid] || 0)))
+      : 0;
+
+    const existingMessages = Array.isArray(existingRoom.messages) ? existingRoom.messages : [];
+    let nextMessages = existingMessages;
+    const droppedMediaUrls = [];
+
+    if (minClearedAll > 0) {
+      nextMessages = existingMessages.filter((msg) => {
+        const isKeep = Number(msg?.timestamp || 0) > minClearedAll;
+        if (!isKeep) {
+          droppedMediaUrls.push(...extractMessageMediaUrls(msg));
+        }
+        return isKeep;
+      });
+    }
+
+    masterDb.directMessages[roomKey] = {
+      ...existingRoom,
+      hiddenBy: nextHiddenBy,
+      clearedAtBy: nextClearedAtBy,
+      unreadBy: nextUnreadBy,
+      messages: nextMessages
+    };
+
+    if (droppedMediaUrls.length > 0) {
+      enqueuePendingMediaDeletion(droppedMediaUrls, MEDIA_DELETE_GRACE_PERIOD_MS, masterDb);
+    }
+  }
+
+  masterDb.userProfiles = masterDb.userProfiles && typeof masterDb.userProfiles === 'object'
+    ? masterDb.userProfiles
+    : {};
+  const existingProfile = masterDb.userProfiles[cleanUserId] || { userId: cleanUserId };
+  const nextPinnedHome = (Array.isArray(existingProfile.pinnedHomeChats) ? existingProfile.pinnedHomeChats : []).filter(
+    (key) => key !== `dm:${cleanPeerId}`
+  );
+  masterDb.userProfiles[cleanUserId] = {
+    ...existingProfile,
+    pinnedHomeChats: nextPinnedHome,
+    updatedAt: nowMs
+  };
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return { isSuccess: true, pinnedHomeChats: nextPinnedHome };
+}
+
+// Ambil daftar pesan disematkan valid dan otomatis lepas pin yang pesannya sudah hilang
+export function getPinnedCommunityMessages(minTimestamp = 0) {
+  const masterDb = readMasterDatabaseFile();
+  const { changed, pins } = pruneOrphanPinnedMessages(masterDb);
+  if (changed) {
+    writeMasterDatabaseFileAtomic(masterDb);
+  }
+
+  const cleanMinTs = Math.max(0, Number(minTimestamp) || 0);
+  if (cleanMinTs <= 0) {
+    return pins.slice(0, MAX_PINNED_MESSAGES);
+  }
+
+  const messageMap = new Map(
+    (Array.isArray(masterDb.publicChatMessages) ? masterDb.publicChatMessages : [])
+      .filter((msg) => msg?.id)
+      .map((msg) => [msg.id, msg])
+  );
+
+  return pins
+    .filter((pin) => {
+      const originMsg = messageMap.get(pin.messageId);
+      return originMsg && Number(originMsg.timestamp || 0) > cleanMinTs;
+    })
+    .slice(0, MAX_PINNED_MESSAGES);
+}
+
+// Simpan pesan disematkan ke pinnedMessages lengkap dengan metadata thumbnail media
+export function addPinnedCommunityMessage({
+  messageId = '',
+  text = '',
+  pinnedBy = 'Admin',
+  mediaType = 'text',
+  mediaUrl = '',
+  posterUrl = ''
+} = {}) {
+  const cleanMessageId = String(messageId || '').trim().slice(0, 80);
+  const cleanText = String(text || '').trim().slice(0, 400);
+  if (!cleanMessageId || !cleanText) return getPinnedCommunityMessages();
+
+  const masterDb = readMasterDatabaseFile();
+  const currentPins = Array.isArray(masterDb.pinnedMessages)
+    ? masterDb.pinnedMessages
+    : [];
+
+  const filteredPins = currentPins.filter((pinItem) => pinItem?.messageId !== cleanMessageId);
+  const newPinEntry = {
+    id: `pin_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    messageId: cleanMessageId,
+    text: cleanText,
+    mediaType: String(mediaType || 'text').trim().toLowerCase().slice(0, 24),
+    mediaUrl: String(mediaUrl || '').trim().slice(0, 500),
+    posterUrl: String(posterUrl || '').trim().slice(0, 500),
+    pinnedBy: String(pinnedBy || 'Admin').trim().slice(0, 48),
+    pinnedAt: Date.now()
+  };
+
+  masterDb.pinnedMessages = [newPinEntry, ...filteredPins].slice(0, MAX_PINNED_MESSAGES);
+  delete masterDb.pinnedCommunityMessages;
+  writeMasterDatabaseFileAtomic(masterDb);
+  return masterDb.pinnedMessages;
+}
+
+// Lepas sematan pesan dan antrekan media terkait jika pesan aslinya sudah tidak ada
+export function removePinnedCommunityMessage(pinId) {
+  const targetPinId = String(pinId || '').trim();
+  const masterDb = readMasterDatabaseFile();
+  const currentPins = Array.isArray(masterDb.pinnedMessages) ? masterDb.pinnedMessages : [];
+  const removedPin = currentPins.find((pin) => pin?.id === targetPinId);
+  const nextPins = currentPins.filter((pin) => pin?.id !== targetPinId);
+
+  masterDb.pinnedMessages = nextPins;
+  if (removedPin) {
+    enqueuePendingMediaDeletion(
+      [removedPin.mediaUrl, removedPin.posterUrl].filter(Boolean),
+      MEDIA_DELETE_GRACE_PERIOD_MS,
+      masterDb
+    );
+  }
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return nextPins;
+}
+
+// Bentuk kunci unik ruang dm antara dua akun xu core
+export function buildDmRoomKey(userIdA, userIdB) {
+  const sortedIds = [String(userIdA || '').trim(), String(userIdB || '').trim()].filter(Boolean).sort();
+  if (sortedIds.length !== 2 || sortedIds[0] === sortedIds[1]) return '';
+  return `dm_${sortedIds[0]}__${sortedIds[1]}`;
+}
+
+// Ambil daftar percakapan dm aktif milik satu akun
+export function getUserDmRoomsList(userId, onlineUserIdsSet = new Set()) {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return [];
+
+  const masterDb = readMasterDatabaseFile();
+  const dmStore = masterDb.directMessages || {};
+  const profilesMap = masterDb.userProfiles || {};
+  const rooms = [];
+
+  for (const [roomKey, roomData] of Object.entries(dmStore)) {
+    if (!roomData || !Array.isArray(roomData.participants) || !roomData.participants.includes(cleanUserId)) {
+      continue;
+    }
+    if (roomData.hiddenBy?.[cleanUserId] === true) {
+      continue;
+    }
+
+    const peerUserId = roomData.participants.find((participantId) => participantId !== cleanUserId);
+    if (!peerUserId) continue;
+
+    const clearedAtMs = Number(roomData.clearedAtBy?.[cleanUserId] || 0);
+    const peerProfile = profilesMap[peerUserId] || {};
+    const messages = (Array.isArray(roomData.messages) ? roomData.messages : []).filter(
+      (msg) => Number(msg?.timestamp || 0) > clearedAtMs
+    );
+    const lastMsg = messages.length > 0 ? messages[messages.length - 1] : null;
+    const unreadCount = Number(roomData.unreadBy?.[cleanUserId] || 0);
+
+    rooms.push({
+      roomKey,
+      peerUserId,
+      name: peerProfile.displayName || peerProfile.fullName || 'Member',
+      handle: peerProfile.handle || '',
+      avatarUrl: peerProfile.avatarUrl || '',
+      role: peerProfile.isAdmin || String(peerProfile.role || '').toUpperCase() === 'DEVELOPER' ? 'DEVELOPER' : 'MEMBER',
+      isAdmin: Boolean(peerProfile.isAdmin),
+      isOnline: onlineUserIdsSet instanceof Set ? onlineUserIdsSet.has(peerUserId) : false,
+      lastMessage: lastMsg
+        ? (lastMsg.text || (lastMsg.type === 'sticker' ? '[Stiker]' : `[${String(lastMsg.type || 'Media').toUpperCase()}]`))
+        : '',
+      lastSenderName: lastMsg?.name || '',
+      lastTimestamp: Number(lastMsg?.timestamp || roomData.updatedAt || 0),
+      unreadCount
+    });
+  }
+
+  return rooms.sort((a, b) => Number(b.lastTimestamp || 0) - Number(a.lastTimestamp || 0));
+}
+
+// Ambil riwayat pesan dm antara dua akun dengan menghormati batas hapus milik viewer
+export function getDmRoomMessages(userIdA, userIdB) {
+  const roomKey = buildDmRoomKey(userIdA, userIdB);
+  if (!roomKey) return [];
+  const masterDb = readMasterDatabaseFile();
+  const roomData = masterDb.directMessages?.[roomKey];
+  const clearedAtMs = Number(roomData?.clearedAtBy?.[String(userIdA || '').trim()] || 0);
+  const messages = Array.isArray(roomData?.messages) ? roomData.messages : [];
+  return messages.filter((msg) => Number(msg?.timestamp || 0) > clearedAtMs).slice(-80);
+}
+
+// Simpan pesan dm baru, tampilkan kembali ruang tersembunyi, dan antrekan media lama
+export function appendDmMessage({
+  fromUserId = '',
+  toUserId = '',
+  senderProfile = null,
+  isAdmin = false,
+  type = 'text',
+  text = '',
+  mediaUrl = '',
+  posterUrl = '',
+  replyTo = null
+} = {}) {
+  const roomKey = buildDmRoomKey(fromUserId, toUserId);
+  if (!roomKey) return null;
+
+  const allowedTypes = ['text', 'image', 'video', 'sticker'];
+  const normalizedType = allowedTypes.includes(String(type || 'text').toLowerCase())
+    ? String(type).toLowerCase()
+    : 'text';
+  const cleanText = String(text || '').trim().slice(0, 600);
+  const cleanMediaUrl = String(mediaUrl || '').trim().slice(0, 500);
+  const cleanPosterUrl = String(posterUrl || '').trim().slice(0, 500);
+
+  if (normalizedType === 'text' && !cleanText) return null;
+  if (normalizedType !== 'text' && !cleanMediaUrl) return null;
+
+  const allowedReplyTypes = ['text', 'image', 'video', 'sticker', 'audio', 'document'];
+  const rawReplyType = String(replyTo?.type || 'text').trim().toLowerCase();
+  const cleanReplyTo = replyTo && typeof replyTo === 'object' && String(replyTo.id || '').trim()
+    ? {
+        id: String(replyTo.id).trim().slice(0, 80),
+        userId: String(replyTo.userId || '').trim().slice(0, 80),
+        name: String(replyTo.name || 'Member').trim().slice(0, 48),
+        type: allowedReplyTypes.includes(rawReplyType) ? rawReplyType : 'text',
+        mediaUrl: String(replyTo.mediaUrl || '').trim().slice(0, 500),
+        posterUrl: String(replyTo.posterUrl || '').trim().slice(0, 500),
+        text: String(replyTo.text || '[Pesan]').trim().slice(0, 140) || '[Pesan]'
+      }
+    : null;
+
+  const masterDb = readMasterDatabaseFile();
+  masterDb.directMessages = masterDb.directMessages && typeof masterDb.directMessages === 'object'
+    ? masterDb.directMessages
+    : {};
+
+  const cleanFromId = String(fromUserId).trim();
+  const cleanToId = String(toUserId).trim();
+
+  const existingRoom = masterDb.directMessages[roomKey] || {
+    roomKey,
+    participants: [cleanFromId, cleanToId],
+    unreadBy: {},
+    hiddenBy: {},
+    clearedAtBy: {},
+    messages: [],
+    updatedAt: Date.now()
+  };
+
+  const dmEntry = {
+    id: `dm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    roomKey,
+    userId: cleanFromId,
+    toUserId: cleanToId,
+    name: String(senderProfile?.displayName || senderProfile?.fullName || 'Member').trim().slice(0, 48),
+    handle: String(senderProfile?.handle || '').trim().slice(0, 32),
+    avatarUrl: String(senderProfile?.avatarUrl || '').trim().slice(0, 450),
+    role: isAdmin || String(senderProfile?.role || '').toUpperCase() === 'DEVELOPER' ? 'DEVELOPER' : 'MEMBER',
+    isAdmin: Boolean(isAdmin),
+    type: normalizedType,
+    text: cleanText,
+    mediaUrl: cleanMediaUrl,
+    posterUrl: cleanPosterUrl,
+    replyTo: cleanReplyTo,
+    reactions: [],
+    timestamp: Date.now()
+  };
+
+  const unreadBy = { ...(existingRoom.unreadBy || {}) };
+  unreadBy[cleanToId] = Number(unreadBy[cleanToId] || 0) + 1;
+  unreadBy[cleanFromId] = 0;
+
+  const hiddenBy = { ...(existingRoom.hiddenBy || {}), [cleanFromId]: false, [cleanToId]: false };
+
+  const combinedDmMessages = [...(Array.isArray(existingRoom.messages) ? existingRoom.messages : []), dmEntry];
+  const dmOverflowCount = combinedDmMessages.length - 80;
+  const trimmedDmUrls = [];
+
+  if (dmOverflowCount > 0) {
+    for (const droppedDm of combinedDmMessages.slice(0, dmOverflowCount)) {
+      trimmedDmUrls.push(...extractMessageMediaUrls(droppedDm));
+    }
+  }
+
+  masterDb.directMessages[roomKey] = {
+    ...existingRoom,
+    participants: [cleanFromId, cleanToId],
+    unreadBy,
+    hiddenBy,
+    messages: combinedDmMessages.slice(-80),
+    updatedAt: dmEntry.timestamp
+  };
+
+  if (trimmedDmUrls.length > 0) {
+    enqueuePendingMediaDeletion(trimmedDmUrls, MEDIA_DELETE_GRACE_PERIOD_MS, masterDb);
+  }
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return { roomKey, item: dmEntry };
+}
+
+// Tandai ruang dm sebagai sudah dibaca oleh user
+export function markDmRoomRead(userId, peerUserId) {
+  const roomKey = buildDmRoomKey(userId, peerUserId);
+  if (!roomKey) return false;
+
+  const masterDb = readMasterDatabaseFile();
+  const existingRoom = masterDb.directMessages?.[roomKey];
+  if (!existingRoom) return false;
+
+  existingRoom.unreadBy = { ...(existingRoom.unreadBy || {}), [String(userId).trim()]: 0 };
+  masterDb.directMessages[roomKey] = existingRoom;
+  writeMasterDatabaseFileAtomic(masterDb);
+  return true;
+}
+
+// Hapus pesan dm jika pemilik pesan atau admin lalu antrekan media yatim secara atomic
+export function deleteDmMessageAuthorized(userIdA, userIdB, messageId, actorUserId, isAdmin = false) {
+  const roomKey = buildDmRoomKey(userIdA, userIdB);
+  const targetId = String(messageId || '').trim();
+  if (!roomKey || !targetId) {
+    return { isSuccess: false, errorMessage: 'ID pesan DM tidak valid.' };
+  }
+
+  const masterDb = readMasterDatabaseFile();
+  const existingRoom = masterDb.directMessages?.[roomKey];
+  if (!existingRoom || !Array.isArray(existingRoom.messages)) {
+    return { isSuccess: false, errorMessage: 'Pesan tidak ditemukan.' };
+  }
+
+  const targetMsg = existingRoom.messages.find((msg) => msg?.id === targetId);
+  if (!targetMsg) {
+    return { isSuccess: false, errorMessage: 'Pesan tidak ditemukan.' };
+  }
+
+  if (!isAdmin && targetMsg.userId !== String(actorUserId || '').trim()) {
+    return { isSuccess: false, errorMessage: 'Anda hanya dapat menghapus pesan Anda sendiri.' };
+  }
+
+  const candidateUrls = extractMessageMediaUrls(targetMsg);
+
+  existingRoom.messages = existingRoom.messages.filter((msg) => msg?.id !== targetId);
+  masterDb.directMessages[roomKey] = existingRoom;
+
+  enqueuePendingMediaDeletion(candidateUrls, MEDIA_DELETE_GRACE_PERIOD_MS, masterDb);
+  writeMasterDatabaseFileAtomic(masterDb);
+  return { isSuccess: true, roomKey, deletedId: targetId };
+}
+
+// Ambil halaman riwayat pesan komunitas dengan cursor pagination
+export function getCommunityMessagesPage({ beforeId = '', beforeTimestamp = 0, limit = 30, minTimestamp = 0 } = {}) {
+  const safeLimit = Math.max(10, Math.min(60, Number(limit) || 30));
+  const cleanMinTs = Math.max(0, Number(minTimestamp) || 0);
+  const allMessages = getPublicChatMessages().filter((msgItem) => Number(msgItem?.timestamp || 0) > cleanMinTs);
+
+  let endSliceIndex = allMessages.length;
+  const cleanBeforeId = String(beforeId || '').trim();
+  const cleanBeforeTs = Number(beforeTimestamp) || 0;
+
+  if (cleanBeforeId) {
+    const foundIdx = allMessages.findIndex((msgItem) => msgItem?.id === cleanBeforeId);
+    if (foundIdx !== -1) {
+      endSliceIndex = foundIdx;
+    } else if (cleanBeforeTs > 0) {
+      endSliceIndex = allMessages.filter((msgItem) => Number(msgItem?.timestamp || 0) < cleanBeforeTs).length;
+    }
+  } else if (cleanBeforeTs > 0) {
+    endSliceIndex = allMessages.filter((msgItem) => Number(msgItem?.timestamp || 0) < cleanBeforeTs).length;
+  }
+
+  const startSliceIndex = Math.max(0, endSliceIndex - safeLimit);
+  return {
+    messages: allMessages.slice(startSliceIndex, endSliceIndex),
+    hasMore: startSliceIndex > 0
+  };
+}
+
+// Ambil halaman riwayat pesan dm dengan cursor pagination
+export function getDmMessagesPage(userIdA, userIdB, { beforeId = '', beforeTimestamp = 0, limit = 30 } = {}) {
+  const safeLimit = Math.max(10, Math.min(60, Number(limit) || 30));
+  const allMessages = getDmRoomMessages(userIdA, userIdB);
+
+  let endSliceIndex = allMessages.length;
+  const cleanBeforeId = String(beforeId || '').trim();
+  const cleanBeforeTs = Number(beforeTimestamp) || 0;
+
+  if (cleanBeforeId) {
+    const foundIdx = allMessages.findIndex((msgItem) => msgItem?.id === cleanBeforeId);
+    if (foundIdx !== -1) {
+      endSliceIndex = foundIdx;
+    } else if (cleanBeforeTs > 0) {
+      endSliceIndex = allMessages.filter((msgItem) => Number(msgItem?.timestamp || 0) < cleanBeforeTs).length;
+    }
+  } else if (cleanBeforeTs > 0) {
+    endSliceIndex = allMessages.filter((msgItem) => Number(msgItem?.timestamp || 0) < cleanBeforeTs).length;
+  }
+
+  const startSliceIndex = Math.max(0, endSliceIndex - safeLimit);
+  return {
+    messages: allMessages.slice(startSliceIndex, endSliceIndex),
+    hasMore: startSliceIndex > 0
+  };
+}
+
+// Baca penanda waktu bersihkan chat komunitas milik akun user tertentu
+export function getUserCommunityClearedAt(userId) {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return 0;
+  const masterDb = readMasterDatabaseFile();
+  return Number(masterDb.userProfiles?.[cleanUserId]?.communityClearedAt || 0);
+}
+
+// Simpan penanda waktu bersihkan chat komunitas khusus akun user tersebut
+export function setUserCommunityClearedAt(userId, clearedAtMs = Date.now()) {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return 0;
+  const normalizedTs = Math.max(0, Number(clearedAtMs) || Date.now());
+
+  const masterDb = readMasterDatabaseFile();
+  masterDb.userProfiles = masterDb.userProfiles && typeof masterDb.userProfiles === 'object'
+    ? masterDb.userProfiles
+    : {};
+
+  const existingProfile = masterDb.userProfiles[cleanUserId] || { userId: cleanUserId };
+  masterDb.userProfiles[cleanUserId] = {
+    ...existingProfile,
+    communityClearedAt: normalizedTs,
+    updatedAt: Date.now()
+  };
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return normalizedTs;
+}
+
+// Hapus seluruh riwayat pesan dan sematan forum global lalu antrekan seluruh media yatim
+export function clearCommunityMessagesGlobal() {
+  const masterDb = readMasterDatabaseFile();
+  const candidateUrls = [];
+
+  for (const msg of Array.isArray(masterDb.publicChatMessages) ? masterDb.publicChatMessages : []) {
+    candidateUrls.push(...extractMessageMediaUrls(msg));
+  }
+  for (const pin of Array.isArray(masterDb.pinnedMessages) ? masterDb.pinnedMessages : []) {
+    if (pin?.mediaUrl) candidateUrls.push(pin.mediaUrl);
+    if (pin?.posterUrl) candidateUrls.push(pin.posterUrl);
+  }
+
+  masterDb.publicChatMessages = [];
+  masterDb.pinnedMessages = [];
+  delete masterDb.pinnedCommunityMessages;
+
+  enqueuePendingMediaDeletion(candidateUrls, MEDIA_DELETE_GRACE_PERIOD_MS, masterDb);
+  writeMasterDatabaseFileAtomic(masterDb);
+  return { isSuccess: true, clearedAt: Date.now() };
+}
+
+// Cari akun login lokal berdasarkan alamat email
+export function findAuthAccountByEmail(rawEmail) {
+  const normalizedEmail = String(rawEmail || '').trim().toLowerCase();
+  if (!normalizedEmail) return null;
+  const masterDb = readMasterDatabaseFile();
+  return masterDb.authAccounts?.[normalizedEmail] || null;
+}
+
+// Cari akun login lokal berdasarkan userId
+export function findAuthAccountByUserId(userId) {
+  const cleanId = String(userId || '').trim();
+  if (!cleanId) return null;
+  const masterDb = readMasterDatabaseFile();
+  for (const account of Object.values(masterDb.authAccounts || {})) {
+    if (account && account.userId === cleanId) {
+      return account;
+    }
+  }
+  return null;
+}
+
+// Simpan akun login lokal baru ke database.json dengan tier 1 immediate sync
+export function saveAuthAccountAtomic(accountRecord) {
+  const normalizedEmail = String(accountRecord?.email || '').trim().toLowerCase();
+  if (!normalizedEmail) return null;
+
+  const masterDb = readMasterDatabaseFile();
+  masterDb.authAccounts = masterDb.authAccounts && typeof masterDb.authAccounts === 'object'
+    ? masterDb.authAccounts
+    : {};
+
+  masterDb.authAccounts[normalizedEmail] = {
+    ...accountRecord,
+    email: normalizedEmail
+  };
+
+  writeMasterDatabaseFileAtomic(masterDb, { immediate: true });
+  return masterDb.authAccounts[normalizedEmail];
+}
+
+// Ubah kata sandi akun lokal dengan tier 1 immediate sync
+export function changeLocalAccountPassword({ userId = '', email = '', currentPassword = '', newPassword = '' } = {}) {
+  const cleanCurrent = String(currentPassword || '');
+  const cleanNew = String(newPassword || '');
+
+  if (!cleanCurrent || cleanNew.length < 6) {
+    throw new Error('Kata sandi lama wajib diisi dan kata sandi baru minimal 6 karakter.');
+  }
+
+  const masterDb = readMasterDatabaseFile();
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  let targetAccount = normalizedEmail ? masterDb.authAccounts?.[normalizedEmail] : null;
+
+  if (!targetAccount && userId) {
+    targetAccount = Object.values(masterDb.authAccounts || {}).find((acc) => acc?.userId === userId) || null;
+  }
+
+  if (!targetAccount) {
+    throw new Error('Akun ini login melalui Google OAuth dan tidak memiliki kata sandi lokal.');
+  }
+
+  const isMatched = verifyScryptHashRecord(cleanCurrent, targetAccount.passwordSalt, targetAccount.passwordHash);
+  if (!isMatched) {
+    throw new Error('Kata sandi lama tidak sesuai.');
+  }
+
+  const { saltHex, hashHex } = createScryptHashRecord(cleanNew);
+  masterDb.authAccounts[targetAccount.email] = {
+    ...targetAccount,
+    passwordSalt: saltHex,
+    passwordHash: hashHex,
+    passwordUpdatedAt: Date.now()
+  };
+
+  writeMasterDatabaseFileAtomic(masterDb, { immediate: true });
+  return { email: targetAccount.email, userId: targetAccount.userId };
+}
+
+// Buat dan simpan kode otp reset password ke database.json
+export function createPasswordResetOtp({ email = '', userId = '', targetPhone = '' } = {}) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const cleanPhone = String(targetPhone || '').replace(/\D/g, '');
+
+  if (!normalizedEmail || !userId) {
+    throw new Error('Data akun untuk pembuatan OTP tidak lengkap.');
+  }
+  if (cleanPhone.length < 8) {
+    throw new Error('Nomor WhatsApp owner terdaftar tidak ditemukan untuk akun ini.');
+  }
+
+  const otpCode = String(crypto.randomInt(100000, 1000000));
+  const { saltHex, hashHex } = createScryptHashRecord(otpCode);
+  const nowMs = Date.now();
+  const expiresAt = nowMs + OTP_TTL_MS;
+
+  const masterDb = readMasterDatabaseFile();
+  masterDb.passwordOtps = masterDb.passwordOtps && typeof masterDb.passwordOtps === 'object'
+    ? masterDb.passwordOtps
+    : {};
+
+  // Bersihkan otp kadaluarsa agar database.json tetap ramping
+  for (const [key, entry] of Object.entries(masterDb.passwordOtps)) {
+    if (!entry || Number(entry.expiresAt || 0) <= nowMs) {
+      delete masterDb.passwordOtps[key];
+    }
+  }
+
+  masterDb.passwordOtps[normalizedEmail] = {
+    email: normalizedEmail,
+    userId,
+    targetPhone: cleanPhone,
+    otpSalt: saltHex,
+    otpHash: hashHex,
+    attempts: 0,
+    createdAt: nowMs,
+    expiresAt
+  };
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return { otpCode, targetPhone: cleanPhone, expiresAt };
+}
+
+// Verifikasi kode otp dan perbarui kata sandi akun lokal dengan tier 1 immediate sync
+export function verifyAndResetPasswordWithOtp({ email = '', otpCode = '', newPassword = '' } = {}) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const cleanOtp = String(otpCode || '').trim();
+  const cleanNewPassword = String(newPassword || '');
+
+  if (!normalizedEmail || !/^\d{6}$/.test(cleanOtp)) {
+    throw new Error('Email dan kode OTP 6 digit wajib diisi dengan benar.');
+  }
+  if (cleanNewPassword.length < 6) {
+    throw new Error('Kata sandi baru minimal terdiri dari 6 karakter.');
+  }
+
+  const masterDb = readMasterDatabaseFile();
+  const otpRecord = masterDb.passwordOtps?.[normalizedEmail];
+  const accountRecord = masterDb.authAccounts?.[normalizedEmail];
+
+  if (!accountRecord) {
+    throw new Error('Akun email lokal tidak ditemukan.');
+  }
+  if (!otpRecord) {
+    throw new Error('Kode OTP tidak ditemukan atau sudah digunakan. Silakan minta kode baru.');
+  }
+  if (Date.now() > Number(otpRecord.expiresAt || 0)) {
+    delete masterDb.passwordOtps[normalizedEmail];
+    writeMasterDatabaseFileAtomic(masterDb);
+    throw new Error('Kode OTP telah kedaluwarsa. Silakan minta kode OTP baru.');
+  }
+  if (Number(otpRecord.attempts || 0) >= OTP_MAX_ATTEMPTS) {
+    delete masterDb.passwordOtps[normalizedEmail];
+    writeMasterDatabaseFileAtomic(masterDb);
+    throw new Error('Terlalu banyak percobaan gagal. Silakan minta kode OTP baru.');
+  }
+
+  const isOtpValid = verifyScryptHashRecord(cleanOtp, otpRecord.otpSalt, otpRecord.otpHash);
+  if (!isOtpValid) {
+    masterDb.passwordOtps[normalizedEmail] = {
+      ...otpRecord,
+      attempts: Number(otpRecord.attempts || 0) + 1
+    };
+    writeMasterDatabaseFileAtomic(masterDb);
+    throw new Error('Kode OTP tidak cocok.');
+  }
+
+  const { saltHex, hashHex } = createScryptHashRecord(cleanNewPassword);
+  masterDb.authAccounts[normalizedEmail] = {
+    ...accountRecord,
+    passwordSalt: saltHex,
+    passwordHash: hashHex,
+    passwordUpdatedAt: Date.now()
+  };
+  delete masterDb.passwordOtps[normalizedEmail];
+
+  writeMasterDatabaseFileAtomic(masterDb, { immediate: true });
+  return { email: normalizedEmail, userId: accountRecord.userId };
+}
+
+// Crud sistem voucher dan redeem trial di dalam database.json dengan tier 1 immediate sync
+export function listVouchers() {
+  const masterDb = readMasterDatabaseFile();
+  return Object.values(masterDb.vouchers || {}).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+}
+
+export function createVoucher({
+  code = '',
+  durationDays = 7,
+  planName = '',
+  maxUses = 10,
+  expiresAt = 0
+} = {}) {
+  const normalizedCode = String(code || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 32);
+
+  if (!normalizedCode || normalizedCode.length < 3) {
+    throw new Error('Kode voucher minimal 3 karakter (huruf, angka, - atau _).');
+  }
+
+  const parsedDays = Math.max(1, Math.min(365, parseInt(durationDays, 10) || 7));
+  const parsedMaxUses = Math.max(1, Math.min(100000, parseInt(maxUses, 10) || 1));
+  const parsedExpiresAt = Number(expiresAt || 0);
+
+  const masterDb = readMasterDatabaseFile();
+  masterDb.vouchers = masterDb.vouchers && typeof masterDb.vouchers === 'object' ? masterDb.vouchers : {};
+
+  if (masterDb.vouchers[normalizedCode]) {
+    throw new Error(`Kode voucher [${normalizedCode}] sudah ada.`);
+  }
+
+  const newVoucher = {
+    code: normalizedCode,
+    durationDays: parsedDays,
+    planName: String(planName || '').trim().slice(0, 50) || `Voucher ${parsedDays} Hari`,
+    maxUses: parsedMaxUses,
+    usedCount: 0,
+    usedBy: [],
+    isActive: true,
+    expiresAt: parsedExpiresAt > 0 ? parsedExpiresAt : 0,
+    createdAt: Date.now()
+  };
+
+  masterDb.vouchers[normalizedCode] = newVoucher;
+  writeMasterDatabaseFileAtomic(masterDb, { immediate: true });
+  return newVoucher;
+}
+
+export function updateVoucher(rawCode, updates = {}) {
+  const normalizedCode = String(rawCode || '').trim().toUpperCase();
+  const masterDb = readMasterDatabaseFile();
+  const existing = masterDb.vouchers?.[normalizedCode];
+
+  if (!existing) {
+    throw new Error(`Voucher [${normalizedCode}] tidak ditemukan.`);
+  }
+
+  const nextVoucher = { ...existing };
+  if (typeof updates.isActive === 'boolean') nextVoucher.isActive = updates.isActive;
+  if (updates.durationDays !== undefined) {
+    nextVoucher.durationDays = Math.max(1, Math.min(365, parseInt(updates.durationDays, 10) || existing.durationDays));
+  }
+  if (updates.maxUses !== undefined) {
+    nextVoucher.maxUses = Math.max(1, Math.min(100000, parseInt(updates.maxUses, 10) || existing.maxUses));
+  }
+  if (typeof updates.planName === 'string' && updates.planName.trim()) {
+    nextVoucher.planName = updates.planName.trim().slice(0, 50);
+  }
+  if (updates.expiresAt !== undefined) {
+    nextVoucher.expiresAt = Math.max(0, Number(updates.expiresAt) || 0);
+  }
+
+  masterDb.vouchers[normalizedCode] = nextVoucher;
+  writeMasterDatabaseFileAtomic(masterDb, { immediate: true });
+  return nextVoucher;
+}
+
+export function deleteVoucher(rawCode) {
+  const normalizedCode = String(rawCode || '').trim().toUpperCase();
+  const masterDb = readMasterDatabaseFile();
+  if (!masterDb.vouchers?.[normalizedCode]) {
+    return false;
+  }
+  delete masterDb.vouchers[normalizedCode];
+  writeMasterDatabaseFileAtomic(masterDb, { immediate: true });
+  return true;
+}
+
+export function redeemVoucherForUser(googleUserId, rawCode) {
+  const cleanUserId = String(googleUserId || '').trim();
+  const normalizedCode = String(rawCode || '').trim().toUpperCase();
+
+  if (!cleanUserId) throw new Error('User ID tidak valid.');
+  if (!normalizedCode) throw new Error('Masukkan kode voucher terlebih dahulu.');
+
+  const masterDb = readMasterDatabaseFile();
+  const voucher = masterDb.vouchers?.[normalizedCode];
+
+  if (!voucher) {
+    throw new Error('Kode voucher tidak ditemukan.');
+  }
+  if (!voucher.isActive) {
+    throw new Error('Kode voucher sedang dinonaktifkan.');
+  }
+  if (voucher.expiresAt > 0 && Date.now() > Number(voucher.expiresAt)) {
+    throw new Error('Masa berlaku kode voucher ini sudah habis.');
+  }
+
+  const usedByList = Array.isArray(voucher.usedBy) ? voucher.usedBy : [];
+  if (usedByList.includes(cleanUserId)) {
+    throw new Error('Anda sudah pernah mengklaim kode voucher ini.');
+  }
+  if (Number(voucher.usedCount || 0) >= Number(voucher.maxUses || 1)) {
+    throw new Error('Kuota klaim kode voucher ini sudah habis.');
+  }
+
+  const userRecord = readBotDatabase(cleanUserId);
+  const baseTimestamp = Math.max(Date.now(), Number(userRecord.subscription?.expiresAt || 0));
+  const durationDays = Math.max(1, Number(voucher.durationDays || 1));
+  const nextExpiresAt = baseTimestamp + durationDays * 24 * 60 * 60 * 1000;
+
+  userRecord.subscription = {
+    ...(userRecord.subscription || {}),
+    plan: voucher.planName || `Voucher ${durationDays} Hari`,
+    expiresAt: nextExpiresAt,
+    notifiedH3: false,
+    notifiedH1: false,
+    lastNotifiedExpiresAt: 0
+  };
+
+  masterDb.users[cleanUserId] = userRecord;
+  masterDb.vouchers[normalizedCode] = {
+    ...voucher,
+    usedCount: Number(voucher.usedCount || 0) + 1,
+    usedBy: [...usedByList, cleanUserId],
+    lastRedeemedAt: Date.now()
+  };
+
+  writeMasterDatabaseFileAtomic(masterDb, { immediate: true });
+  return {
+    voucher: masterDb.vouchers[normalizedCode],
+    userDatabase: userRecord,
+    addedDays: durationDays,
+    expiresAt: nextExpiresAt
+  };
+}
+
+// Perpanjang masa aktif langganan user dengan tier 1 immediate sync
+export function extendUserSubscriptionAtomic(googleUserId, durationDays, customPlanName = '') {
+  const cleanUserId = String(googleUserId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  const parsedDays = Math.max(1, parseInt(durationDays, 10) || 0);
+  if (!cleanUserId || parsedDays <= 0) {
+    throw new Error('User ID atau durasi perpanjangan tidak valid.');
+  }
+
+  const targetDatabase = readBotDatabase(cleanUserId);
+  const baseTimestamp = Math.max(Date.now(), Number(targetDatabase.subscription?.expiresAt || 0));
+  const nextExpiresAt = baseTimestamp + parsedDays * 24 * 60 * 60 * 1000;
+
+  const resolvedPlan = customPlanName
+    ? String(customPlanName).trim().slice(0, 50)
+    : (parsedDays >= 90 ? 'Pro 90 Hari' : (parsedDays >= 30 ? 'Pro 30 Hari' : `Starter ${parsedDays} Hari`));
+
+  targetDatabase.subscription = {
+    ...(targetDatabase.subscription || {}),
+    plan: resolvedPlan,
+    expiresAt: nextExpiresAt,
+    notifiedH3: false,
+    notifiedH1: false,
+    lastNotifiedExpiresAt: 0
+  };
+
+  writeBotDatabaseAtomic(cleanUserId, targetDatabase, { immediate: true });
+  return targetDatabase;
+}
+
+// Manajemen api key whatsapp gateway per user dengan tier 1 immediate sync
+export function generateUserApiKey(googleUserId) {
+  const userDatabase = readBotDatabase(googleUserId);
+  const generatedKey = `xuc_${crypto.randomBytes(24).toString('hex')}`;
+  userDatabase.apiKey = generatedKey;
+  userDatabase.apiKeyStats = {
+    createdAt: Date.now(),
+    lastUsedAt: 0,
+    totalCalls: 0
+  };
+  writeBotDatabaseAtomic(googleUserId, userDatabase, { immediate: true });
+  return {
+    apiKey: generatedKey,
+    apiKeyStats: userDatabase.apiKeyStats
+  };
+}
+
+export function revokeUserApiKey(googleUserId) {
+  const userDatabase = readBotDatabase(googleUserId);
+  userDatabase.apiKey = null;
+  userDatabase.apiKeyStats = {
+    createdAt: 0,
+    lastUsedAt: 0,
+    totalCalls: 0
+  };
+  writeBotDatabaseAtomic(googleUserId, userDatabase, { immediate: true });
+  return true;
+}
+
+export function findUserByApiKey(rawApiKey) {
+  const cleanKey = String(rawApiKey || '').trim();
+  if (!cleanKey || !cleanKey.startsWith('xuc_')) return null;
+
+  const masterDb = readMasterDatabaseFile();
+  const incomingBuffer = Buffer.from(cleanKey, 'utf-8');
+
+  for (const [googleUserId, userRecord] of Object.entries(masterDb.users || {})) {
+    const storedKey = String(userRecord?.apiKey || '');
+    if (!storedKey) continue;
+    const storedBuffer = Buffer.from(storedKey, 'utf-8');
+    if (
+      storedBuffer.length === incomingBuffer.length &&
+      crypto.timingSafeEqual(storedBuffer, incomingBuffer)
+    ) {
+      return {
+        googleUserId,
+        userDatabase: readBotDatabase(googleUserId)
+      };
+    }
+  }
+  return null;
+}
+
+export function recordApiKeyUsage(googleUserId) {
+  const userDatabase = readBotDatabase(googleUserId);
+  userDatabase.apiKeyStats = {
+    createdAt: Number(userDatabase.apiKeyStats?.createdAt || Date.now()),
+    lastUsedAt: Date.now(),
+    totalCalls: Number(userDatabase.apiKeyStats?.totalCalls || 0) + 1
+  };
+  writeBotDatabaseAtomic(googleUserId, userDatabase);
+  return userDatabase.apiKeyStats;
+}
+
+// Simpan riwayat pengiriman webhook terbaru per user maksimal 15 entri
+export function appendWebhookDeliveryLog(googleUserId, entry = {}) {
+  const userDb = readBotDatabase(googleUserId);
+  const existingLogs = Array.isArray(userDb.webhookLogs) ? userDb.webhookLogs : [];
+
+  const deliveryItem = {
+    id: `whl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    event: String(entry.event || 'message.received').slice(0, 40),
+    url: String(entry.url || '').slice(0, 220),
+    statusCode: Number(entry.statusCode || 0),
+    isSuccess: Boolean(entry.isSuccess),
+    durationMs: Math.max(0, Math.round(Number(entry.durationMs || 0))),
+    errorMessage: entry.errorMessage ? String(entry.errorMessage).slice(0, 180) : '',
+    timestamp: Number(entry.timestamp || Date.now())
+  };
+
+  userDb.webhookLogs = [deliveryItem, ...existingLogs].slice(0, 15);
+  writeBotDatabaseAtomic(googleUserId, userDb);
+  return userDb.webhookLogs;
+}
+
+// Bersihkan seluruh riwayat pengiriman webhook milik user
+export function clearWebhookDeliveryLogs(googleUserId) {
+  const userDb = readBotDatabase(googleUserId);
+  userDb.webhookLogs = [];
+  writeBotDatabaseAtomic(googleUserId, userDb);
+  return [];
+}
+
+// Ekspor konfigurasi bot milik user ke objek json portabel
+export function exportUserBotConfig(googleUserId) {
+  const userDb = readBotDatabase(googleUserId);
+  return {
+    schemaVersion: 'xu-core-config-v2',
+    exportedAt: new Date().toISOString(),
+    settings: userDb.settings
+  };
+}
+
+// Impor dan sanitasi konfigurasi bot dari file json milik user dengan tier 1 immediate sync
+export function importUserBotConfig(googleUserId, rawConfigObj) {
+  if (!rawConfigObj || typeof rawConfigObj !== 'object') {
+    throw new Error('Format file JSON konfigurasi tidak valid.');
+  }
+
+  const sourceSettings = rawConfigObj.settings && typeof rawConfigObj.settings === 'object'
+    ? rawConfigObj.settings
+    : rawConfigObj;
+
+  const currentDb = readBotDatabase(googleUserId);
+  const merged = { ...currentDb.settings };
+
+  if (typeof sourceSettings.botName === 'string' && sourceSettings.botName.trim()) {
+    merged.botName = sourceSettings.botName.trim().slice(0, 60);
+  }
+  if (typeof sourceSettings.packname === 'string') merged.packname = sourceSettings.packname.trim().slice(0, 60);
+  if (typeof sourceSettings.author === 'string') merged.author = sourceSettings.author.trim().slice(0, 60);
+  if (typeof sourceSettings.autoRead === 'boolean') merged.autoRead = sourceSettings.autoRead;
+  if (typeof sourceSettings.publicMode === 'boolean') merged.publicMode = sourceSettings.publicMode;
+  if (typeof sourceSettings.isNoPrefix === 'boolean') merged.isNoPrefix = sourceSettings.isNoPrefix;
+  if (typeof sourceSettings.allowedPc === 'boolean') merged.allowedPc = sourceSettings.allowedPc;
+  if (typeof sourceSettings.isAiEnabled === 'boolean') merged.isAiEnabled = sourceSettings.isAiEnabled;
+  if (typeof sourceSettings.aiGroupAutoReply === 'boolean') merged.aiGroupAutoReply = sourceSettings.aiGroupAutoReply;
+  if (typeof sourceSettings.aiSystemPrompt === 'string') {
+    merged.aiSystemPrompt = sourceSettings.aiSystemPrompt.trim().slice(0, 2000);
+  }
+  if (typeof sourceSettings.webhookUrl === 'string') merged.webhookUrl = sourceSettings.webhookUrl.trim().slice(0, 300);
+  if (typeof sourceSettings.webhookSecret === 'string') merged.webhookSecret = sourceSettings.webhookSecret.trim().slice(0, 120);
+
+  if (Array.isArray(sourceSettings.owners)) {
+    merged.owners = Array.from(
+      new Set(
+        sourceSettings.owners
+          .map((n) => String(n).replace(/\D/g, ''))
+          .filter((n) => n.length >= 6 && n.length <= 18)
+      )
+    ).slice(0, 20);
+  }
+  if (Array.isArray(sourceSettings.toxic)) {
+    merged.toxic = sourceSettings.toxic.map((w) => String(w).trim().toLowerCase()).filter(Boolean).slice(0, 100);
+  }
+  if (Array.isArray(sourceSettings.disabledCategories)) {
+    merged.disabledCategories = Array.from(
+      new Set(sourceSettings.disabledCategories.map((c) => String(c).trim().toLowerCase()).filter(Boolean))
+    );
+  }
+  if (Array.isArray(sourceSettings.autoReplies)) {
+    merged.autoReplies = sourceSettings.autoReplies
+      .filter((item) => item && String(item.trigger || '').trim())
+      .map((item) => ({
+        trigger: String(item.trigger).trim().slice(0, 80),
+        response: String(item.response || '').trim().slice(0, 500),
+        matchType: ['exact', 'contains', 'starts'].includes(String(item.matchType || 'exact').toLowerCase())
+          ? String(item.matchType).toLowerCase()
+          : 'exact',
+        mediaType: ['text', 'image', 'sticker', 'document'].includes(String(item.mediaType || 'text').toLowerCase())
+          ? String(item.mediaType).toLowerCase()
+          : 'text',
+        mediaUrl: String(item.mediaUrl || '').trim().slice(0, 400)
+      }))
+      .slice(0, 30);
+  }
+
+  if (sourceSettings.customMessages && typeof sourceSettings.customMessages === 'object') {
+    const allowedMsgKeys = ['wait', 'limit', 'premium', 'owner', 'group', 'private', 'admin', 'botAdmin'];
+    merged.customMessages = { ...(merged.customMessages || {}) };
+    for (const key of allowedMsgKeys) {
+      if (typeof sourceSettings.customMessages[key] === 'string') {
+        merged.customMessages[key] = sourceSettings.customMessages[key].trim().slice(0, 300);
+      }
+    }
+  }
+
+  if (sourceSettings.prefixConfig && typeof sourceSettings.prefixConfig === 'object') {
+    const rawPrefixes = String(sourceSettings.prefixConfig.prefixes ?? merged.prefixConfig.prefixes ?? '.!/#').trim().slice(0, 20);
+    merged.prefixConfig = {
+      prefixes: rawPrefixes || '.!/#',
+      cooldownSeconds: Math.max(0, Math.min(60, Number(sourceSettings.prefixConfig.cooldownSeconds ?? 3) || 0)),
+      spamLimit: Math.max(2, Math.min(30, Number(sourceSettings.prefixConfig.spamLimit ?? 5) || 5)),
+      spamCooldownSeconds: Math.max(5, Math.min(300, Number(sourceSettings.prefixConfig.spamCooldownSeconds ?? 15) || 15))
+    };
+  }
+
+  if (sourceSettings.menuConfig && typeof sourceSettings.menuConfig === 'object') {
+    merged.menuConfig = {
+      header: String(sourceSettings.menuConfig.header || '').trim().slice(0, 200),
+      footer: String(sourceSettings.menuConfig.footer || '').trim().slice(0, 200),
+      thumbnailUrl: String(sourceSettings.menuConfig.thumbnailUrl || '').trim().slice(0, 400)
+    };
+  }
+
+  if (sourceSettings.limitConfig && typeof sourceSettings.limitConfig === 'object') {
+    merged.limitConfig = {
+      ...(merged.limitConfig || {}),
+      defaultLimit: Math.max(1, Math.min(10000, parseInt(sourceSettings.limitConfig.defaultLimit ?? 25, 10) || 25)),
+      resetHourWib: Math.max(0, Math.min(23, parseInt(sourceSettings.limitConfig.resetHourWib ?? 0, 10) || 0)),
+      autoResetEnabled: Boolean(sourceSettings.limitConfig.autoResetEnabled ?? true)
+    };
+  }
+
+  if (sourceSettings.groupConfigs && typeof sourceSettings.groupConfigs === 'object') {
+    merged.groupConfigs = sourceSettings.groupConfigs;
+  }
+
+  currentDb.settings = merged;
+  writeBotDatabaseAtomic(googleUserId, currentDb, { immediate: true });
+  return currentDb;
+}
+
+// Baca seluruh daftar pengumuman global terbaru
+export function getGlobalAnnouncements() {
+  return readMasterDatabaseFile().announcements || [];
+}
+
+// Baca pengumuman terbaru tunggal untuk kompatibilitas lama
+export function getGlobalAnnouncement() {
+  const list = getGlobalAnnouncements();
+  if (list.length === 0) {
+    return { text: '', level: 'info', updatedAt: 0 };
+  }
+  return buildLegacyAnnouncementFromList(list);
+}
+
+// Tambahkan pengumuman baru ke database.json
+export function addGlobalAnnouncement({ title = '', category = 'INFO', text = '' } = {}) {
+  const cleanText = String(text || '').trim().slice(0, 1200);
+  if (!cleanText) return null;
+
+  const masterDb = readMasterDatabaseFile();
+  const normalizedCategory = normalizeAnnouncementCategory(category);
+  const cleanTitle = String(title || '').trim().slice(0, 100) || 'Pengumuman / Update API';
+  const nowMs = Date.now();
+
+  const newEntry = {
+    id: `ann_${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
+    title: cleanTitle,
+    category: normalizedCategory,
+    text: cleanText,
+    createdAt: nowMs
+  };
+
+  masterDb.announcements = [newEntry, ...(masterDb.announcements || [])].slice(0, 50);
+  masterDb.announcement = buildLegacyAnnouncementFromList(masterDb.announcements);
+  writeMasterDatabaseFileAtomic(masterDb);
+
+  return {
+    item: newEntry,
+    list: masterDb.announcements
+  };
+}
+
+// Hapus satu pengumuman berdasarkan id dari database.json
+export function deleteGlobalAnnouncementById(announcementId) {
+  const targetId = String(announcementId || '').trim();
+  if (!targetId) return null;
+
+  const masterDb = readMasterDatabaseFile();
+  const prevLength = (masterDb.announcements || []).length;
+  masterDb.announcements = (masterDb.announcements || []).filter((item) => item.id !== targetId);
+
+  if (masterDb.announcements.length === prevLength) {
+    return null;
+  }
+
+  masterDb.announcement = buildLegacyAnnouncementFromList(masterDb.announcements);
+  writeMasterDatabaseFileAtomic(masterDb);
+  return masterDb.announcements;
+}
+
+// Hapus seluruh daftar pengumuman lama di database.json
+export function clearAllGlobalAnnouncements() {
+  const masterDb = readMasterDatabaseFile();
+  masterDb.announcements = [];
+  masterDb.announcement = buildLegacyAnnouncementFromList([]);
+  writeMasterDatabaseFileAtomic(masterDb);
+  return [];
+}
+
+// Setter pengumuman kompatibilitas lama
+export function setGlobalAnnouncement(text, level = 'info', title = 'Pengumuman / Update API') {
+  const cleanText = String(text || '').trim();
+  if (!cleanText) {
+    clearAllGlobalAnnouncements();
+    return { text: '', level: 'info', updatedAt: Date.now() };
+  }
+  const added = addGlobalAnnouncement({
+    title,
+    category: normalizeAnnouncementCategory(level),
+    text: cleanText
+  });
+  return buildLegacyAnnouncementFromList(added ? added.list : []);
+}
+
+// Cek apakah akun google memiliki hak akses admin platform
+export function isPlatformAdminUser(sessionUser) {
+  if (!sessionUser?.googleId) return false;
+
+  const normalizedId = String(sessionUser.googleId).toLowerCase();
+  const normalizedEmail = String(sessionUser.email || '').toLowerCase();
+
+  if (ADMIN_EMAILS.length > 0 || ADMIN_GOOGLE_IDS.length > 0) {
+    return (
+      ADMIN_GOOGLE_IDS.includes(normalizedId) ||
+      (normalizedEmail && ADMIN_EMAILS.includes(normalizedEmail))
+    );
+  }
+
+  const masterDb = readMasterDatabaseFile();
+  if (masterDb.platformAdmins.length === 0) {
+    masterDb.platformAdmins.push(sessionUser.googleId);
+    writeMasterDatabaseFileAtomic(masterDb);
+    return true;
+  }
+
+  return masterDb.platformAdmins.some((id) => String(id).toLowerCase() === normalizedId);
+}
+
+// Cek hak admin berdasarkan googleUserId saja untuk proses latar belakang
+export function isPlatformAdminById(googleUserId) {
+  if (!googleUserId) return false;
+  const normalizedId = String(googleUserId).toLowerCase();
+  if (ADMIN_GOOGLE_IDS.includes(normalizedId)) return true;
+  const masterDb = readMasterDatabaseFile();
+  return masterDb.platformAdmins.some((id) => String(id).toLowerCase() === normalizedId);
+}
+
+// Ambil data statistik, langganan, jadwal pesan, trafik, webhook logs, api key, dan pengaturan lengkap akun
+export function readBotDatabase(googleUserId) {
+  const masterDatabase = readMasterDatabaseFile();
+  const existingUserRecord = masterDatabase.users[googleUserId];
+
+  const defaultCustomMessages = {
+    wait: CONFIG.mess.wait,
+    limit: CONFIG.mess.limit,
+    premium: CONFIG.mess.premium,
+    owner: CONFIG.mess.owner,
+    group: CONFIG.mess.group,
+    private: CONFIG.mess.private,
+    admin: CONFIG.mess.admin,
+    botAdmin: CONFIG.mess.botAdmin
+  };
+
+  const defaultPrefixConfig = {
+    prefixes: '.!/#',
+    cooldownSeconds: 3,
+    spamLimit: 5,
+    spamCooldownSeconds: 15
+  };
+
+  const defaultMenuConfig = {
+    header: CONFIG.header,
+    footer: CONFIG.footer,
+    thumbnailUrl: ''
+  };
+
+  const defaultLimitConfig = {
+    defaultLimit: 25,
+    resetHourWib: 0,
+    autoResetEnabled: true,
+    lastResetDate: ''
+  };
+
+  // Pengaturan default per akun bot
+  const defaultSettings = {
+    autoRead: true,
+    publicMode: true,
+    botName: CONFIG.platformName,
+    packname: CONFIG.platformName,
+    author: 'Surya Core',
+    isNoPrefix: true,
+    allowedPc: true,
+    isAiEnabled: false,
+    aiGroupAutoReply: false,
+    aiSystemPrompt: 'Kamu adalah asisten WhatsApp profesional yang ramah, informatif, dan menjawab singkat dalam Bahasa Indonesia.',
+    webhookUrl: '',
+    webhookSecret: '',
+    groupConfigs: {},
+    customMessages: defaultCustomMessages,
+    prefixConfig: defaultPrefixConfig,
+    menuConfig: defaultMenuConfig,
+    limitConfig: defaultLimitConfig,
+    toxic: [],
+    owners: [],
+    disabledCategories: [],
+    autoReplies: []
+  };
+
+  const defaultSubscription = {
+    plan: 'Starter Trial',
+    expiresAt: Date.now() + DEFAULT_TRIAL_DAYS * 24 * 60 * 60 * 1000,
+    isReseller: false,
+    maxSlots: 1,
+    notifiedH3: false,
+    notifiedH1: false,
+    lastNotifiedExpiresAt: 0
+  };
+
+  const defaultApiKeyStats = {
+    createdAt: 0,
+    lastUsedAt: 0,
+    totalCalls: 0
+  };
+
+  const defaultUserRecord = {
+    googleUserId,
+    phoneNumber: null,
+    sessionName: null,
+    apiKey: null,
+    apiKeyStats: defaultApiKeyStats,
+    totalMessagesReceived: 0,
+    totalMessagesSent: 0,
+    uniqueUsers: [],
+    trafficHistory: {},
+    scheduledMessages: [],
+    webhookLogs: [],
+    startTime: Date.now(),
+    subscription: defaultSubscription,
+    settings: defaultSettings
+  };
+
+  if (!existingUserRecord) {
+    masterDatabase.users[googleUserId] = defaultUserRecord;
+    writeMasterDatabaseFileAtomic(masterDatabase);
+    return defaultUserRecord;
+  }
+
+  const mergedSettings = {
+    ...defaultSettings,
+    ...(existingUserRecord.settings || {})
+  };
+  mergedSettings.toxic = Array.isArray(mergedSettings.toxic) ? mergedSettings.toxic : [];
+  mergedSettings.owners = Array.isArray(mergedSettings.owners) ? mergedSettings.owners : [];
+  mergedSettings.disabledCategories = Array.isArray(mergedSettings.disabledCategories)
+    ? mergedSettings.disabledCategories
+    : [];
+  mergedSettings.autoReplies = Array.isArray(mergedSettings.autoReplies)
+    ? mergedSettings.autoReplies
+    : [];
+  mergedSettings.isAiEnabled = Boolean(mergedSettings.isAiEnabled);
+  mergedSettings.aiGroupAutoReply = Boolean(mergedSettings.aiGroupAutoReply);
+  mergedSettings.aiSystemPrompt = String(mergedSettings.aiSystemPrompt || defaultSettings.aiSystemPrompt).slice(0, 2000);
+  mergedSettings.webhookUrl = String(mergedSettings.webhookUrl || '').trim().slice(0, 300);
+  mergedSettings.webhookSecret = String(mergedSettings.webhookSecret || '').trim().slice(0, 120);
+  mergedSettings.groupConfigs =
+    mergedSettings.groupConfigs && typeof mergedSettings.groupConfigs === 'object'
+      ? mergedSettings.groupConfigs
+      : {};
+  mergedSettings.customMessages = {
+    ...defaultCustomMessages,
+    ...(mergedSettings.customMessages && typeof mergedSettings.customMessages === 'object' ? mergedSettings.customMessages : {})
+  };
+  mergedSettings.prefixConfig = {
+    ...defaultPrefixConfig,
+    ...(mergedSettings.prefixConfig && typeof mergedSettings.prefixConfig === 'object' ? mergedSettings.prefixConfig : {})
+  };
+  mergedSettings.menuConfig = {
+    ...defaultMenuConfig,
+    ...(mergedSettings.menuConfig && typeof mergedSettings.menuConfig === 'object' ? mergedSettings.menuConfig : {})
+  };
+  mergedSettings.limitConfig = {
+    ...defaultLimitConfig,
+    ...(mergedSettings.limitConfig && typeof mergedSettings.limitConfig === 'object' ? mergedSettings.limitConfig : {})
+  };
+
+  const mergedSubscription = {
+    ...defaultSubscription,
+    ...(existingUserRecord.subscription || {})
+  };
+
+  const mergedApiKeyStats = {
+    ...defaultApiKeyStats,
+    ...(existingUserRecord.apiKeyStats || {})
+  };
+
+  return {
+    ...defaultUserRecord,
+    ...existingUserRecord,
+    apiKey: existingUserRecord.apiKey || null,
+    apiKeyStats: mergedApiKeyStats,
+    uniqueUsers: Array.isArray(existingUserRecord.uniqueUsers) ? existingUserRecord.uniqueUsers : [],
+    trafficHistory: existingUserRecord.trafficHistory && typeof existingUserRecord.trafficHistory === 'object'
+      ? existingUserRecord.trafficHistory
+      : {},
+    scheduledMessages: Array.isArray(existingUserRecord.scheduledMessages)
+      ? existingUserRecord.scheduledMessages
+      : [],
+    webhookLogs: Array.isArray(existingUserRecord.webhookLogs)
+      ? existingUserRecord.webhookLogs.slice(0, 15)
+      : [],
+    subscription: mergedSubscription,
+    settings: mergedSettings
+  };
+}
+
+// Simpan perubahan data akun google secara atomic
+export function writeBotDatabaseAtomic(googleUserId, updatedUserDatabase, options = {}) {
+  const masterDatabase = readMasterDatabaseFile();
+  const currentRecord = masterDatabase.users[googleUserId] || {};
+
+  masterDatabase.users[googleUserId] = {
+    ...currentRecord,
+    ...updatedUserDatabase,
+    googleUserId
+  };
+
+  writeMasterDatabaseFileAtomic(masterDatabase, options);
+}
+
+// Catat trafik pesan harian dan simpan 14 hari terakhir
+export function incrementDailyTrafficRecord(userDatabase, direction = 'in') {
+  const todayKey = getJakartaDateKey(new Date());
+  const history = userDatabase.trafficHistory && typeof userDatabase.trafficHistory === 'object'
+    ? { ...userDatabase.trafficHistory }
+    : {};
+
+  if (!history[todayKey]) {
+    history[todayKey] = { in: 0, out: 0 };
+  }
+
+  if (direction === 'out') {
+    history[todayKey].out += 1;
+  } else {
+    history[todayKey].in += 1;
+  }
+
+  const sortedKeys = Object.keys(history).sort();
+  while (sortedKeys.length > 14) {
+    const oldestKey = sortedKeys.shift();
+    delete history[oldestKey];
+  }
+
+  userDatabase.trafficHistory = history;
+  return userDatabase;
+}
+
+// Bangun deret data grafik trafik 7 hari terakhir
+export function buildLast7DaysTrafficSeries(trafficHistory = {}) {
+  const result = [];
+  const now = new Date();
+
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const targetDate = new Date(now.getTime() - offset * 24 * 60 * 60 * 1000);
+    const dateKey = getJakartaDateKey(targetDate);
+    const dayLabel = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit',
+      month: 'short'
+    }).format(targetDate);
+
+    const record = trafficHistory?.[dateKey] || { in: 0, out: 0 };
+    result.push({
+      date: dateKey,
+      label: dayLabel,
+      in: Number(record.in || 0),
+      out: Number(record.out || 0)
+    });
+  }
+
+  return result;
+}
+
+// Resolusi path folder sesi baileys di dalam volume
+export function getUserSessionFolderPath(googleUserId, explicitSessionName = null) {
+  const userDatabase = readBotDatabase(googleUserId);
+  const resolvedSessionName = explicitSessionName || userDatabase.sessionName || `qr_${googleUserId}`;
+  const safeFolderName = String(resolvedSessionName).replace(/[^a-zA-Z0-9_-]/g, '');
+  return path.join(SESSIONS_ROOT_FOLDER_PATH, safeFolderName);
+}
+
+// Kalkulasi statistik trafik global lintas akun
+export function getGlobalPlatformStatistics(activeBotSessions) {
+  const masterDatabase = readMasterDatabaseFile();
+  let globalMessagesReceived = 0;
+  let globalMessagesSent = 0;
+  let totalActiveBots = 0;
+
+  for (const [, sessionInfo] of activeBotSessions.entries()) {
+    if (sessionInfo.status === 'CONNECTED') {
+      totalActiveBots += 1;
+    }
+  }
+
+  for (const userIdKey of Object.keys(masterDatabase.users)) {
+    const userStats = masterDatabase.users[userIdKey];
+    globalMessagesReceived += Number(userStats?.totalMessagesReceived || 0);
+    globalMessagesSent += Number(userStats?.totalMessagesSent || 0);
+  }
+
+  return {
+    totalActiveBots,
+    globalMessagesReceived,
+    globalMessagesSent
+  };
+}
+
+// Hitung total ukuran direktori volume secara rekursif dalam byte
+export function calculateDirectorySizeBytes(targetDirPath) {
+  if (!fs.existsSync(targetDirPath)) return 0;
+
+  let totalBytes = 0;
+  try {
+    const entries = fs.readdirSync(targetDirPath, { withFileTypes: true });
+    for (const entry of entries) {
+      const fullPath = path.join(targetDirPath, entry.name);
+      try {
+        if (entry.isDirectory()) {
+          totalBytes += calculateDirectorySizeBytes(fullPath);
+        } else if (entry.isFile()) {
+          totalBytes += fs.statSync(fullPath).size;
+        }
+      } catch {
+        // Lewati file sementara yang sudah terhapus
+      }
+    }
+  } catch {
+    return 0;
+  }
+
+  return totalBytes;
+}
+
+// Query monitor global seluruh user dan sesi aktif untuk panel admin
+export function getAllUsersGlobalMonitorSnapshot(activeBotSessions) {
+  const masterDb = readMasterDatabaseFile();
+  const nowMs = Date.now();
+
+  const localAccountByUserId = new Map();
+  for (const acc of Object.values(masterDb.authAccounts || {})) {
+    if (acc?.userId) {
+      localAccountByUserId.set(acc.userId, acc);
+    }
+  }
+
+  const allUserIds = new Set([
+    ...Object.keys(masterDb.users || {}),
+    ...Array.from(activeBotSessions ? activeBotSessions.keys() : [])
+  ]);
+
+  const rows = [];
+  let onlineCount = 0;
+  let connectingCount = 0;
+  let offlineCount = 0;
+  let totalSessionsBytes = 0;
+
+  for (const userId of allUserIds) {
+    const userDb = readBotDatabase(userId);
+    const liveSession = activeBotSessions ? activeBotSessions.get(userId) : null;
+    const localAccount = localAccountByUserId.get(userId) || null;
+
+    let connectionStatus = 'OFFLINE';
+    if (liveSession?.status === 'CONNECTED') {
+      connectionStatus = 'ONLINE';
+      onlineCount += 1;
+    } else if (liveSession?.status === 'CONNECTING') {
+      connectionStatus = 'CONNECTING';
+      connectingCount += 1;
+    } else {
+      offlineCount += 1;
+    }
+
+    const sessionFolder = userDb.sessionName
+      ? getUserSessionFolderPath(userId, userDb.sessionName)
+      : getUserSessionFolderPath(userId, `qr_${userId}`);
+    const sessionSizeBytes = fs.existsSync(sessionFolder) ? calculateDirectorySizeBytes(sessionFolder) : 0;
+    totalSessionsBytes += sessionSizeBytes;
+
+    const expiresAt = Number(userDb.subscription?.expiresAt || 0);
+    const remainingMs = expiresAt > 0 ? Math.max(0, expiresAt - nowMs) : 0;
+    const remainingDays = expiresAt > 0 ? Math.ceil(remainingMs / (24 * 60 * 60 * 1000)) : 0;
+    const isExpired = !isPlatformAdminById(userId) && expiresAt > 0 && nowMs > expiresAt;
+
+    rows.push({
+      googleUserId: userId,
+      accountType: userId.startsWith('local_') ? 'LOCAL' : 'GOOGLE',
+      email: localAccount?.email || null,
+      displayName: liveSession?.profile?.name || localAccount?.fullName || userDb.settings?.botName || userId,
+      phoneNumber: liveSession?.profile?.number || userDb.phoneNumber || null,
+      ownerNumbers: Array.isArray(userDb.settings?.owners) ? userDb.settings.owners : [],
+      sessionName: userDb.sessionName || null,
+      status: connectionStatus,
+      sessionSizeBytes,
+      sessionSizeLabel: formatBytesReadable(sessionSizeBytes),
+      subscription: {
+        plan: userDb.subscription?.plan || 'Starter Trial',
+        expiresAt,
+        remainingMs,
+        remainingDays,
+        isExpired,
+        notifiedH3: Boolean(userDb.subscription?.notifiedH3),
+        notifiedH1: Boolean(userDb.subscription?.notifiedH1)
+      },
+      totalMessagesReceived: Number(userDb.totalMessagesReceived || 0),
+      totalMessagesSent: Number(userDb.totalMessagesSent || 0),
+      uniqueUsersCount: Array.isArray(userDb.uniqueUsers) ? userDb.uniqueUsers.length : 0,
+      isAiEnabled: Boolean(userDb.settings?.isAiEnabled),
+      hasApiKey: Boolean(userDb.apiKey),
+      apiKeyCalls: Number(userDb.apiKeyStats?.totalCalls || 0)
+    });
+  }
+
+  const statusPriority = { ONLINE: 0, CONNECTING: 1, OFFLINE: 2 };
+  rows.sort((a, b) => {
+    const diff = (statusPriority[a.status] ?? 3) - (statusPriority[b.status] ?? 3);
+    if (diff !== 0) return diff;
+    return Number(b.totalMessagesReceived || 0) - Number(a.totalMessagesReceived || 0);
+  });
+
+  return {
+    summary: {
+      totalUsers: rows.length,
+      onlineCount,
+      connectingCount,
+      offlineCount,
+      totalSessionsBytes,
+      totalSessionsSizeLabel: formatBytesReadable(totalSessionsBytes),
+      timestamp: nowMs
+    },
+    sessions: rows
+  };
+}
