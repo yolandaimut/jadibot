@@ -8388,11 +8388,13 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
         </div>
       `;
     } else if (msg.type === 'audio' && msg.mediaUrl) {
-      // menyusun pemutar pesan suara kustom bergaya whatsapp dengan tag audio tersembunyi
+      // menyusun pemutar pesan suara kustom bergaya whatsapp dengan durasi asli dan seek responsif
       const vnProgressFillClass = isMine ? 'bg-emerald-400' : 'bg-slate-300';
       const vnThumbClass = isMine ? 'bg-emerald-300' : 'bg-slate-200';
+      const cachedVnBuf = voiceNoteBufferCache.get(msg.mediaUrl);
+      const initialVnDuration = cachedVnBuf ? formatVoiceNoteSeconds(cachedVnBuf.duration, true) : '0:00';
       bodyContentHtml = `
-        <div data-vn-player="${escapeHtmlString(msg.id)}" class="flex items-center gap-2.5 py-0.5 min-w-[225px] sm:min-w-[250px] max-w-[270px] select-none">
+        <div data-vn-player="${escapeHtmlString(msg.id)}" data-vn-url="${escapeHtmlString(msg.mediaUrl)}" ontouchstart="event.stopPropagation()" class="flex items-center gap-2.5 py-0.5 min-w-[225px] sm:min-w-[250px] max-w-[270px] select-none">
           <div class="relative shrink-0">
             <img src="${escapeHtmlString(senderAvatar)}" alt="${escapeHtmlString(senderName)}" class="w-10 h-10 rounded-full object-cover border border-white/15" />
             <span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-950/95 border border-slate-800 flex items-center justify-center text-emerald-400 shadow-sm">
@@ -8405,17 +8407,17 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
             <svg data-vn-icon-pause class="hidden w-5 h-5 pointer-events-none" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
           </button>
 
-          <div class="flex-1 min-w-0 flex flex-col justify-center gap-1 pt-1">
-            <div data-vn-track onclick="seekVoiceNotePlayback(this, event)" class="relative h-4 flex items-center cursor-pointer">
-              <div class="w-full h-1 rounded-full bg-slate-500/40 overflow-hidden">
+          <div class="flex-1 min-w-0 flex flex-col justify-center gap-0.5 pt-0.5">
+            <div data-vn-track onclick="seekVoiceNotePlayback(this, event)" class="relative h-6 flex items-center cursor-pointer touch-manipulation">
+              <div class="w-full h-1 rounded-full bg-slate-500/40 overflow-hidden pointer-events-none">
                 <div data-vn-fill class="h-full rounded-full ${vnProgressFillClass}" style="width: 0%"></div>
               </div>
-              <span data-vn-thumb class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full ${vnThumbClass} shadow" style="left: 0%"></span>
+              <span data-vn-thumb class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full ${vnThumbClass} shadow pointer-events-none" style="left: 0%"></span>
             </div>
-            <span data-vn-duration class="text-[10px] font-mono-code text-slate-400 leading-none">0:00</span>
+            <span data-vn-duration class="text-[10px] font-mono-code text-slate-400 leading-none">${initialVnDuration}</span>
           </div>
 
-          <audio data-vn-audio src="${escapeHtmlString(msg.mediaUrl)}" preload="metadata" class="hidden" onloadedmetadata="handleVoiceNoteMetadata(this)" ondurationchange="handleVoiceNoteMetadata(this)" ontimeupdate="handleVoiceNoteTimeUpdate(this)" onplay="handleVoiceNotePlayState(this)" onpause="handleVoiceNotePauseState(this)" onended="handleVoiceNoteEnded(this)"></audio>
+          <audio data-vn-audio src="${escapeHtmlString(msg.mediaUrl)}" preload="none" class="hidden" ontimeupdate="handleVoiceNoteFallbackTimeUpdate(this)" onpause="handleVoiceNoteFallbackTimeUpdate(this)" onended="handleVoiceNoteFallbackEnded(this)"></audio>
         </div>
       `;
     } else if (msg.type === 'image' && msg.mediaUrl) {
@@ -8526,9 +8528,11 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
     `);
   }
 
+  // menghidrasi kanvas welcome, poster video, dan durasi akurat pemutar pesan suara
   viewport.innerHTML = blocks.join('');
   hydrateAllWelcomeCanvases();
   hydrateMissingVideoPosters(viewport);
+  hydrateVoiceNotePlayers(viewport);
   attachRoomMediaScrollSettlers(viewport, shouldScrollBottom);
 
   if (shouldScrollBottom) {
@@ -8536,110 +8540,296 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
   }
 }
 
-// memformat detik audio menjadi format menit:detik untuk pemutar pesan suara
-function formatVoiceNoteSeconds(rawSeconds) {
+// cache buffer audio terdekode agar durasi asli terbaca akurat tanpa bug webm chrome
+const voiceNoteBufferCache = new Map();
+const voiceNoteDecodePending = new Map();
+let activeVnPlayback = null;
+
+// memformat detik audio menjadi tampilan menit:detik untuk pemutar pesan suara
+function formatVoiceNoteSeconds(rawSeconds, useRound = false) {
   if (!Number.isFinite(rawSeconds) || rawSeconds < 0) return '0:00';
-  const totalSec = Math.floor(rawSeconds);
+  const totalSec = useRound ? Math.max(1, Math.round(rawSeconds)) : Math.floor(rawSeconds);
   const mins = Math.floor(totalSec / 60);
   const secs = String(totalSec % 60).padStart(2, '0');
   return `${mins}:${secs}`;
 }
 
-// memutar atau menjeda pesan suara kustom sambil menghentikan audio lain yang aktif
-function toggleVoiceNotePlayback(buttonEl, clickEvent) {
+// mengunduh dan mendekode berkas pesan suara untuk mendapatkan durasi akurat
+async function loadDecodedVoiceNoteBuffer(audioUrl) {
+  const cleanUrl = String(audioUrl || '').trim();
+  if (!cleanUrl) return null;
+
+  if (voiceNoteBufferCache.has(cleanUrl)) {
+    return voiceNoteBufferCache.get(cleanUrl);
+  }
+  if (voiceNoteDecodePending.has(cleanUrl)) {
+    return voiceNoteDecodePending.get(cleanUrl);
+  }
+
+  const decodeJob = (async () => {
+    try {
+      const response = await fetch(cleanUrl);
+      if (!response.ok) return null;
+      const arrayBuffer = await response.arrayBuffer();
+      const audioCtx = ensureChatAudioContextReady();
+      if (!audioCtx) return null;
+
+      const decodedBuffer = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
+      if (!decodedBuffer || !Number.isFinite(decodedBuffer.duration) || decodedBuffer.duration <= 0) {
+        return null;
+      }
+      voiceNoteBufferCache.set(cleanUrl, decodedBuffer);
+      return decodedBuffer;
+    } catch {
+      return null;
+    } finally {
+      voiceNoteDecodePending.delete(cleanUrl);
+    }
+  })();
+
+  voiceNoteDecodePending.set(cleanUrl, decodeJob);
+  return decodeJob;
+}
+
+// memperbarui tampilan ikon, bilah progres, dan teks durasi pada elemen pemutar vn
+function paintVoiceNotePlayerUI(playerWrap, currentSec, totalSec, isPlaying) {
+  if (!playerWrap) return;
+  const fillEl = playerWrap.querySelector('[data-vn-fill]');
+  const thumbEl = playerWrap.querySelector('[data-vn-thumb]');
+  const durationEl = playerWrap.querySelector('[data-vn-duration]');
+  const playIcon = playerWrap.querySelector('[data-vn-icon-play]');
+  const pauseIcon = playerWrap.querySelector('[data-vn-icon-pause]');
+
+  const safeTotal = Number.isFinite(totalSec) && totalSec > 0 ? totalSec : 0;
+  const safeCurrent = Math.max(0, Math.min(safeTotal || currentSec, currentSec));
+  const percent = safeTotal > 0 ? Math.max(0, Math.min(100, (safeCurrent / safeTotal) * 100)) : 0;
+
+  if (fillEl) fillEl.style.width = `${percent}%`;
+  if (thumbEl) thumbEl.style.left = `${percent}%`;
+  if (durationEl) {
+    durationEl.textContent = isPlaying || safeCurrent > 0
+      ? formatVoiceNoteSeconds(safeCurrent, false)
+      : (safeTotal > 0 ? formatVoiceNoteSeconds(safeTotal, true) : '0:00');
+  }
+  if (playIcon) playIcon.classList.toggle('hidden', isPlaying);
+  if (pauseIcon) pauseIcon.classList.toggle('hidden', !isPlaying);
+}
+
+// mengisi durasi asli semua gelembung pesan suara yang baru dirender di linimasa
+function hydrateVoiceNotePlayers(rootEl = document) {
+  rootEl.querySelectorAll('[data-vn-player]').forEach((playerWrap) => {
+    const audioUrl = playerWrap.getAttribute('data-vn-url') || '';
+    const msgId = playerWrap.getAttribute('data-vn-player') || '';
+    if (!audioUrl) return;
+
+    if (activeVnPlayback && activeVnPlayback.msgId === msgId) {
+      activeVnPlayback.playerWrap = playerWrap;
+      return;
+    }
+
+    const cachedBuffer = voiceNoteBufferCache.get(audioUrl);
+    if (cachedBuffer) {
+      const savedOffset = Number(playerWrap.dataset.vnOffset || 0);
+      paintVoiceNotePlayerUI(playerWrap, savedOffset, cachedBuffer.duration, false);
+      return;
+    }
+
+    loadDecodedVoiceNoteBuffer(audioUrl).then((decodedBuffer) => {
+      if (!decodedBuffer) return;
+      document.querySelectorAll(`[data-vn-url="${CSS.escape(audioUrl)}"]`).forEach((node) => {
+        if (activeVnPlayback && activeVnPlayback.playerWrap === node && activeVnPlayback.isPlaying) return;
+        const savedOffset = Number(node.dataset.vnOffset || 0);
+        paintVoiceNotePlayerUI(node, savedOffset, decodedBuffer.duration, false);
+      });
+    });
+  });
+}
+
+// menghentikan pemutaran pesan suara yang sedang aktif dan menyimpan atau mereset posisinya
+function stopActiveVoiceNotePlayback(resetPosition = false) {
+  if (!activeVnPlayback) return;
+  const state = activeVnPlayback;
+  activeVnPlayback = null;
+
+  if (state.rafId) {
+    cancelAnimationFrame(state.rafId);
+  }
+  if (state.sourceNode) {
+    state.sourceNode.onended = null;
+    try { state.sourceNode.stop(); } catch {}
+    try { state.sourceNode.disconnect(); } catch {}
+  }
+
+  const audioCtx = ensureChatAudioContextReady();
+  const elapsed = audioCtx ? Math.max(0, audioCtx.currentTime - state.startedAtCtxTime) : 0;
+  const pausedOffset = resetPosition ? 0 : Math.min(state.duration, state.offsetSec + elapsed);
+
+  const liveWrap = state.playerWrap?.isConnected
+    ? state.playerWrap
+    : document.querySelector(`[data-vn-player="${CSS.escape(state.msgId)}"]`);
+
+  if (liveWrap) {
+    liveWrap.dataset.vnOffset = String(pausedOffset);
+    paintVoiceNotePlayerUI(liveWrap, pausedOffset, state.duration, false);
+  }
+}
+
+// memulai pemutaran buffer pesan suara dari titik detik tertentu dengan animasi bar halus
+async function startDecodedVoiceNoteAt(playerWrap, targetOffsetSec = null) {
+  if (!playerWrap) return false;
+  const msgId = playerWrap.getAttribute('data-vn-player') || '';
+  const audioUrl = playerWrap.getAttribute('data-vn-url') || '';
+  if (!audioUrl) return false;
+
+  const audioCtx = ensureChatAudioContextReady();
+  if (!audioCtx) return false;
+  if (audioCtx.state === 'suspended') {
+    try { await audioCtx.resume(); } catch {}
+  }
+
+  const decodedBuffer = await loadDecodedVoiceNoteBuffer(audioUrl);
+  if (!decodedBuffer) return false;
+
+  if (activeVnPlayback) {
+    const isSamePlayer = activeVnPlayback.msgId === msgId;
+    stopActiveVoiceNotePlayback(!isSamePlayer);
+  }
+
+  document.querySelectorAll('audio[data-vn-audio]').forEach((fallbackAudio) => {
+    if (!fallbackAudio.paused) fallbackAudio.pause();
+  });
+  window.XuCoreMusic?.pauseForExternalMedia?.();
+
+  const totalSec = decodedBuffer.duration;
+  let startSec = targetOffsetSec !== null
+    ? Number(targetOffsetSec)
+    : Number(playerWrap.dataset.vnOffset || 0);
+  if (!Number.isFinite(startSec) || startSec < 0 || startSec >= totalSec - 0.05) {
+    startSec = 0;
+  }
+
+  const sourceNode = audioCtx.createBufferSource();
+  sourceNode.buffer = decodedBuffer;
+  sourceNode.connect(audioCtx.destination);
+
+  const playbackState = {
+    msgId,
+    url: audioUrl,
+    playerWrap,
+    buffer: decodedBuffer,
+    duration: totalSec,
+    sourceNode,
+    startedAtCtxTime: audioCtx.currentTime,
+    offsetSec: startSec,
+    rafId: null,
+    isPlaying: true
+  };
+  activeVnPlayback = playbackState;
+  playerWrap.dataset.vnOffset = String(startSec);
+
+  const tickProgress = () => {
+    if (activeVnPlayback !== playbackState) return;
+    const liveWrap = playbackState.playerWrap?.isConnected
+      ? playbackState.playerWrap
+      : document.querySelector(`[data-vn-player="${CSS.escape(playbackState.msgId)}"]`);
+
+    if (!liveWrap) {
+      stopActiveVoiceNotePlayback(true);
+      return;
+    }
+    playbackState.playerWrap = liveWrap;
+
+    const currentSec = playbackState.offsetSec + Math.max(0, audioCtx.currentTime - playbackState.startedAtCtxTime);
+    if (currentSec >= playbackState.duration) {
+      stopActiveVoiceNotePlayback(true);
+      return;
+    }
+
+    liveWrap.dataset.vnOffset = String(currentSec);
+    paintVoiceNotePlayerUI(liveWrap, currentSec, playbackState.duration, true);
+    playbackState.rafId = requestAnimationFrame(tickProgress);
+  };
+
+  sourceNode.onended = () => {
+    if (activeVnPlayback === playbackState) {
+      stopActiveVoiceNotePlayback(true);
+    }
+  };
+
+  sourceNode.start(0, startSec);
+  paintVoiceNotePlayerUI(playerWrap, startSec, totalSec, true);
+  playbackState.rafId = requestAnimationFrame(tickProgress);
+  return true;
+}
+
+// memutar atau menjeda pesan suara kustom saat tombol play/pause diklik
+async function toggleVoiceNotePlayback(buttonEl, clickEvent) {
   if (clickEvent) clickEvent.stopPropagation();
   const playerWrap = buttonEl?.closest('[data-vn-player]');
-  const audioEl = playerWrap?.querySelector('audio[data-vn-audio]');
-  if (!audioEl) return;
+  if (!playerWrap) return;
 
+  const msgId = playerWrap.getAttribute('data-vn-player') || '';
+  if (activeVnPlayback && activeVnPlayback.msgId === msgId && activeVnPlayback.isPlaying) {
+    stopActiveVoiceNotePlayback(false);
+    return;
+  }
+
+  const startedDecoded = await startDecodedVoiceNoteAt(playerWrap, null);
+  if (startedDecoded) return;
+
+  const audioEl = playerWrap.querySelector('audio[data-vn-audio]');
+  if (!audioEl) return;
   if (!audioEl.paused) {
     audioEl.pause();
     return;
   }
-
-  document.querySelectorAll('audio[data-vn-audio]').forEach((otherAudio) => {
-    if (otherAudio !== audioEl && !otherAudio.paused) {
-      otherAudio.pause();
-    }
-  });
-
+  stopActiveVoiceNotePlayback(true);
   window.XuCoreMusic?.pauseForExternalMedia?.();
   audioEl.play().catch(() => {});
 }
 
-// memindahkan posisi pemutaran pesan suara saat bilah durasi diketuk
-function seekVoiceNotePlayback(trackEl, clickEvent) {
+// menggeser posisi bilah pesan suara dan langsung memutar dari titik yang dipilih
+async function seekVoiceNotePlayback(trackEl, clickEvent) {
   if (clickEvent) clickEvent.stopPropagation();
   const playerWrap = trackEl?.closest('[data-vn-player]');
-  const audioEl = playerWrap?.querySelector('audio[data-vn-audio]');
-  if (!audioEl || !Number.isFinite(audioEl.duration) || audioEl.duration <= 0) return;
+  if (!playerWrap) return;
 
   const rect = trackEl.getBoundingClientRect();
   if (!rect.width) return;
   const ratio = Math.max(0, Math.min(1, (clickEvent.clientX - rect.left) / rect.width));
-  audioEl.currentTime = ratio * audioEl.duration;
-  handleVoiceNoteTimeUpdate(audioEl);
-}
 
-// menampilkan total durasi pesan suara segera setelah metadata audio termuat
-function handleVoiceNoteMetadata(audioEl) {
-  const playerWrap = audioEl?.closest('[data-vn-player]');
-  const durationEl = playerWrap?.querySelector('[data-vn-duration]');
-  if (!durationEl) return;
-  if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
-    durationEl.textContent = formatVoiceNoteSeconds(audioEl.duration);
+  const audioUrl = playerWrap.getAttribute('data-vn-url') || '';
+  const decodedBuffer = await loadDecodedVoiceNoteBuffer(audioUrl);
+
+  if (decodedBuffer && decodedBuffer.duration > 0) {
+    const targetSec = Math.min(decodedBuffer.duration - 0.05, Math.max(0, ratio * decodedBuffer.duration));
+    playerWrap.dataset.vnOffset = String(targetSec);
+    paintVoiceNotePlayerUI(playerWrap, targetSec, decodedBuffer.duration, true);
+    await startDecodedVoiceNoteAt(playerWrap, targetSec);
+    return;
+  }
+
+  const audioEl = playerWrap.querySelector('audio[data-vn-audio]');
+  if (audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+    audioEl.currentTime = ratio * audioEl.duration;
+    audioEl.play().catch(() => {});
   }
 }
 
-// memperbarui posisi bilah progres dan teks durasi berjalan saat audio diputar
-function handleVoiceNoteTimeUpdate(audioEl) {
+// fallback event pembaruan progres jika browser memakai elemen audio tersembunyi
+function handleVoiceNoteFallbackTimeUpdate(audioEl) {
   const playerWrap = audioEl?.closest('[data-vn-player]');
-  if (!playerWrap) return;
-
-  const fillEl = playerWrap.querySelector('[data-vn-fill]');
-  const thumbEl = playerWrap.querySelector('[data-vn-thumb]');
-  const durationEl = playerWrap.querySelector('[data-vn-duration]');
-  const hasFiniteDuration = Number.isFinite(audioEl.duration) && audioEl.duration > 0;
-  const percent = hasFiniteDuration ? Math.max(0, Math.min(100, (audioEl.currentTime / audioEl.duration) * 100)) : 0;
-
-  if (fillEl) fillEl.style.width = `${percent}%`;
-  if (thumbEl) thumbEl.style.left = `${percent}%`;
-  if (durationEl) durationEl.textContent = formatVoiceNoteSeconds(audioEl.currentTime);
+  if (!playerWrap || activeVnPlayback?.playerWrap === playerWrap) return;
+  const totalSec = Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : 0;
+  paintVoiceNotePlayerUI(playerWrap, audioEl.currentTime || 0, totalSec, !audioEl.paused);
 }
 
-// mengganti ikon tombol menjadi pause saat pesan suara sedang diputar
-function handleVoiceNotePlayState(audioEl) {
+// fallback event saat pemutaran elemen audio tersembunyi selesai
+function handleVoiceNoteFallbackEnded(audioEl) {
   const playerWrap = audioEl?.closest('[data-vn-player]');
   if (!playerWrap) return;
-  playerWrap.querySelector('[data-vn-icon-play]')?.classList.add('hidden');
-  playerWrap.querySelector('[data-vn-icon-pause]')?.classList.remove('hidden');
-}
-
-// mengganti ikon tombol kembali menjadi play saat pesan suara dijeda
-function handleVoiceNotePauseState(audioEl) {
-  const playerWrap = audioEl?.closest('[data-vn-player]');
-  if (!playerWrap) return;
-  playerWrap.querySelector('[data-vn-icon-play]')?.classList.remove('hidden');
-  playerWrap.querySelector('[data-vn-icon-pause]')?.classList.add('hidden');
-}
-
-// mengatur ulang progres dan durasi setelah pemutaran pesan suara selesai
-function handleVoiceNoteEnded(audioEl) {
-  const playerWrap = audioEl?.closest('[data-vn-player]');
-  if (!playerWrap) return;
-
-  handleVoiceNotePauseState(audioEl);
-  const fillEl = playerWrap.querySelector('[data-vn-fill]');
-  const thumbEl = playerWrap.querySelector('[data-vn-thumb]');
-  const durationEl = playerWrap.querySelector('[data-vn-duration]');
-
-  if (fillEl) fillEl.style.width = '0%';
-  if (thumbEl) thumbEl.style.left = '0%';
-  if (durationEl) {
-    durationEl.textContent = Number.isFinite(audioEl.duration) && audioEl.duration > 0
-      ? formatVoiceNoteSeconds(audioEl.duration)
-      : '0:00';
-  }
+  const totalSec = Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : 0;
+  paintVoiceNotePlayerUI(playerWrap, 0, totalSec, false);
 }
 
 // mengirim daftar id pesan komunitas yang belum ditandai dilihat oleh akun ini
