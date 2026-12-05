@@ -680,8 +680,8 @@
 
       </div>
 
-      <!-- --- area input pesan bawah beserta popup lampiran --- -->
-      <footer class="relative shrink-0 z-30 px-2.5 sm:px-4 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <!-- area input pesan bawah dan panel emoji stiker terpadu bergaya keyboard whatsapp -->
+      <footer id="chatRoomInputFooter" class="relative shrink-0 z-30 px-2.5 sm:px-4 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-all">
         <input id="chatPhotoFileInput" type="file" accept="image/*" onchange="handleChatMediaFileSelected(event, 'image')" class="hidden" />
         <input id="chatVideoFileInput" type="file" accept="video/mp4,video/webm,video/quicktime" onchange="handleChatMediaFileSelected(event, 'video')" class="hidden" />
         <input id="stickerMultiFileInput" type="file" accept="image/png,image/webp,image/jpeg,image/gif" multiple onchange="handleStickerMultiFileSelect(event)" class="hidden" />
@@ -707,7 +707,6 @@
             </div>
           </button>
 
-          <!-- tombol menu lampiran stiker membuka langsung tab stiker -->
           <button type="button" onclick="openStickerBottomSheet('sticker')" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800/90 flex items-center gap-3 text-xs font-semibold text-slate-100 transition-colors">
             <span class="w-8 h-8 rounded-xl accent-soft-bg border accent-border accent-text flex items-center justify-center shrink-0">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -717,19 +716,17 @@
               <p class="text-[10px] text-slate-400">koleksi &amp; multi-select Supabase</p>
             </div>
           </button>
-
         </div>
 
-        <!-- --- bilah input pesan berbentuk pil melayang ala referensi --- -->
         <form onsubmit="submitActiveRoomMessageForm(event)" class="chat-glass-bar rounded-full border border-slate-800/90 px-2 py-1.5 flex items-center gap-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.5)]">
           <button id="roomAttachBtn" type="button" onclick="toggleChatAttachMenu(event)" title="Lampiran Foto, Video & Stiker" aria-label="Lampiran" class="w-9 h-9 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-[var(--accent-main)] flex items-center justify-center shrink-0 transition-all active:scale-90">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
           </button>
 
-          <input id="communityMessageInput" type="text" maxlength="600" autocomplete="off" placeholder="Ketik pesan..." class="flex-1 min-w-0 bg-transparent px-2 py-1.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none" />
+          <input id="communityMessageInput" type="text" maxlength="600" autocomplete="off" onfocus="closeStickerBottomSheet()" placeholder="Ketik pesan..." class="flex-1 min-w-0 bg-transparent px-2 py-1.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none" />
 
-          <button id="roomStickerShortcutBtn" type="button" onclick="openStickerBottomSheet()" title="Buka Stiker" aria-label="Buka Stiker" class="w-9 h-9 rounded-full bg-slate-900/70 hover:bg-slate-800 border border-slate-800/80 text-slate-300 hover:text-amber-300 flex items-center justify-center shrink-0 transition-all active:scale-90">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <button id="roomStickerShortcutBtn" type="button" onclick="toggleStickerBottomSheet()" title="Emoji & Stiker" aria-label="Emoji & Stiker" class="w-9 h-9 rounded-full bg-slate-900/70 hover:bg-slate-800 border border-slate-800/80 text-slate-300 hover:text-amber-300 flex items-center justify-center shrink-0 transition-all active:scale-90">
+            <svg id="roomStickerShortcutIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
           </button>
 
           <button id="roomSendSubmitBtn" type="submit" aria-label="Kirim Pesan" class="w-9 h-9 rounded-full accent-bg text-slate-950 flex items-center justify-center shrink-0 transition-all active:scale-90 accent-shadow disabled:opacity-60">
@@ -737,8 +734,55 @@
           </button>
         </form>
       </footer>
-    </div>
 
+      <!-- panel docked emoji dan stiker menempel di bawah form ketik pesan seperti whatsapp -->
+      <div id="stickerBottomSheet" class="hidden shrink-0 w-full h-[38dvh] min-h-[250px] max-h-[340px] rounded-t-2xl bg-[#0b101d] border-t border-slate-800/90 px-3 pt-2 pb-[max(0.4rem,env(safe-area-inset-bottom))] flex-col gap-2 overflow-hidden z-30">
+        <div class="w-9 h-1 rounded-full bg-slate-700 mx-auto shrink-0"></div>
+
+        <div class="flex items-center justify-between gap-2 shrink-0">
+          <button type="button" onclick="closeStickerBottomSheet()" title="Tutup Panel" aria-label="Tutup Panel" class="w-8 h-8 rounded-full hover:bg-slate-800/80 text-slate-400 hover:text-white flex items-center justify-center transition-colors shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+
+          <div class="inline-flex items-center p-0.5 rounded-full bg-slate-900 border border-slate-800">
+            <button id="mediaSheetTabEmojiBtn" type="button" onclick="switchStickerSheetTab('emoji')" title="Emoji" aria-label="Tab Emoji" class="px-4 py-1 rounded-full accent-bg text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span>Emoji</span>
+            </button>
+            <button id="mediaSheetTabStickerBtn" type="button" onclick="switchStickerSheetTab('sticker')" title="Stiker" aria-label="Tab Stiker" class="px-4 py-1 rounded-full text-slate-300 hover:text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-all">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 3h7l7 7v7a4 4 0 01-4 4H7a4 4 0 01-4-4V7a4 4 0 014-4z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 3v5a2 2 0 002 2h5"/></svg>
+              <span>Stiker</span>
+              <span id="stickerCountBadge" class="px-1.5 py-0.5 rounded-full bg-slate-950/80 font-mono-code text-[9px] font-bold">0</span>
+            </button>
+          </div>
+
+          <button id="mediaSheetBackspaceBtn" type="button" onclick="backspaceChatInputEmoji()" title="Hapus Emoji" aria-label="Hapus Emoji" class="w-8 h-8 rounded-full hover:bg-slate-800/80 text-slate-300 hover:text-white flex items-center justify-center transition-all active:scale-90 shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z"/></svg>
+          </button>
+        </div>
+
+        <div id="mediaSheetEmojiPanel" class="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
+          <div id="emojiSheetGridContainer" class="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1"></div>
+          <div id="emojiSheetCategoryBar" class="shrink-0 pt-1 border-t border-slate-800/80 flex items-center justify-between gap-0.5 overflow-x-auto"></div>
+        </div>
+
+        <div id="mediaSheetStickerPanel" class="hidden flex-1 min-h-0 flex-col gap-2 overflow-hidden">
+          <div id="stickerSyncProgressWrap" class="hidden rounded-xl bg-slate-950/90 border accent-border p-2.5 space-y-1.5 shrink-0">
+            <div class="flex items-center justify-between gap-2 text-[11px] font-mono-code">
+              <span id="stickerSyncStatusText" class="text-slate-200 truncate">Menyinkronkan stiker dari Supabase...</span>
+              <span id="stickerSyncPercentLabel" class="accent-text font-bold shrink-0">0%</span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden">
+              <div id="stickerSyncProgressBar" class="h-full accent-bg rounded-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="flex-1 min-h-0 overflow-y-auto pr-1 py-0.5">
+            <div id="stickerGridContainer" class="grid grid-cols-4 sm:grid-cols-6 gap-2.5 content-start items-start"></div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- --- laci sidebar daftar anggota komunitas dengan badge segi-enam bersinar --- -->
@@ -779,71 +823,6 @@
       </a>
     </div>
   </aside>
-
-  <!-- bottom sheet terpadu emoji dan stiker gaya whatsapp -->
-  <div id="stickerBottomSheet" onclick="if (event.target === this) closeStickerBottomSheet()" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/75 backdrop-blur-sm">
-    <div class="sheet-enter w-full max-w-2xl rounded-t-3xl bg-[#0b101d]/98 border-t border-x border-slate-800 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] px-3.5 sm:px-5 space-y-2.5 shadow-[0_-18px_50px_rgba(0,0,0,0.85)] h-[70vh] max-h-[76vh] flex flex-col">
-      <div class="w-10 h-1 rounded-full bg-slate-700 mx-auto shrink-0"></div>
-
-      <!-- baris pengalih tab emoji dan stiker beserta tombol hapus dan tutup -->
-      <div class="flex items-center justify-between gap-2 shrink-0">
-        <button type="button" onclick="closeStickerBottomSheet()" aria-label="Tutup Panel" class="w-8 h-8 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white flex items-center justify-center transition-colors shrink-0">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-
-        <div class="inline-flex items-center p-0.5 rounded-full bg-slate-900 border border-slate-800">
-          <button id="mediaSheetTabEmojiBtn" type="button" onclick="switchStickerSheetTab('emoji')" title="Emoji" aria-label="Tab Emoji" class="px-4 py-1.5 rounded-full accent-bg text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            <span>Emoji</span>
-          </button>
-          <button id="mediaSheetTabStickerBtn" type="button" onclick="switchStickerSheetTab('sticker')" title="Stiker" aria-label="Tab Stiker" class="px-4 py-1.5 rounded-full text-slate-300 hover:text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-all">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 3h7l7 7v7a4 4 0 01-4 4H7a4 4 0 01-4-4V7a4 4 0 014-4z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 3v5a2 2 0 002 2h5"/></svg>
-            <span>Stiker</span>
-            <span id="stickerCountBadge" class="px-1.5 py-0.5 rounded-full bg-slate-950/80 font-mono-code text-[9px] font-bold">0</span>
-          </button>
-        </div>
-
-        <button id="mediaSheetBackspaceBtn" type="button" onclick="backspaceChatInputEmoji()" title="Hapus Emoji" aria-label="Hapus Emoji" class="w-8 h-8 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white flex items-center justify-center transition-all active:scale-90 shrink-0">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z"/></svg>
-        </button>
-      </div>
-
-      <!-- panel pemilih emoji apple lengkap beserta pratinjau kirim dan navigasi kategori -->
-      <div id="mediaSheetEmojiPanel" class="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
-        <div id="emojiSheetPreviewBar" class="hidden shrink-0 rounded-full bg-slate-950/90 border border-slate-800 pl-3.5 pr-1.5 py-1 flex items-center justify-between gap-2">
-          <div id="emojiSheetPreviewText" class="emoji-ios flex-1 min-w-0 text-sm text-white truncate leading-snug"></div>
-          <button id="emojiSheetSendBtn" type="button" onclick="submitFromEmojiSheet()" aria-label="Kirim Pesan" class="w-8 h-8 rounded-full accent-bg text-slate-950 flex items-center justify-center shrink-0 transition-transform active:scale-90">
-            <svg class="w-3.5 h-3.5 translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-          </button>
-        </div>
-
-        <div id="emojiSheetGridContainer" class="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1"></div>
-
-        <div id="emojiSheetCategoryBar" class="shrink-0 pt-1.5 border-t border-slate-800/80 flex items-center justify-between gap-1 overflow-x-auto"></div>
-      </div>
-
-      <!-- panel koleksi stiker supabase -->
-      <div id="mediaSheetStickerPanel" class="hidden flex-1 min-h-0 flex-col gap-2.5 overflow-hidden">
-        <div id="stickerSyncProgressWrap" class="hidden rounded-xl bg-slate-950/90 border accent-border p-3 space-y-2 shrink-0">
-          <div class="flex items-center justify-between gap-2 text-[11px] font-mono-code">
-            <span id="stickerSyncStatusText" class="text-slate-200 truncate">Menyinkronkan stiker dari Supabase...</span>
-            <span id="stickerSyncPercentLabel" class="accent-text font-bold shrink-0">0%</span>
-          </div>
-          <div class="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden">
-            <div id="stickerSyncProgressBar" class="h-full accent-bg rounded-full transition-all duration-200" style="width: 0%"></div>
-          </div>
-        </div>
-
-        <div class="flex-1 min-h-0 overflow-y-auto pr-1 py-1">
-          <div id="stickerGridContainer" class="grid grid-cols-3 sm:grid-cols-5 gap-3 content-start items-start"></div>
-        </div>
-
-        <p class="text-[11px] text-slate-400 leading-relaxed shrink-0">
-          Ketuk <strong class="text-slate-200">+ Buat</strong> untuk memilih beberapa gambar PNG, JPG, atau WebP sekaligus dari galeri.
-        </p>
-      </div>
-    </div>
-  </div>
 
   <!-- bottom sheet info stiker gaya whatsapp tanpa garis luar tombol -->
   <div id="stickerFavoriteSheetOverlay" onclick="if (event.target === this) closeStickerFavoriteSheet()" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/70 backdrop-blur-[2px]">

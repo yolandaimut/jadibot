@@ -5682,27 +5682,45 @@ function scrollInputEmojiCategory(sectionId) {
   container.scrollTo({ top: Math.max(0, target.offsetTop - container.offsetTop), behavior: 'smooth' });
 }
 
-// memperbarui baris emoji terbaru tanpa merender ulang seluruh katalog
+// memperbarui ikon tombol emoji atau keyboard pada bilah ketik pesan
+function syncRoomStickerShortcutIcon(isOpen) {
+  const iconEl = getEl('roomStickerShortcutIcon');
+  const footerEl = getEl('chatRoomInputFooter');
+  if (iconEl) {
+    iconEl.innerHTML = isOpen
+      ? '<rect x="2" y="5" width="20" height="14" rx="2" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15h6"/>'
+      : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>';
+  }
+  if (footerEl) {
+    footerEl.classList.toggle('pb-2', isOpen);
+    footerEl.classList.toggle('pb-[max(0.75rem,env(safe-area-inset-bottom))]', !isOpen);
+  }
+}
+
+// memperbarui baris emoji terbaru secara kompak 8 kolom
 function renderRecentEmojiSectionOnly() {
   const recentWrap = getEl('emojiSheetRecentSection');
+  const recentSec = getEl('emojiCatSec_recent');
   if (!recentWrap) return;
   const recentList = readRecentChatEmojis();
   if (recentList.length === 0) {
     recentWrap.classList.add('hidden');
+    recentSec?.classList.add('hidden');
     return;
   }
 
+  recentSec?.classList.remove('hidden');
   recentWrap.classList.remove('hidden');
   const grid = getEl('emojiSheetRecentGrid');
   if (!grid) return;
   grid.innerHTML = recentList.map((emojiChar) => `
-    <button type="button" data-emoji-char="${escapeHtmlString(emojiChar)}" onclick="insertEmojiIntoChatInput(this.dataset.emojiChar)" class="aspect-square rounded-xl hover:bg-slate-800/90 flex items-center justify-center transition-transform active:scale-90">
-      ${renderAppleStyleEmojiHtml(emojiChar, 'w-7 h-7', 'text-2xl', '', false)}
+    <button type="button" data-emoji-char="${escapeHtmlString(emojiChar)}" onclick="insertEmojiIntoChatInput(this.dataset.emojiChar)" class="aspect-square rounded-lg hover:bg-slate-800/90 flex items-center justify-center transition-transform active:scale-90">
+      ${renderAppleStyleEmojiHtml(emojiChar, 'w-6 h-6', 'text-xl', '', false)}
     </button>
   `).join('');
 }
 
-// merender katalog emoji apple dan bilah ikon kategori di bawah panel
+// merender katalog emoji apple kompak 8 kolom dan bar kategori di bawah panel
 async function renderInputEmojiPickerGrid() {
   const gridEl = getEl('emojiSheetGridContainer');
   const catBarEl = getEl('emojiSheetCategoryBar');
@@ -5711,11 +5729,11 @@ async function renderInputEmojiPickerGrid() {
   if (!appleEmojiCatalogCache) {
     if (isInputEmojiCatalogLoading) return;
     isInputEmojiCatalogLoading = true;
-    gridEl.innerHTML = '<div class="py-12 text-center text-xs font-mono-code text-slate-400 animate-pulse">Memuat katalog emoji Apple...</div>';
+    gridEl.innerHTML = '<div class="py-10 text-center text-xs font-mono-code text-slate-400 animate-pulse">Memuat katalog emoji Apple...</div>';
     try {
       await loadAppleEmojiCatalogFromCdn();
     } catch (cdnErr) {
-      gridEl.innerHTML = `<div class="py-10 text-center text-xs font-mono-code text-rose-400">${escapeHtmlString(cdnErr.message || 'Gagal memuat emoji.')}</div>`;
+      gridEl.innerHTML = `<div class="py-8 text-center text-xs font-mono-code text-rose-400">${escapeHtmlString(cdnErr.message || 'Gagal memuat emoji.')}</div>`;
       isInputEmojiCatalogLoading = false;
       return;
     }
@@ -5729,13 +5747,13 @@ async function renderInputEmojiPickerGrid() {
 
   const recentList = readRecentChatEmojis();
   const recentHtml = `
-    <section id="emojiCatSec_recent" class="${recentList.length === 0 ? 'hidden' : ''} space-y-1.5">
-      <div id="emojiSheetRecentSection" class="${recentList.length === 0 ? 'hidden' : ''} space-y-1.5">
-        <h4 class="text-xs font-bold text-slate-300 px-1 sticky top-0 py-1 bg-[#0b101d]/95 backdrop-blur-sm z-10">Terbaru</h4>
-        <div id="emojiSheetRecentGrid" class="grid grid-cols-8 sm:grid-cols-10 gap-1">
+    <section id="emojiCatSec_recent" class="${recentList.length === 0 ? 'hidden' : ''} space-y-1">
+      <div id="emojiSheetRecentSection" class="${recentList.length === 0 ? 'hidden' : ''} space-y-1">
+        <h4 class="text-[11px] font-bold text-slate-400 px-1 sticky top-0 py-0.5 bg-[#0b101d]/95 backdrop-blur-sm z-10">Terbaru</h4>
+        <div id="emojiSheetRecentGrid" class="grid grid-cols-8 sm:grid-cols-10 gap-0.5">
           ${recentList.map((emojiChar) => `
-            <button type="button" data-emoji-char="${escapeHtmlString(emojiChar)}" onclick="insertEmojiIntoChatInput(this.dataset.emojiChar)" class="aspect-square rounded-xl hover:bg-slate-800/90 flex items-center justify-center transition-transform active:scale-90">
-              ${renderAppleStyleEmojiHtml(emojiChar, 'w-7 h-7', 'text-2xl', '', false)}
+            <button type="button" data-emoji-char="${escapeHtmlString(emojiChar)}" onclick="insertEmojiIntoChatInput(this.dataset.emojiChar)" class="aspect-square rounded-lg hover:bg-slate-800/90 flex items-center justify-center transition-transform active:scale-90">
+              ${renderAppleStyleEmojiHtml(emojiChar, 'w-6 h-6', 'text-xl', '', false)}
             </button>
           `).join('')}
         </div>
@@ -5745,15 +5763,15 @@ async function renderInputEmojiPickerGrid() {
 
   const categoriesHtml = appleEmojiCatalogCache.map((group, idx) => {
     const tilesHtml = group.items.map((entry) => `
-      <button type="button" data-emoji-char="${escapeHtmlString(entry.char)}" onclick="insertEmojiIntoChatInput(this.dataset.emojiChar)" class="aspect-square rounded-xl hover:bg-slate-800/90 flex items-center justify-center transition-transform active:scale-90">
-        ${renderAppleStyleEmojiHtml(entry.char, 'w-7 h-7', 'text-2xl', entry.image, true)}
+      <button type="button" data-emoji-char="${escapeHtmlString(entry.char)}" onclick="insertEmojiIntoChatInput(this.dataset.emojiChar)" class="aspect-square rounded-lg hover:bg-slate-800/90 flex items-center justify-center transition-transform active:scale-90">
+        ${renderAppleStyleEmojiHtml(entry.char, 'w-6 h-6', 'text-xl', entry.image, true)}
       </button>
     `).join('');
 
     return `
-      <section id="emojiCatSec_${idx}" class="space-y-1.5">
-        <h4 class="text-xs font-bold text-slate-300 px-1 sticky top-0 py-1 bg-[#0b101d]/95 backdrop-blur-sm z-10">${escapeHtmlString(group.category)}</h4>
-        <div class="grid grid-cols-8 sm:grid-cols-10 gap-1">${tilesHtml}</div>
+      <section id="emojiCatSec_${idx}" class="space-y-1">
+        <h4 class="text-[11px] font-bold text-slate-400 px-1 sticky top-0 py-0.5 bg-[#0b101d]/95 backdrop-blur-sm z-10">${escapeHtmlString(group.category)}</h4>
+        <div class="grid grid-cols-8 sm:grid-cols-10 gap-0.5">${tilesHtml}</div>
       </section>
     `;
   }).join('');
@@ -5776,7 +5794,7 @@ async function renderInputEmojiPickerGrid() {
     ];
 
     catBarEl.innerHTML = catIcons.map((item) => `
-      <button type="button" onclick="scrollInputEmojiCategory('${item.id}')" title="${item.label}" aria-label="${item.label}" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors shrink-0">
+      <button type="button" onclick="scrollInputEmojiCategory('${item.id}')" title="${item.label}" aria-label="${item.label}" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors shrink-0">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${item.path}"/></svg>
       </button>
     `).join('');
@@ -5794,8 +5812,8 @@ function switchStickerSheetTab(targetTab) {
   const stickerPanel = getEl('mediaSheetStickerPanel');
   const backspaceBtn = getEl('mediaSheetBackspaceBtn');
 
-  const activeCls = 'px-4 py-1.5 rounded-full accent-bg text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all';
-  const inactiveCls = 'px-4 py-1.5 rounded-full text-slate-300 hover:text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-all';
+  const activeCls = 'px-4 py-1 rounded-full accent-bg text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all';
+  const inactiveCls = 'px-4 py-1 rounded-full text-slate-300 hover:text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-all';
 
   if (emojiBtn) emojiBtn.className = isEmoji ? activeCls : inactiveCls;
   if (stickerBtn) stickerBtn.className = isEmoji ? inactiveCls : activeCls;
@@ -5814,7 +5832,6 @@ function switchStickerSheetTab(targetTab) {
   }
 
   if (isEmoji) {
-    syncEmojiSheetPreviewBar();
     renderInputEmojiPickerGrid();
   } else {
     renderCommunityStickerGrid();
@@ -5824,29 +5841,36 @@ function switchStickerSheetTab(targetTab) {
   }
 }
 
-// membuka bottom sheet terpadu pada tab emoji atau stiker sesuai pemicu
+// membuka panel docked emoji atau stiker tepat di bawah form ketik pesan
 function openStickerBottomSheet(requestedTab = '') {
   closeChatAttachMenu();
+  getEl('communityMessageInput')?.blur();
   isStickerSheetOpen = true;
   toggleModalVisibility('stickerBottomSheet', true);
+  syncRoomStickerShortcutIcon(true);
+
   const nextTab = requestedTab === 'sticker' || requestedTab === 'emoji'
     ? requestedTab
     : activeStickerSheetTab;
   switchStickerSheetTab(nextTab);
+  requestAnimationFrame(() => forceScrollChatToBottomInstant());
 }
 
-// menutup bottom sheet terpadu emoji dan stiker
+// menutup panel docked emoji dan stiker
 function closeStickerBottomSheet() {
+  if (!isStickerSheetOpen) return;
   isStickerSheetOpen = false;
   toggleModalVisibility('stickerBottomSheet', false);
+  syncRoomStickerShortcutIcon(false);
 }
 
-function triggerChatMediaUpload(mediaType) {
-  closeChatAttachMenu();
-  if (mediaType === 'video') {
-    getEl('chatVideoFileInput')?.click();
+// beralih buka tutup panel emoji stiker dan fokus keyboard saat ditutup
+function toggleStickerBottomSheet() {
+  if (isStickerSheetOpen) {
+    closeStickerBottomSheet();
+    getEl('communityMessageInput')?.focus();
   } else {
-    getEl('chatPhotoFileInput')?.click();
+    openStickerBottomSheet();
   }
 }
 
@@ -7959,19 +7983,19 @@ function analyzeEmojiOnlyMessage(rawText) {
   return { isEmojiOnly: emojis.length > 0, count: emojis.length, emojis };
 }
 
-// menyusun tampilan teks atau deretan emoji menyamping dengan ukuran dinamis gaya whatsapp
+// menyusun tampilan teks atau deretan emoji menyamping dengan ukuran proporsional gaya whatsapp
 function buildFormattedChatTextHtml(rawText, hasValidReply = false) {
   const emojiMeta = analyzeEmojiOnlyMessage(rawText);
 
   if (emojiMeta.isEmojiOnly) {
     if (emojiMeta.count === 1) {
-      const singleSize = hasValidReply ? 'w-11 h-11 sm:w-12 sm:h-12' : 'w-14 h-14 sm:w-16 sm:h-16';
-      return `<div class="emoji-ios inline-flex items-center justify-center leading-none">${renderAppleStyleEmojiHtml(emojiMeta.emojis[0], singleSize, 'text-5xl', '', false)}</div>`;
+      const singleSize = hasValidReply ? 'w-8 h-8 sm:w-9 sm:h-9' : 'w-10 h-10 sm:w-11 sm:h-11';
+      return `<div class="emoji-ios inline-flex items-center justify-center leading-none">${renderAppleStyleEmojiHtml(emojiMeta.emojis[0], singleSize, 'text-4xl', '', false)}</div>`;
     }
     if (emojiMeta.count <= 3) {
-      return `<div class="emoji-ios flex flex-wrap items-center gap-1 leading-none py-0.5">${emojiMeta.emojis.map((ch) => renderAppleStyleEmojiHtml(ch, 'w-9 h-9 sm:w-10 sm:h-10', 'text-3xl', '', false)).join('')}</div>`;
+      return `<div class="emoji-ios flex flex-wrap items-center gap-1 leading-none py-0.5">${emojiMeta.emojis.map((ch) => renderAppleStyleEmojiHtml(ch, 'w-7 h-7 sm:w-[30px] sm:h-[30px]', 'text-2xl', '', false)).join('')}</div>`;
     }
-    return `<div class="emoji-ios flex flex-wrap items-center gap-1 leading-none py-0.5">${emojiMeta.emojis.map((ch) => renderAppleStyleEmojiHtml(ch, 'w-7 h-7 sm:w-8 sm:h-8', 'text-2xl', '', false)).join('')}</div>`;
+    return `<div class="emoji-ios flex flex-wrap items-center gap-0.5 leading-none py-0.5">${emojiMeta.emojis.map((ch) => renderAppleStyleEmojiHtml(ch, 'w-[22px] h-[22px] sm:w-6 sm:h-6', 'text-xl', '', false)).join('')}</div>`;
   }
 
   return `<p class="emoji-ios text-[13px] leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${formatTextWithAppleEmojis(rawText)}</p>`;
