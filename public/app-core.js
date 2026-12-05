@@ -2629,7 +2629,7 @@ let vaultStatusPollAttempts = 0;
 let lastVaultStatusFetchAtMs = 0;
 
 // mengambil status sinkronisasi supabase vault khusus admin tanpa spam request
-async function refreshAdminVaultStatus(isManualPoll = false) {
+async function refreshAdminVaultStatus(isManualPoll = false, forceNow = false) {
   const wrapEl = getEl('adminVaultStatusWrap');
   const labelEl = getEl('adminVaultStatusLabel');
   const dotEl = getEl('adminVaultStatusDot');
@@ -2637,7 +2637,7 @@ async function refreshAdminVaultStatus(isManualPoll = false) {
 
   const nowMs = Date.now();
   if (isVaultStatusFetching) return;
-  if (!isManualPoll && nowMs - lastVaultStatusFetchAtMs < 2500) return;
+  if (!isManualPoll && !forceNow && nowMs - lastVaultStatusFetchAtMs < 2500) return;
 
   if (!isManualPoll) {
     vaultStatusPollAttempts = 0;
@@ -2680,7 +2680,7 @@ async function refreshAdminVaultStatus(isManualPoll = false) {
       vaultStatusPollAttempts += 1;
       vaultStatusPollTimer = setTimeout(() => {
         vaultStatusPollTimer = null;
-        refreshAdminVaultStatus(true);
+        refreshAdminVaultStatus(true, true);
       }, 4000);
     } else {
       vaultStatusPollAttempts = 0;
@@ -2692,7 +2692,7 @@ async function refreshAdminVaultStatus(isManualPoll = false) {
   }
 }
 
-// paksa sinkronisasi penuh ke supabase vault oleh admin
+// memaksa sinkronisasi penuh ke supabase vault oleh admin dan langsung memuat status baru
 async function triggerAdminVaultSyncNow() {
   if (!isCurrentUserAdmin) return;
   const btn = getEl('adminVaultSyncNowBtn');
@@ -2705,9 +2705,10 @@ async function triggerAdminVaultSyncNow() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.isSuccess) throw new Error(data.errorMessage || 'Sinkronisasi vault gagal.');
     showCyberToast('Supabase Vault', 'Database, plugin, dan sesi terenkripsi berhasil disinkronkan.', 'success');
-    await refreshAdminVaultStatus();
+    await refreshAdminVaultStatus(false, true);
   } catch (err) {
     showCyberToast('Vault Sync Gagal', err.message, 'danger');
+    await refreshAdminVaultStatus(false, true);
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -5713,6 +5714,7 @@ function toggleMembersDrawer(forceOpen) {
   }
 }
 
+// merender daftar anggota komunitas dengan lencana segi-enam bersih tanpa titik
 function renderCommunityMembersDrawer() {
   const listEl = getEl('membersDrawerListContainer');
   const totalBadge = getEl('membersDrawerTotalLabel');
@@ -5751,7 +5753,7 @@ function renderCommunityMembersDrawer() {
       ? `<p class="text-[11px] font-mono-code text-slate-400 truncate">${escapeHtmlString(member.handle.startsWith('@') ? member.handle : `@${member.handle}`)}</p>`
       : '';
     const roleBadgeHtml = isDev
-      ? '<span class="role-hex-badge role-hex-developer mt-1"><span class="w-1.5 h-1.5 rounded-full bg-white"></span>DEVELOPER</span>'
+      ? '<span class="role-hex-badge role-hex-developer mt-1">DEVELOPER</span>'
       : '<span class="role-hex-badge role-hex-member mt-1">MEMBER</span>';
 
     return `
@@ -6764,14 +6766,13 @@ function openUnifiedChatRoom(roomType, targetId = '') {
   }
 }
 
-// render daftar percakapan beranda aman tanda petik dengan diff signature anti-flicker
+// merender daftar percakapan beranda dan anggota dengan lencana segi-enam bersih
 function renderChatHomeView(forceRender = false) {
   const listEl = getEl('chatHomeActiveList');
   const membersListEl = getEl('chatHomeMembersList');
   const startSectionEl = getEl('chatHomeStartSection');
   if (!listEl) return;
 
-  // tahan tampilan skeleton sampai snapshot utuh server tiba agar tidak berkedip
   if (!forceRender && !hasChatHomeServerReady && !isChatHomeHydratedOnce) {
     return;
   }
@@ -6779,7 +6780,6 @@ function renderChatHomeView(forceRender = false) {
   const query = String(getEl('chatHomeSearchInput')?.value || '').trim().toLowerCase();
   const rows = [];
 
-  // kartu utama xu core community
   const lastCommunityMsg = communityMessagesCache.length > 0
     ? communityMessagesCache[communityMessagesCache.length - 1]
     : null;
@@ -6801,7 +6801,6 @@ function renderChatHomeView(forceRender = false) {
     sourceBadgeHtml: '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono-code text-[9px] font-bold">OFFICIAL</span>'
   });
 
-  // kartu percakapan dm sesama akun xu core
   for (const dmRoom of dmRoomsListCache) {
     const avatarUrl = dmRoom.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(dmRoom.name || 'M')}&background=1e1b4b&color=c4b5fd`;
     rows.push({
@@ -6823,7 +6822,6 @@ function renderChatHomeView(forceRender = false) {
     });
   }
 
-  // kartu percakapan masuk dari bot whatsapp
   for (const waChat of waLiveInboxCache) {
     const hiddenAtMs = Number(hiddenWaChatsMapCache?.[waChat.jid] || 0);
     if (hiddenAtMs > 0 && Number(waChat.lastTimestamp || 0) <= hiddenAtMs) {
@@ -6857,7 +6855,6 @@ function renderChatHomeView(forceRender = false) {
     });
   }
 
-  // urutkan chat yang disematkan paling atas lalu diikuti percakapan terbaru
   rows.sort((a, b) => {
     const pinIdxA = pinnedHomeChatsCache.indexOf(a.chatKey);
     const pinIdxB = pinnedHomeChatsCache.indexOf(b.chatKey);
@@ -6893,7 +6890,6 @@ function renderChatHomeView(forceRender = false) {
     return `${member.displayName || ''} ${member.handle || ''}`.toLowerCase().includes(query);
   });
 
-  // lewati render ulang dom jika isi daftar beranda sama persis untuk mencegah flicker
   const nextHomeSignature = JSON.stringify({
     f: activeChatHomeFilter,
     q: query,
@@ -6964,7 +6960,6 @@ function renderChatHomeView(forceRender = false) {
     }).join('');
   }
 
-  // sembunyikan bagian mulai percakapan jika seluruh anggota sudah pernah di-chat
   if (membersListEl) {
     if (startSectionEl) {
       startSectionEl.classList.toggle('hidden', unchattedMembers.length === 0);
@@ -6978,7 +6973,7 @@ function renderChatHomeView(forceRender = false) {
         const isDev = String(member.role || '').toUpperCase() === 'DEVELOPER' || Boolean(member.isAdmin);
         const avatarUrl = member.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=0f172a&color=10b981`;
         const roleHex = isDev
-          ? '<span class="role-hex-badge role-hex-developer"><span class="w-1.5 h-1.5 rounded-full bg-white"></span>DEVELOPER</span>'
+          ? '<span class="role-hex-badge role-hex-developer">DEVELOPER</span>'
           : '<span class="role-hex-badge role-hex-member">MEMBER</span>';
 
         return `
@@ -7138,7 +7133,7 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
   }
 }
 
-// merender linimasa pesan komunitas dan dm dengan validasi room anti-flicker
+// merender linimasa pesan komunitas dan dm dengan lencana developer bersih tanpa titik
 function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender = false) {
   const viewport = getEl('communityMessagesContainer');
   if (!viewport) return;
@@ -7266,7 +7261,7 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
       ? `<span class="text-[10px] font-mono-code text-slate-400 truncate">${escapeHtmlString(msg.handle.startsWith('@') ? msg.handle : `@${msg.handle}`)}</span>`
       : '';
     const roleBadgeHtml = isDev
-      ? '<span class="role-hex-badge role-hex-developer"><span class="w-1.5 h-1.5 rounded-full bg-white"></span>DEVELOPER</span>'
+      ? '<span class="role-hex-badge role-hex-developer">DEVELOPER</span>'
       : '<span class="role-hex-badge role-hex-member">MEMBER</span>';
 
     const hasValidReply = Boolean(msg.replyTo && (msg.replyTo.id || msg.replyTo.text));
