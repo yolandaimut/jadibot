@@ -267,7 +267,7 @@ async function downloadVaultObject(objectPath) {
   return Buffer.from(await res.arrayBuffer());
 }
 
-// mengunggah database.json ke supabase vault dengan kunci tunggal anti-tumpuk
+// mengunggah database.json ke supabase vault dengan pengaman anti-macet isSyncing
 export async function syncDatabaseToVaultNow(forceUpload = false) {
   if (isRestoringFromVault || !fs.existsSync(MAIN_DATABASE_FILE_PATH)) return false;
   if (!forceUpload && isLocalDatabaseEmptyOrDefault()) return false;
@@ -279,7 +279,7 @@ export async function syncDatabaseToVaultNow(forceUpload = false) {
 
   clearDbSyncTimers();
 
-  const runJob = (async () => {
+  const runJob = Promise.resolve().then(async () => {
     try {
       const rawBuffer = fs.readFileSync(MAIN_DATABASE_FILE_PATH);
       if (!rawBuffer.length) return false;
@@ -299,13 +299,15 @@ export async function syncDatabaseToVaultNow(forceUpload = false) {
       console.error(`[VAULT DB SYNC WARN] ${syncErr.message}`);
       return false;
     } finally {
-      currentDbUploadPromise = null;
+      if (currentDbUploadPromise === runJob) {
+        currentDbUploadPromise = null;
+      }
       if (hasQueuedDbUpload) {
         hasQueuedDbUpload = false;
         scheduleDatabaseVaultSync();
       }
     }
-  })();
+  });
 
   currentDbUploadPromise = runJob;
   return runJob;
@@ -321,7 +323,7 @@ export async function syncDatabaseToVaultImmediate() {
   return syncDatabaseToVaultNow(false);
 }
 
-// mengemas folder plugins ke arsip zip dan mengunggah dengan kunci tunggal
+// mengemas folder plugins ke arsip zip tanpa membuat status isSyncing macet
 export async function syncPluginsToVaultNow(forceUpload = false) {
   if (isRestoringFromVault) return false;
 
@@ -332,7 +334,7 @@ export async function syncPluginsToVaultNow(forceUpload = false) {
 
   clearPluginsSyncTimers();
 
-  const runJob = (async () => {
+  const runJob = Promise.resolve().then(async () => {
     try {
       const pluginRelPaths = scanVaultPluginFiles(PLUGINS_ROOT_DIR);
       const zipEntries = {};
@@ -366,13 +368,15 @@ export async function syncPluginsToVaultNow(forceUpload = false) {
       console.error(`[VAULT PLUGINS SYNC WARN] ${syncErr.message}`);
       return false;
     } finally {
-      currentPluginsUploadPromise = null;
+      if (currentPluginsUploadPromise === runJob) {
+        currentPluginsUploadPromise = null;
+      }
       if (hasQueuedPluginsUpload) {
         hasQueuedPluginsUpload = false;
         schedulePluginsVaultSync();
       }
     }
-  })();
+  });
 
   currentPluginsUploadPromise = runJob;
   return runJob;
@@ -390,7 +394,7 @@ export async function syncPluginsToVaultImmediate() {
   return Boolean(pluginsOk || extrasOk);
 }
 
-// mengemas berkas konfigurasi pendukung volume ke vault-extras.zip secara aman
+// mengemas berkas konfigurasi pendukung ke vault-extras.zip tanpa macet isSyncing
 export async function syncVaultExtrasNow(forceUpload = false) {
   if (isRestoringFromVault || !fs.existsSync(SESSIONS_VOLUME_ROOT)) return false;
 
@@ -401,7 +405,7 @@ export async function syncVaultExtrasNow(forceUpload = false) {
 
   clearExtrasSyncTimers();
 
-  const runJob = (async () => {
+  const runJob = Promise.resolve().then(async () => {
     try {
       const zipEntries = {};
       const rootEntries = fs.readdirSync(SESSIONS_VOLUME_ROOT, { withFileTypes: true });
@@ -447,13 +451,15 @@ export async function syncVaultExtrasNow(forceUpload = false) {
       console.error(`[VAULT EXTRAS SYNC WARN] ${syncErr.message}`);
       return false;
     } finally {
-      currentExtrasUploadPromise = null;
+      if (currentExtrasUploadPromise === runJob) {
+        currentExtrasUploadPromise = null;
+      }
       if (hasQueuedExtrasUpload) {
         hasQueuedExtrasUpload = false;
         scheduleVaultExtrasSync();
       }
     }
-  })();
+  });
 
   currentExtrasUploadPromise = runJob;
   return runJob;
@@ -711,7 +717,7 @@ export function pruneStaleAndOrphanSessions(explicitActiveNames = null) {
   return { deletedCount: deletedFolders.length, deletedFolders, skipped: false };
 }
 
-// mengemas arsip sesi terenkripsi aes-256-gcm tanpa menjalankan upload paralel
+// mengemas arsip sesi terenkripsi aes-256-gcm tanpa membuat status isSyncing macet
 export async function syncSessionsToVaultNow(forceUpload = false) {
   const effectiveForce = Boolean(forceUpload || syncSessionsToVaultNow._forceNext);
   syncSessionsToVaultNow._forceNext = false;
@@ -730,7 +736,7 @@ export async function syncSessionsToVaultNow(forceUpload = false) {
     sessionsDebounceTimer = null;
   }
 
-  const runJob = (async () => {
+  const runJob = Promise.resolve().then(async () => {
     try {
       pruneStaleAndOrphanSessions();
       if (!fs.existsSync(SESSIONS_ROOT_FOLDER_PATH)) return false;
@@ -796,13 +802,15 @@ export async function syncSessionsToVaultNow(forceUpload = false) {
       console.error(`[VAULT SESSIONS SYNC WARN] ${syncErr.message}`);
       return false;
     } finally {
-      currentSessionsUploadPromise = null;
+      if (currentSessionsUploadPromise === runJob) {
+        currentSessionsUploadPromise = null;
+      }
       if (hasQueuedSessionsUpload) {
         hasQueuedSessionsUpload = false;
         scheduleSessionsVaultSync(Boolean(syncSessionsToVaultNow._forceNext));
       }
     }
-  })();
+  });
 
   currentSessionsUploadPromise = runJob;
   return runJob;
