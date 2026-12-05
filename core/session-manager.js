@@ -89,15 +89,19 @@ const velocityHistoryBuckets = Array(VELOCITY_HISTORY_PAST_SLOTS).fill(0);
 let currentVelocityBucketCount = 0;
 const endpointActivityCounters = new Map();
 
-// mencatat aktivitas endpoint dengan menyamarkan parameter id dinamis
+// mencatat aktivitas endpoint non-internal dengan menyamarkan parameter id dinamis
 export function recordRealtimeActivityHit(methodLabel = 'GET', routePath = '/api/unknown') {
-  currentVelocityBucketCount += 1;
   const cleanMethod = String(methodLabel || 'GET').toUpperCase().slice(0, 8);
   const sanitizedPath = String(routePath || '/')
     .trim()
     .replace(/\/XUC-[A-Z0-9-]+/gi, '/:orderId')
     .replace(/\/[0-9a-f]{24,}/gi, '/:id')
     .slice(0, 80);
+
+  const isInternalRoute = /^\/(health|favicon\.ico|api\/admin\/|api\/auth\/me|socket\/session-sync)/i.test(sanitizedPath);
+  if (isInternalRoute) return;
+
+  currentVelocityBucketCount += 1;
   const counterKey = `${cleanMethod} ${sanitizedPath}`;
   const existing = endpointActivityCounters.get(counterKey) || {
     method: cleanMethod,
@@ -1916,7 +1920,14 @@ export async function startWhatsAppSession(
         );
         const isPostPairingRestart = disconnectCode === DisconnectReason.restartRequired || disconnectCode === 515;
 
-        // menghentikan proses qr atau pairing manual yang belum selesai dipindai tanpa menghapus akun
+        // mempertahankan folder sesi jika koneksi putus karena logout
+        if (disconnectCode === DisconnectReason.loggedOut) {
+          emitLog(googleUserId, 'WARN', 'Status logout terdeteksi. Koneksi dihentikan tanpa menghapus folder sesi.');
+          await destroyBotSession(io, coreModules, googleUserId, false, 'LOGGED_OUT');
+          return;
+        }
+
+        // menghentikan proses qr atau pairing manual yang belum selesai dipindai
         if (isManualAuthMode && !isRegisteredNow && !hasPairedAccount && !isPostPairingRestart) {
           emitLog(googleUserId, 'WARN', `Proses ${connectionMethod.toUpperCase()} terhenti (${disconnectLabel}). Silakan ulangi permintaan.`);
           await destroyBotSession(io, coreModules, googleUserId, false, disconnectLabel);
@@ -1933,7 +1944,7 @@ export async function startWhatsAppSession(
           emitLog(googleUserId, 'INFO', 'Autentikasi diterima (restartRequired). Menyambungkan ulang untuk menyelesaikan login...');
         }
 
-        // memeriksa apakah percobaan reconnect sudah mencapai batas maksimal
+        // menghapus sesi hanya ketika percobaan reconnect melewati batas maksimal
         const currentAttempt = Number(activeRecordNow.attemptCount || 1);
         if (!isPostPairingRestart && currentAttempt >= maxReconnectRetries) {
           emitLog(
@@ -2363,13 +2374,16 @@ export async function restartWhatsAppSession(io, coreModules, googleUserId) {
   return true;
 }
 
-// hapus seluruh jejak sesi baileys di disk dan paksa sinkronisasi cloud vault
+// memutus sesi baileys dan hanya menghapus berkas sesi jika mencapai max retry atau akun dihapus
 export async function destroyBotSession(io, coreModules, googleUserId, triggerLogout = true, reasonLabel = 'LOGGED_OUT') {
   const emitLog = (uid, level, msg) => emitTerminalLog(io, uid, level, msg);
   const existingSession = activeBotSessions.get(googleUserId);
   const currentDatabase = readBotDatabase(googleUserId);
   const targetSessionName = existingSession?.sessionName || currentDatabase.sessionName;
   const previousPhoneNumber = existingSession?.profile?.number || currentDatabase.phoneNumber;
+  const shouldDeleteSessionFiles = ['MAX_RETRY_EXCEEDED', 'ACCOUNT_DELETED'].includes(
+    String(reasonLabel || '').toUpperCase()
+  );
 
   if (existingSession) {
     existingSession.isDeletingSession = true;
@@ -2381,14 +2395,14 @@ export async function destroyBotSession(io, coreModules, googleUserId, triggerLo
 
     if (existingSession.socketInstance) {
       try {
-        if (triggerLogout && existingSession.status === 'CONNECTED') {
+        if (triggerLogout && shouldDeleteSessionFiles && existingSession.status === 'CONNECTED') {
           await Promise.race([
             existingSession.socketInstance.logout(),
             new Promise((resolve) => setTimeout(resolve, 2000))
           ]);
         }
       } catch {
-        // abaikan error proses logout
+        // abaikan error saat proses penutupan koneksi
       }
       cleanupSocketListenersAndEnd(existingSession.socketInstance);
     }
@@ -2396,12 +2410,13 @@ export async function destroyBotSession(io, coreModules, googleUserId, triggerLo
     activeBotSessions.delete(googleUserId);
   }
 
-  removeAllUserSessionFolders(googleUserId, [targetSessionName, previousPhoneNumber]);
-
-  currentDatabase.sessionName = null;
-  currentDatabase.phoneNumber = null;
-  writeBotDatabaseAtomic(googleUserId, currentDatabase, { immediate: true });
-  scheduleSessionsVaultSync(true);
+  if (shouldDeleteSessionFiles) {
+    removeAllUserSessionFolders(googleUserId, [targetSessionName, previousPhoneNumber]);
+    currentDatabase.sessionName = null;
+    currentDatabase.phoneNumber = null;
+    writeBotDatabaseAtomic(googleUserId, currentDatabase, { immediate: true });
+    scheduleSessionsVaultSync(true);
+  }
 
   const globalStats = getGlobalPlatformStatistics(activeBotSessions);
   io.to(`user_${googleUserId}`).emit('session:reset', {
@@ -2420,7 +2435,13 @@ export async function destroyBotSession(io, coreModules, googleUserId, triggerLo
   });
   emitUserStatsSnapshot(io, googleUserId, currentDatabase);
   emitAdminGlobalSessionsSnapshot(io);
-  emitLog(googleUserId, 'WARN', 'Sesi kredensial WhatsApp telah dihapus bersih dari volume.');
+  emitLog(
+    googleUserId,
+    'WARN',
+    shouldDeleteSessionFiles
+      ? 'Sesi kredensial WhatsApp telah dihapus bersih dari volume.'
+      : 'Koneksi WhatsApp dihentikan (logout). Folder sesi tetap dipertahankan di volume.'
+  );
 }
 
 // pulihkan hanya sesi terdaftar milik akun yang tidak sedang berstatus logout saat boot

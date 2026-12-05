@@ -4,6 +4,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { QRIS_WEBHOOK_SECRET, SESSIONS_VOLUME_ROOT } from './config.js';
 import { readBotDatabase, writeBotDatabaseAtomic } from './database.js';
+import { scheduleVaultExtrasSync } from './supabase-vault.js';
 
 const ORDERS_DB_PATH = path.join(SESSIONS_VOLUME_ROOT, 'qris_orders.json');
 const TAKO_API_BASE_URL = 'https://tako.id/api/v1';
@@ -41,11 +42,13 @@ function readOrdersStore() {
   }
 }
 
-// simpan database transaksi qris secara atomic
+// menyimpan database transaksi qris secara atomic per-proses dan menyinkronkan ke vault
 function writeOrdersStoreAtomic(dataObj) {
-  const tempPath = `${ORDERS_DB_PATH}.tmp`;
+  fs.mkdirSync(SESSIONS_VOLUME_ROOT, { recursive: true });
+  const tempPath = `${ORDERS_DB_PATH}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tempPath, JSON.stringify(dataObj, null, 2), 'utf8');
   fs.renameSync(tempPath, ORDERS_DB_PATH);
+  scheduleVaultExtrasSync();
 }
 
 // cari order berdasarkan orderId lokal atau takoTransactionId
@@ -313,7 +316,7 @@ export async function createQrisOrder(googleUserId, packageId) {
   return { isSuccess: true, order: orderRecord };
 }
 
-// tandai lunas dan perpanjang subscription.expiresAt user secara otomatis
+// menandai order lunas, memperpanjang masa aktif, dan mereset status pengingat
 export function markOrderPaidAndExtend(identifier) {
   const store = readOrdersStore();
   const order = findOrderByIdentifier(store, identifier);
@@ -339,10 +342,13 @@ export function markOrderPaidAndExtend(identifier) {
     ...(userDb.subscription || {}),
     plan: order.packageName,
     expiresAt: nextExpiresAt,
+    notifiedH3: false,
+    notifiedH1: false,
+    lastNotifiedExpiresAt: 0,
     updatedAt: nowMs
   };
   userDb.expiresAt = nextExpiresAt;
-  writeBotDatabaseAtomic(order.googleUserId, userDb);
+  writeBotDatabaseAtomic(order.googleUserId, userDb, { immediate: true });
 
   order.status = 'PAID';
   order.paidAt = nowMs;

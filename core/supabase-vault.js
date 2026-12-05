@@ -1,4 +1,4 @@
-// --- modul hybrid 3-tier priority sync, backup sesi terenkripsi 3 jam, dan auto-restore vault ---
+// modul hybrid 3-tier priority sync, backup sesi terenkripsi 3 jam, dan auto-restore vault
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -22,7 +22,7 @@ const VAULT_PLUGINS_OBJECT_PATH = 'state/plugins-bundle.zip';
 const VAULT_EXTRAS_OBJECT_PATH = 'state/vault-extras.zip';
 const VAULT_SESSIONS_OBJECT_PATH = 'state/sessions-backup.enc';
 
-// --- konstanta jeda 3-tier priority sync dan batas ukuran arsip ---
+// konstanta jeda 3-tier priority sync dan batas ukuran arsip
 const DB_SYNC_DEBOUNCE_MS = 2000;
 const DB_SYNC_MAX_WAIT_MS = 5000;
 const PLUGINS_SYNC_DEBOUNCE_MS = 2000;
@@ -70,7 +70,7 @@ const vaultSyncMetrics = {
   lastError: ''
 };
 
-// --- daftarkan penyedia daftar folder sesi aktif dari session-manager untuk whitelist ---
+// daftarkan penyedia daftar folder sesi aktif dari session-manager untuk whitelist
 export function registerActiveSessionsProvider(providerFn) {
   if (typeof providerFn === 'function') {
     activeSessionsProviderFn = providerFn;
@@ -267,14 +267,14 @@ async function downloadVaultObject(objectPath) {
   return Buffer.from(await res.arrayBuffer());
 }
 
-// Unggah database.json lokal ke supabase private vault jika hash berubah dan tidak kosong
+// mengunggah database.json ke supabase vault dengan kunci tunggal anti-tumpuk
 export async function syncDatabaseToVaultNow(forceUpload = false) {
   if (isRestoringFromVault || !fs.existsSync(MAIN_DATABASE_FILE_PATH)) return false;
   if (!forceUpload && isLocalDatabaseEmptyOrDefault()) return false;
 
   if (currentDbUploadPromise) {
     hasQueuedDbUpload = true;
-    await currentDbUploadPromise.catch(() => {});
+    return currentDbUploadPromise;
   }
 
   clearDbSyncTimers();
@@ -321,13 +321,13 @@ export async function syncDatabaseToVaultImmediate() {
   return syncDatabaseToVaultNow(false);
 }
 
-// Kemas seluruh folder plugins ke arsip zip dan unggah ke supabase private vault
+// mengemas folder plugins ke arsip zip dan mengunggah dengan kunci tunggal
 export async function syncPluginsToVaultNow(forceUpload = false) {
   if (isRestoringFromVault) return false;
 
   if (currentPluginsUploadPromise) {
     hasQueuedPluginsUpload = true;
-    await currentPluginsUploadPromise.catch(() => {});
+    return currentPluginsUploadPromise;
   }
 
   clearPluginsSyncTimers();
@@ -390,13 +390,13 @@ export async function syncPluginsToVaultImmediate() {
   return Boolean(pluginsOk || extrasOk);
 }
 
-// Kemas file konfigurasi dan database pendukung di root volume ke vault-extras.zip
+// mengemas berkas konfigurasi pendukung volume ke vault-extras.zip secara aman
 export async function syncVaultExtrasNow(forceUpload = false) {
   if (isRestoringFromVault || !fs.existsSync(SESSIONS_VOLUME_ROOT)) return false;
 
   if (currentExtrasUploadPromise) {
     hasQueuedExtrasUpload = true;
-    await currentExtrasUploadPromise.catch(() => {});
+    return currentExtrasUploadPromise;
   }
 
   clearExtrasSyncTimers();
@@ -419,7 +419,7 @@ export async function syncVaultExtrasNow(forceUpload = false) {
           if (stat.size <= 0 || stat.size > MAX_EXTRA_FILE_BYTES) continue;
           zipEntries[fileName] = new Uint8Array(fs.readFileSync(fullPath));
         } catch {
-          // Lewati file sementara yang sedang ditulis
+          // lewati berkas sementara yang sedang ditulis
         }
       }
 
@@ -525,7 +525,7 @@ export function scheduleVaultExtrasSync() {
   }
 }
 
-// --- enkripsi dan dekripsi buffer arsip sesi menggunakan aes-256-gcm ---
+// enkripsi dan dekripsi buffer arsip sesi menggunakan aes-256-gcm
 function deriveSessionsAesKey() {
   return crypto.createHash('sha256').update(String(VAULT_SESSIONS_ENCRYPTION_KEY)).digest();
 }
@@ -552,7 +552,7 @@ function decryptVaultBuffer(encryptedBuffer) {
   return Buffer.concat([decipher.update(cipherData), decipher.final()]);
 }
 
-// --- baca master database.json secara aman khusus validasi kepemilikan sesi ---
+// baca master database.json secara aman khusus validasi kepemilikan sesi
 function readMasterDbForSessionValidation() {
   if (!fs.existsSync(MAIN_DATABASE_FILE_PATH)) return null;
   try {
@@ -605,13 +605,13 @@ function inspectSessionFolderState(folderPath) {
   return { ownerMeta, isRegistered, credsPhone, latestMtimeMs };
 }
 
-// --- pembersih sesi sampah berlapis whitelist ketat agar nol salah hapus ---
+// pembersih sesi sampah berlapis whitelist ketat agar nol salah hapus
 export function pruneStaleAndOrphanSessions(explicitActiveNames = null) {
   if (isRestoringFromVault || !fs.existsSync(SESSIONS_ROOT_FOLDER_PATH)) {
     return { deletedCount: 0, deletedFolders: [], skipped: true };
   }
 
-  // --- wajib batalkan pembersihan jika database.json tidak valid agar tidak salah hapus ---
+  // wajib batalkan pembersihan jika database.json tidak valid agar tidak salah hapus
   const masterDb = readMasterDbForSessionValidation();
   if (!masterDb) {
     return { deletedCount: 0, deletedFolders: [], skipped: true };
@@ -645,7 +645,7 @@ export function pruneStaleAndOrphanSessions(explicitActiveNames = null) {
     const folderName = entry.name;
     const folderPath = path.join(SESSIONS_ROOT_FOLDER_PATH, folderName);
 
-    // --- whitelist ketat: jangan pernah sentuh sesi yang sedang connected atau connecting ---
+    // whitelist ketat: jangan pernah sentuh sesi yang sedang connected atau connecting
     if (activeNames.has(folderName)) continue;
 
     const info = inspectSessionFolderState(folderPath);
@@ -696,7 +696,7 @@ export function pruneStaleAndOrphanSessions(explicitActiveNames = null) {
         fs.rmSync(folderPath, { recursive: true, force: true });
         deletedFolders.push({ folderName, reason: deleteReason });
       } catch {
-        // --- abaikan jika folder sedang terkunci oleh os ---
+        // abaikan jika folder sedang terkunci oleh os
       }
     }
   }
@@ -711,7 +711,7 @@ export function pruneStaleAndOrphanSessions(explicitActiveNames = null) {
   return { deletedCount: deletedFolders.length, deletedFolders, skipped: false };
 }
 
-// kemas seluruh sesi terdaftar milik akun aktif menjadi zip terenkripsi aes-256-gcm
+// mengemas arsip sesi terenkripsi aes-256-gcm tanpa menjalankan upload paralel
 export async function syncSessionsToVaultNow(forceUpload = false) {
   const effectiveForce = Boolean(forceUpload || syncSessionsToVaultNow._forceNext);
   syncSessionsToVaultNow._forceNext = false;
@@ -722,7 +722,7 @@ export async function syncSessionsToVaultNow(forceUpload = false) {
   if (currentSessionsUploadPromise) {
     hasQueuedSessionsUpload = true;
     if (effectiveForce) syncSessionsToVaultNow._forceNext = true;
-    await currentSessionsUploadPromise.catch(() => {});
+    return currentSessionsUploadPromise;
   }
 
   if (sessionsDebounceTimer) {
@@ -763,7 +763,7 @@ export async function syncSessionsToVaultNow(forceUpload = false) {
             if (stat.size <= 0 || stat.size > MAX_SESSION_FILE_BYTES) continue;
             zipEntries[`${folderName}/${fileName}`] = new Uint8Array(fs.readFileSync(fullFilePath));
           } catch {
-            // lewati file sementara yang sedang ditulis baileys
+            // lewati berkas sementara yang sedang ditulis baileys
           }
         }
       }
@@ -820,14 +820,14 @@ export function scheduleSessionsVaultSync(forceUpload = false) {
   sessionsDebounceTimer.unref();
 }
 
-// --- mulai worker periodik backup sesi terenkripsi setiap 3 jam ---
+// mulai worker periodik backup sesi terenkripsi setiap 3 jam
 export function startPeriodicSessionsVaultWorker(providerFn = null) {
   if (typeof providerFn === 'function') {
     registerActiveSessionsProvider(providerFn);
   }
   if (sessionsPeriodicInterval) return;
 
-  // --- jalankan pembersihan dan backup awal 2 menit setelah boot agar sesi selesai connect dulu ---
+  // jalankan pembersihan dan backup awal 2 menit setelah boot agar sesi selesai connect dulu
   setTimeout(() => {
     syncSessionsToVaultNow(false).catch(() => {});
   }, 2 * 60 * 1000).unref();
@@ -838,7 +838,7 @@ export function startPeriodicSessionsVaultWorker(providerFn = null) {
   sessionsPeriodicInterval.unref();
 }
 
-// --- paksa sinkronisasi penuh database, plugins, extras, dan sesi terenkripsi sekarang ---
+// paksa sinkronisasi penuh database, plugins, extras, dan sesi terenkripsi sekarang
 export async function syncAllVaultDataNow(reason = 'manual') {
   clearDbSyncTimers();
   clearPluginsSyncTimers();
@@ -872,7 +872,7 @@ export async function syncAllVaultDataNow(reason = 'manual') {
   };
 }
 
-// --- pulihkan otomatis database, plugins, konfigurasi, dan sesi terenkripsi saat boot ---
+// pulihkan otomatis database, plugins, konfigurasi, dan sesi terenkripsi saat boot
 export async function restoreVaultFromSupabaseOnBoot() {
   const { isEnabled, vaultBucketName } = getSupabaseVaultConfig();
   if (!isEnabled) {
@@ -892,7 +892,7 @@ export async function restoreVaultFromSupabaseOnBoot() {
 
   isRestoringFromVault = true;
   try {
-    // --- 1. pulihkan database.json bila disk lokal kosong atau belum ada data ---
+    // 1. pulihkan database.json bila disk lokal kosong atau belum ada data
     const shouldRestoreDb = forceRestore || isLocalDatabaseEmptyOrDefault();
     if (shouldRestoreDb) {
       const cloudDbBuffer = await downloadVaultObject(VAULT_DB_OBJECT_PATH).catch(() => null);
@@ -907,7 +907,7 @@ export async function restoreVaultFromSupabaseOnBoot() {
       }
     }
 
-    // --- 2. pulihkan seluruh folder plugins bila direktori plugins lokal masih kosong ---
+    // 2. pulihkan seluruh folder plugins bila direktori plugins lokal masih kosong
     const existingLocalPlugins = scanVaultPluginFiles(PLUGINS_ROOT_DIR);
     if (forceRestore || existingLocalPlugins.length === 0) {
       const cloudPluginsZip = await downloadVaultObject(VAULT_PLUGINS_OBJECT_PATH).catch(() => null);
@@ -933,7 +933,7 @@ export async function restoreVaultFromSupabaseOnBoot() {
       }
     }
 
-    // --- 3. pulihkan file pendukung (.session_secret, disabled-plugins.json, contacts.json, dll) ---
+    // 3. pulihkan file pendukung (.session_secret, disabled-plugins.json, contacts.json, dll)
     const cloudExtrasZip = await downloadVaultObject(VAULT_EXTRAS_OBJECT_PATH).catch(() => null);
     if (cloudExtrasZip && cloudExtrasZip.length > 0) {
       const extractedExtras = unzipSync(new Uint8Array(cloudExtrasZip));
@@ -958,7 +958,7 @@ export async function restoreVaultFromSupabaseOnBoot() {
       }
     }
 
-    // --- 4. pulihkan sesi terenkripsi dengan validasi silang terhadap database.json terbaru ---
+    // 4. pulihkan sesi terenkripsi dengan validasi silang terhadap database.json terbaru
     fs.mkdirSync(SESSIONS_ROOT_FOLDER_PATH, { recursive: true });
     const existingRegisteredLocalSessions = fs
       .readdirSync(SESSIONS_ROOT_FOLDER_PATH, { withFileTypes: true })
@@ -973,7 +973,7 @@ export async function restoreVaultFromSupabaseOnBoot() {
           const latestMasterDb = readMasterDbForSessionValidation();
           const latestUsers = latestMasterDb?.users || {};
 
-          // --- kelompokkan file per nama folder sesi untuk cross-check kepemilikan ---
+          // kelompokkan file per nama folder sesi untuk cross-check kepemilikan
           const groupedByFolder = new Map();
           for (const [rawRel, bytes] of Object.entries(extractedMap)) {
             const cleanRel = String(rawRel || '').replaceAll('\\', '/').replace(/^\/+/, '');
@@ -992,7 +992,7 @@ export async function restoreVaultFromSupabaseOnBoot() {
             const credsBuf = filesMap.get('creds.json');
             if (!credsBuf) continue;
 
-            // --- lewati sesi yang pemiliknya sudah menghapus akun atau logout di database.json terbaru ---
+            // lewati sesi yang pemiliknya sudah menghapus akun atau logout di database.json terbaru
             const ownerBuf = filesMap.get('.owner.json');
             if (latestMasterDb && ownerBuf) {
               try {
@@ -1036,7 +1036,7 @@ export async function restoreVaultFromSupabaseOnBoot() {
     isRestoringFromVault = false;
   }
 
-  // --- seed awal ke supabase bila disk lokal sudah terisi namun vault belum sinkron ---
+  // seed awal ke supabase bila disk lokal sudah terisi namun vault belum sinkron
   if (!restoredDb && !isLocalDatabaseEmptyOrDefault()) {
     syncDatabaseToVaultNow(false).catch(() => {});
   }
@@ -1054,7 +1054,7 @@ export async function restoreVaultFromSupabaseOnBoot() {
   };
 }
 
-// --- ringkasan status sinkronisasi vault termasuk backup sesi terenkripsi ---
+// ringkasan status sinkronisasi vault termasuk backup sesi terenkripsi
 export function getVaultSyncStatus() {
   const { vaultBucketName, isEnabled } = getSupabaseVaultConfig();
   return {

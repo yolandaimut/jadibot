@@ -598,11 +598,12 @@ export function registerHttpRoutes(app) {
   const EXCLUSIVE_ADMIN_EMAIL = 'suryadev2105@gmail.com';
   const EXCLUSIVE_ADMIN_GOOGLE_ID = '113793372874509761088';
 
-  // Middleware pencatat hit asli untuk grafik live api traffic velocity
+  // mencatat hit asli non-internal untuk grafik live api traffic velocity
   app.use((request, _response, next) => {
     const cleanPath = String(request.path || '/').split('?')[0];
     const isAsset = /\.(css|js|png|jpg|jpeg|svg|ico|webp|woff2?)$/i.test(cleanPath);
-    if (!isAsset && !cleanPath.startsWith('/socket.io')) {
+    const isInternalPath = /^\/(socket\.io|health|favicon\.ico|api\/admin\/|api\/auth\/me)/i.test(cleanPath);
+    if (!isAsset && !isInternalPath) {
       recordRealtimeActivityHit(request.method, cleanPath);
       emitRealtimeVelocityThrottled(activeSocketIoServer);
     }

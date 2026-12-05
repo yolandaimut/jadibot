@@ -41,8 +41,9 @@ export const AI_PROVIDER_CONFIG = {
 
 export const SESSION_COOKIE_NAME = 'jadibot_session';
 export const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
-export const AUTO_CONNECT_TIMEOUT_MS = 20000;
-export const AUTO_CONNECT_MAX_RETRIES = 3;
+// batas waktu handshake dan jumlah maksimal percobaan reconnect sebelum sesi dihapus
+export const AUTO_CONNECT_TIMEOUT_MS = 45000;
+export const AUTO_CONNECT_MAX_RETRIES = 5;
 
 // Pindai mount volume Linux aktif dari /proc/mounts tanpa menimpa folder baru
 function detectLinuxMountedVolumes() {
