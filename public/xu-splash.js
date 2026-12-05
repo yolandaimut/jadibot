@@ -270,3 +270,204 @@
     }
   };
 })();
+
+// pengendali mode layar penuh global lintas halaman xu core
+(function initXuCoreGlobalFullscreen() {
+  'use strict';
+
+  if (window._xuGlobalFullscreenBooted) return;
+  window._xuGlobalFullscreenBooted = true;
+
+  const FULLSCREEN_PREF_KEY = 'xucore_fullscreen_pref';
+  let isNavigatingAway = false;
+  let hasEnteredFullscreenOnPage = false;
+  let navResetTimer = null;
+
+  // menyuntikkan css pergantian ikon tombol layar penuh secara global
+  if (!document.getElementById('xuCoreFullscreenStyle')) {
+    const styleEl = document.createElement('style');
+    styleEl.id = 'xuCoreFullscreenStyle';
+    styleEl.textContent = [
+      '[data-xu-fullscreen-btn] .fullscreen-icon-exit, #fullscreenToggleBtn .fullscreen-icon-exit { display: none; }',
+      '[data-xu-fullscreen-btn] .fullscreen-icon-enter, #fullscreenToggleBtn .fullscreen-icon-enter { display: block; }',
+      '[data-xu-fullscreen-btn][data-fullscreen="true"] .fullscreen-icon-enter, #fullscreenToggleBtn[data-fullscreen="true"] .fullscreen-icon-enter { display: none; }',
+      '[data-xu-fullscreen-btn][data-fullscreen="true"] .fullscreen-icon-exit, #fullscreenToggleBtn[data-fullscreen="true"] .fullscreen-icon-exit { display: block; }'
+    ].join('');
+    (document.head || document.documentElement).appendChild(styleEl);
+  }
+
+  // mengambil elemen yang sedang aktif dalam mode layar penuh
+  function getActiveFullscreenElement() {
+    return (
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.mozFullScreenElement ||
+      document.msFullscreenElement ||
+      null
+    );
+  }
+
+  // membaca preferensi layar penuh tersimpan di browser
+  function isFullscreenPreferred() {
+    try {
+      return localStorage.getItem(FULLSCREEN_PREF_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  // menyimpan preferensi layar penuh agar tetap sinkron lintas halaman
+  function setFullscreenPreference(isEnabled) {
+    try {
+      localStorage.setItem(FULLSCREEN_PREF_KEY, isEnabled ? '1' : '0');
+    } catch {}
+  }
+
+  // meminta mode layar penuh pada elemen root dokumen
+  async function enterFullscreenMode(showFeedback = false) {
+    const rootEl = document.documentElement;
+    if (getActiveFullscreenElement()) return true;
+
+    try {
+      if (typeof rootEl.requestFullscreen === 'function') {
+        await rootEl.requestFullscreen();
+        return true;
+      }
+      if (typeof rootEl.webkitRequestFullscreen === 'function') {
+        await rootEl.webkitRequestFullscreen();
+        return true;
+      }
+      if (typeof rootEl.msRequestFullscreen === 'function') {
+        await rootEl.msRequestFullscreen();
+        return true;
+      }
+      if (showFeedback && typeof window.showCyberToast === 'function') {
+        window.showCyberToast('Tidak Didukung', 'Browser ini tidak mendukung mode layar penuh.', 'info');
+      }
+      return false;
+    } catch {
+      if (showFeedback && typeof window.showCyberToast === 'function') {
+        window.showCyberToast('Layar Penuh', 'Gagal mengaktifkan layar penuh di browser ini.', 'info');
+      }
+      return false;
+    }
+  }
+
+  // keluar dari mode layar penuh kembali ke ukuran semula
+  async function exitFullscreenMode() {
+    if (!getActiveFullscreenElement()) return true;
+    try {
+      if (typeof document.exitFullscreen === 'function') {
+        await document.exitFullscreen();
+        return true;
+      }
+      if (typeof document.webkitExitFullscreen === 'function') {
+        await document.webkitExitFullscreen();
+        return true;
+      }
+      if (typeof document.msExitFullscreen === 'function') {
+        await document.msExitFullscreen();
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  // menyinkronkan status ikon dan label seluruh tombol layar penuh di halaman aktif
+  function syncAllFullscreenControls() {
+    const isFs = Boolean(getActiveFullscreenElement());
+
+    if (isFs) {
+      hasEnteredFullscreenOnPage = true;
+    } else if (hasEnteredFullscreenOnPage && !isNavigatingAway) {
+      hasEnteredFullscreenOnPage = false;
+      setFullscreenPreference(false);
+    }
+
+    document.querySelectorAll('[data-xu-fullscreen-btn], #fullscreenToggleBtn').forEach((btnEl) => {
+      btnEl.setAttribute('data-fullscreen', isFs ? 'true' : 'false');
+      const nextTitle = isFs ? 'Kembali ke Ukuran Semula' : 'Layar Penuh';
+      btnEl.title = nextTitle;
+      btnEl.setAttribute('aria-label', nextTitle);
+    });
+
+    document.querySelectorAll('[data-xu-fullscreen-label]').forEach((labelEl) => {
+      labelEl.textContent = isFs ? 'Keluar Layar Penuh' : 'Layar Penuh';
+    });
+  }
+
+  // mengubah mode layar penuh saat tombol ditekan pengguna
+  async function toggleXuCoreFullscreen(event) {
+    if (event && typeof event.stopPropagation === 'function') {
+      event.stopPropagation();
+    }
+
+    const isCurrentlyFs = Boolean(getActiveFullscreenElement());
+    if (!isCurrentlyFs) {
+      const ok = await enterFullscreenMode(true);
+      if (ok) {
+        hasEnteredFullscreenOnPage = true;
+        setFullscreenPreference(true);
+      }
+    } else {
+      hasEnteredFullscreenOnPage = false;
+      setFullscreenPreference(false);
+      await exitFullscreenMode();
+    }
+
+    syncAllFullscreenControls();
+  }
+
+  window.toggleXuCoreFullscreen = toggleXuCoreFullscreen;
+  window.toggleDashboardFullscreen = toggleXuCoreFullscreen;
+
+  // menandai perpindahan halaman internal agar preferensi layar penuh tidak tereset
+  document.addEventListener('click', (event) => {
+    const targetEl = event.target instanceof Element ? event.target : null;
+    if (!targetEl) return;
+
+    const linkEl = targetEl.closest('a[href]');
+    if (linkEl && linkEl.target !== '_blank' && !linkEl.hasAttribute('download')) {
+      const rawHref = String(linkEl.getAttribute('href') || '').trim();
+      if (rawHref && !rawHref.startsWith('#') && !rawHref.startsWith('javascript:')) {
+        isNavigatingAway = true;
+        if (navResetTimer) clearTimeout(navResetTimer);
+        navResetTimer = setTimeout(() => {
+          isNavigatingAway = false;
+        }, 2500);
+        return;
+      }
+    }
+
+    if (targetEl.closest('[data-xu-fullscreen-btn], #fullscreenToggleBtn')) {
+      return;
+    }
+
+    // memulihkan mode layar penuh otomatis pada klik pertama setelah pindah halaman
+    if (isFullscreenPreferred() && !getActiveFullscreenElement() && !isNavigatingAway) {
+      enterFullscreenMode(false).then((entered) => {
+        if (entered) hasEnteredFullscreenOnPage = true;
+        syncAllFullscreenControls();
+      });
+    }
+  }, true);
+
+  window.addEventListener('beforeunload', () => {
+    isNavigatingAway = true;
+  });
+  window.addEventListener('pagehide', () => {
+    isNavigatingAway = true;
+  });
+
+  ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach((eventName) => {
+    document.addEventListener(eventName, syncAllFullscreenControls);
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncAllFullscreenControls);
+  } else {
+    syncAllFullscreenControls();
+  }
+})();

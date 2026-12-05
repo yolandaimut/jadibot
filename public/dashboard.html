@@ -806,6 +806,12 @@
   :root[data-theme="light"] #themeToggleBtn .theme-icon-sun { display: block; }
   :root[data-theme="light"] #themeToggleBtn .theme-icon-moon { display: none; }
 
+  /* pengaturan pergantian ikon masuk dan keluar mode layar penuh */
+  #fullscreenToggleBtn .fullscreen-icon-exit { display: none; }
+  #fullscreenToggleBtn .fullscreen-icon-enter { display: block; }
+  #fullscreenToggleBtn[data-fullscreen="true"] .fullscreen-icon-enter { display: none; }
+  #fullscreenToggleBtn[data-fullscreen="true"] .fullscreen-icon-exit { display: block; }
+
   ::-webkit-scrollbar { width: 5px; height: 5px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: #52525b; border-radius: 999px; }
@@ -839,6 +845,21 @@
 
     <!-- grup kanan: toggle tema monokrom, lonceng notifikasi, dan popover profil -->
     <div class="relative z-20 flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 flex-none">
+      <!-- tombol toggle mode layar penuh dan kembali ke ukuran semula -->
+      <button id="fullscreenToggleBtn" type="button" data-fullscreen="false" onclick="window.toggleDashboardFullscreen && window.toggleDashboardFullscreen(event)" title="Layar Penuh" aria-label="Layar Penuh" class="header-action-icon cursor-pointer bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white">
+        <svg class="fullscreen-icon-enter w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+          <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+          <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+        </svg>
+        <svg class="fullscreen-icon-exit w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+          <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+          <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+          <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+        </svg>
+      </button>
       <button id="themeToggleBtn" type="button" onclick="window.toggleMonochromeTheme && window.toggleMonochromeTheme(event)" title="Ganti Tema Hitam / Putih" aria-label="Ganti Tema Hitam / Putih" class="header-action-icon cursor-pointer bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white">
         <svg class="theme-icon-moon w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
@@ -1980,15 +2001,16 @@
             </div>
           </div>
 
+          <!-- input pesan jadwal dengan checkbox kiri dan tombol simpan rata kanan -->
           <div class="space-y-2">
             <textarea id="schedMessageTextarea" rows="2" placeholder="Isi pesan pengingat otomatis ({botName}, {date}, {time})..." class="w-full bg-slate-950/80 border border-slate-800 focus:border-[var(--accent-main)] rounded-lg px-3 py-2 text-xs text-slate-300 focus:outline-none"></textarea>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                 <input id="schedMentionAllCheck" type="checkbox" class="w-3.5 h-3.5 accent-emerald-500 rounded" />
-                <span>Mention All jika tujuan grup</span>
+                <span>Mention All (group only)</span>
               </label>
-              <button type="button" onclick="createScheduledMessage()" class="px-4 py-2 rounded-xl accent-bg text-slate-950 font-bold text-xs transition-all active:scale-95">
-                + Simpan Jadwal
+              <button type="button" onclick="createScheduledMessage()" class="ml-auto shrink-0 px-4 py-2 rounded-xl accent-bg text-slate-950 font-bold text-xs transition-all active:scale-95">
+                + Save Jadwal
               </button>
             </div>
           </div>
