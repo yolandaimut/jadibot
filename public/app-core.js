@@ -5624,56 +5624,6 @@ function syncEmojiSheetPreviewBar() {
   textEl.innerHTML = formatTextWithAppleEmojis(val);
 }
 
-// menyisipkan emoji pilihan langsung ke input pesan chat tanpa menutup panel
-function insertEmojiIntoChatInput(emojiChar) {
-  const inputEl = getEl('communityMessageInput');
-  if (!inputEl || !emojiChar) return;
-
-  const currentVal = String(inputEl.value || '');
-  const start = typeof inputEl.selectionStart === 'number' ? inputEl.selectionStart : currentVal.length;
-  const end = typeof inputEl.selectionEnd === 'number' ? inputEl.selectionEnd : currentVal.length;
-  const maxLen = Number(inputEl.getAttribute('maxlength') || 600);
-  const nextVal = `${currentVal.slice(0, start)}${emojiChar}${currentVal.slice(end)}`;
-
-  if (nextVal.length <= maxLen) {
-    inputEl.value = nextVal;
-    const nextCursor = start + emojiChar.length;
-    try {
-      inputEl.setSelectionRange(nextCursor, nextCursor);
-    } catch {}
-  }
-
-  recordRecentChatEmoji(emojiChar);
-  syncEmojiSheetPreviewBar();
-  renderRecentEmojiSectionOnly();
-}
-
-// menghapus satu grafem emoji atau karakter terakhir dari kolom input pesan
-function backspaceChatInputEmoji() {
-  const inputEl = getEl('communityMessageInput');
-  if (!inputEl || !inputEl.value) return;
-
-  const currentVal = String(inputEl.value);
-  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
-    const segments = Array.from(new Intl.Segmenter('id', { granularity: 'grapheme' }).segment(currentVal), (s) => s.segment);
-    segments.pop();
-    inputEl.value = segments.join('');
-  } else {
-    const chars = Array.from(currentVal);
-    chars.pop();
-    inputEl.value = chars.join('');
-  }
-
-  syncEmojiSheetPreviewBar();
-}
-
-// mengirim pesan langsung dari bilah pratinjau panel emoji lalu menutup panel
-function submitFromEmojiSheet() {
-  submitActiveRoomMessageForm();
-  syncEmojiSheetPreviewBar();
-  closeStickerBottomSheet();
-}
-
 // menggulir daftar emoji ke bagian kategori yang dipilih pada bar bawah
 function scrollInputEmojiCategory(sectionId) {
   const container = getEl('emojiSheetGridContainer');
@@ -5841,11 +5791,181 @@ function switchStickerSheetTab(targetTab) {
   }
 }
 
-// membuka panel docked emoji atau stiker tepat di bawah form ketik pesan
+// state perluasan panel emoji dan perekam pesan suara ala whatsapp
+let isStickerSheetExpanded = false;
+let isVoiceNoteRecording = false;
+let isVoiceNoteCancelled = false;
+let voiceNoteMediaRecorder = null;
+let voiceNoteMediaStream = null;
+let voiceNoteAudioChunks = [];
+let voiceNoteRecordStartedAt = 0;
+let voiceNoteTimerInterval = null;
+
+// menyinkronkan ikon tombol kirim antara mikrofon dan pesawat sesuai isi input
+function syncChatSendActionButton() {
+  const inputEl = getEl('communityMessageInput');
+  const sendBtn = getEl('roomSendSubmitBtn');
+  const micIcon = getEl('roomSendMicIcon');
+  const planeIcon = getEl('roomSendPlaneIcon');
+  if (!sendBtn || isVoiceNoteRecording) return;
+
+  const hasText = Boolean(String(inputEl?.value || '').trim());
+  sendBtn.setAttribute('data-mode', hasText ? 'send' : 'mic');
+  sendBtn.title = hasText ? 'Kirim Pesan' : 'Tahan untuk merekam pesan suara';
+  sendBtn.setAttribute('aria-label', hasText ? 'Kirim Pesan' : 'Rekam Pesan Suara');
+  micIcon?.classList.toggle('hidden', hasText);
+  planeIcon?.classList.toggle('hidden', !hasText);
+}
+
+// menyisipkan emoji pilihan ke input dan mengganti tombol mikrofon menjadi kirim
+function insertEmojiIntoChatInput(emojiChar) {
+  const inputEl = getEl('communityMessageInput');
+  if (!inputEl || !emojiChar) return;
+
+  const currentVal = String(inputEl.value || '');
+  const start = typeof inputEl.selectionStart === 'number' ? inputEl.selectionStart : currentVal.length;
+  const end = typeof inputEl.selectionEnd === 'number' ? inputEl.selectionEnd : currentVal.length;
+  const maxLen = Number(inputEl.getAttribute('maxlength') || 600);
+  const nextVal = `${currentVal.slice(0, start)}${emojiChar}${currentVal.slice(end)}`;
+
+  if (nextVal.length <= maxLen) {
+    inputEl.value = nextVal;
+    const nextCursor = start + emojiChar.length;
+    try {
+      inputEl.setSelectionRange(nextCursor, nextCursor);
+    } catch {}
+  }
+
+  recordRecentChatEmoji(emojiChar);
+  syncChatSendActionButton();
+  renderRecentEmojiSectionOnly();
+}
+
+// menghapus satu emoji terakhir dan menyinkronkan kembali ikon mikrofon
+function backspaceChatInputEmoji() {
+  const inputEl = getEl('communityMessageInput');
+  if (!inputEl || !inputEl.value) return;
+
+  const currentVal = String(inputEl.value);
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    const segments = Array.from(new Intl.Segmenter('id', { granularity: 'grapheme' }).segment(currentVal), (s) => s.segment);
+    segments.pop();
+    inputEl.value = segments.join('');
+  } else {
+    const chars = Array.from(currentVal);
+    chars.pop();
+    inputEl.value = chars.join('');
+  }
+
+  syncChatSendActionButton();
+}
+
+// mengatur tinggi panel emoji atau stiker antara mode ringkas dan penuh maksimal
+function setStickerSheetExpanded(shouldExpand) {
+  const sheetEl = getEl('stickerBottomSheet');
+  if (!sheetEl) return;
+  isStickerSheetExpanded = Boolean(shouldExpand);
+  sheetEl.style.height = '';
+  sheetEl.classList.toggle('xu-sheet-expanded', isStickerSheetExpanded);
+}
+
+// mengecilkan panel terlebih dahulu jika sedang penuh atau menutupnya jika sudah ringkas
+function handleStickerSheetCollapseBtn() {
+  if (isStickerSheetExpanded) {
+    setStickerSheetExpanded(false);
+    return;
+  }
+  closeStickerBottomSheet();
+}
+
+// memasang interaksi scroll otomatis naik ke tinggi maksimal dan drag handle pada panel emoji
+function bindStickerSheetExpandBehavior() {
+  const sheetEl = getEl('stickerBottomSheet');
+  const handleEl = getEl('stickerSheetDragHandle');
+  const emojiScrollEl = getEl('emojiSheetGridContainer');
+  const stickerScrollEl = getEl('stickerSheetScrollWrap');
+  if (!sheetEl || sheetEl.dataset.expandBound === '1') return;
+  sheetEl.dataset.expandBound = '1';
+
+  // otomatis memperluas panel ke batas maksimal saat daftar emoji atau stiker di-scroll ke atas
+  const autoExpandOnScroll = (scrollEl) => {
+    if (!scrollEl) return;
+    scrollEl.addEventListener('scroll', () => {
+      if (!isStickerSheetOpen || isStickerSheetExpanded) return;
+      if (scrollEl.scrollTop > 18) {
+        setStickerSheetExpanded(true);
+      }
+    }, { passive: true });
+
+    let touchStartY = 0;
+    scrollEl.addEventListener('touchstart', (ev) => {
+      touchStartY = ev.touches?.[0]?.clientY || 0;
+    }, { passive: true });
+    scrollEl.addEventListener('touchmove', (ev) => {
+      if (!isStickerSheetOpen) return;
+      const currentY = ev.touches?.[0]?.clientY || 0;
+      const deltaY = currentY - touchStartY;
+      if (deltaY < -28 && !isStickerSheetExpanded) {
+        setStickerSheetExpanded(true);
+      } else if (deltaY > 56 && isStickerSheetExpanded && scrollEl.scrollTop <= 2) {
+        setStickerSheetExpanded(false);
+      }
+    }, { passive: true });
+  };
+
+  autoExpandOnScroll(emojiScrollEl);
+  autoExpandOnScroll(stickerScrollEl);
+
+  if (handleEl) {
+    let dragPointerId = null;
+    let startY = 0;
+    let startHeight = 0;
+
+    handleEl.addEventListener('pointerdown', (ev) => {
+      dragPointerId = ev.pointerId;
+      startY = ev.clientY;
+      startHeight = sheetEl.getBoundingClientRect().height;
+      sheetEl.classList.add('xu-sheet-dragging');
+      try { handleEl.setPointerCapture(ev.pointerId); } catch {}
+    });
+
+    handleEl.addEventListener('pointermove', (ev) => {
+      if (dragPointerId === null || ev.pointerId !== dragPointerId) return;
+      const minH = Math.max(245, Math.round(window.innerHeight * 0.34));
+      const maxH = Math.round(window.innerHeight * 0.72);
+      const nextH = Math.max(minH, Math.min(maxH, startHeight + (startY - ev.clientY)));
+      sheetEl.style.height = `${nextH}px`;
+    });
+
+    const finishHandleDrag = (ev) => {
+      if (dragPointerId === null || ev.pointerId !== dragPointerId) return;
+      const finalHeight = sheetEl.getBoundingClientRect().height;
+      const midThreshold = window.innerHeight * 0.54;
+      const closeThreshold = window.innerHeight * 0.27;
+      sheetEl.classList.remove('xu-sheet-dragging');
+      sheetEl.style.height = '';
+      try { handleEl.releasePointerCapture(ev.pointerId); } catch {}
+      dragPointerId = null;
+
+      if (finalHeight < closeThreshold) {
+        closeStickerBottomSheet();
+      } else {
+        setStickerSheetExpanded(finalHeight >= midThreshold);
+      }
+    };
+
+    handleEl.addEventListener('pointerup', finishHandleDrag);
+    handleEl.addEventListener('pointercancel', finishHandleDrag);
+  }
+}
+
+// membuka panel docked emoji atau stiker pada posisi ringkas di bawah form ketik pesan
 function openStickerBottomSheet(requestedTab = '') {
   closeChatAttachMenu();
+  bindStickerSheetExpandBehavior();
   getEl('communityMessageInput')?.blur();
   isStickerSheetOpen = true;
+  setStickerSheetExpanded(false);
   toggleModalVisibility('stickerBottomSheet', true);
   syncRoomStickerShortcutIcon(true);
 
@@ -5856,10 +5976,11 @@ function openStickerBottomSheet(requestedTab = '') {
   requestAnimationFrame(() => forceScrollChatToBottomInstant());
 }
 
-// menutup panel docked emoji dan stiker
+// menutup panel docked emoji dan stiker beserta status perluasannya
 function closeStickerBottomSheet() {
   if (!isStickerSheetOpen) return;
   isStickerSheetOpen = false;
+  setStickerSheetExpanded(false);
   toggleModalVisibility('stickerBottomSheet', false);
   syncRoomStickerShortcutIcon(false);
 }
@@ -5874,68 +5995,532 @@ function toggleStickerBottomSheet() {
   }
 }
 
-// mengunggah foto atau video lalu mengirimkannya ke community, dm, atau bot whatsapp
-async function handleChatMediaFileSelected(event, mediaType) {
-  const fileObj = event?.target?.files?.[0];
-  if (!fileObj) return;
-
-  const maxLimitBytes = mediaType === 'video' ? 14 * 1024 * 1024 : 6 * 1024 * 1024;
-  if (fileObj.size > maxLimitBytes) {
-    const maxMbLabel = Math.round(maxLimitBytes / (1024 * 1024));
-    showCyberToast('File Terlalu Besar', `Maksimal ukuran ${mediaType === 'video' ? 'video' : 'foto'} adalah ${maxMbLabel} MB.`, 'danger');
-    if (event.target) event.target.value = '';
+// mengirim pesan teks aktif dan mengembalikan tombol kirim menjadi ikon mikrofon
+function submitActiveRoomMessageForm(event) {
+  if (event) event.preventDefault();
+  const inputEl = getEl('communityMessageInput');
+  const messageText = String(inputEl?.value || '').trim();
+  if (!messageText) {
+    syncChatSendActionButton();
     return;
   }
+
+  if (activeChatRoomType === 'wa') {
+    if (!activeChatRoomTargetId) return;
+    const sendBtn = getEl('roomSendSubmitBtn');
+    if (sendBtn) sendBtn.disabled = true;
+    socketClient.emit('inbox:reply', { chatJid: activeChatRoomTargetId, message: messageText });
+    playChatNotificationSound('send');
+    if (inputEl) inputEl.value = '';
+    syncChatSendActionButton();
+    return;
+  }
+
+  if (activeChatRoomType === 'dm') {
+    if (!activeChatRoomTargetId) return;
+    socketClient.emit('dm:send', {
+      peerUserId: activeChatRoomTargetId,
+      type: 'text',
+      text: messageText,
+      replyTo: activeCommunityReplyTarget
+    });
+    playChatNotificationSound('send');
+    if (inputEl) inputEl.value = '';
+    clearCommunityReplyTarget();
+    syncChatSendActionButton();
+    return;
+  }
+
+  socketClient.emit('community:message:send', {
+    type: 'text',
+    text: messageText,
+    replyTo: activeCommunityReplyTarget
+  });
+  playChatNotificationSound('send');
+  if (inputEl) inputEl.value = '';
+  clearCommunityReplyTarget();
+  syncChatSendActionButton();
+}
+
+// mengembalikan tampilan bilah ketik pesan setelah proses rekam voice note selesai
+function resetVoiceNoteRecordingUI() {
+  if (voiceNoteTimerInterval) {
+    clearInterval(voiceNoteTimerInterval);
+    voiceNoteTimerInterval = null;
+  }
+  if (voiceNoteMediaStream) {
+    voiceNoteMediaStream.getTracks().forEach((track) => track.stop());
+    voiceNoteMediaStream = null;
+  }
+  voiceNoteMediaRecorder = null;
+  isVoiceNoteRecording = false;
+
+  const sendBtn = getEl('roomSendSubmitBtn');
+  if (sendBtn) sendBtn.setAttribute('data-recording', 'false');
+
+  getEl('voiceNoteRecordingBar')?.classList.add('hidden');
+  getEl('voiceNoteRecordingBar')?.classList.remove('flex');
+  getEl('roomAttachBtn')?.classList.remove('hidden');
+  getEl('communityMessageInput')?.classList.remove('hidden');
+  getEl('roomStickerShortcutBtn')?.classList.remove('hidden');
+
+  const hintEl = getEl('vnSlideCancelHint');
+  if (hintEl) {
+    hintEl.textContent = '← Geser untuk batal';
+    hintEl.className = 'text-[11px] font-medium text-slate-400 truncate transition-colors';
+  }
+  syncChatSendActionButton();
+}
+
+// mengunggah hasil rekaman voice note dan mengirimkannya ke ruang chat aktif
+async function uploadAndSendVoiceNoteBlob(audioBlob) {
+  if (!audioBlob || audioBlob.size < 800) return;
 
   const uploadBar = getEl('chatMediaUploadStatusBar');
   const uploadText = getEl('chatMediaUploadStatusText');
   if (uploadBar) uploadBar.classList.remove('hidden');
-  if (uploadText) uploadText.textContent = `Mengunggah ${mediaType === 'video' ? 'video' : 'foto'} (${fileObj.name})...`;
+  if (uploadText) uploadText.textContent = 'Mengirim pesan suara...';
 
-  let localVideoBlobUrl = '';
   try {
-    let localPosterDataUrl = '';
-    if (mediaType === 'video') {
-      localVideoBlobUrl = URL.createObjectURL(fileObj);
-      localPosterDataUrl = await captureVideoFrameAsPosterDataUrl(localVideoBlobUrl, false, 360);
-    }
+    const cleanMime = String(audioBlob.type || 'audio/webm').split(';')[0].trim() || 'audio/webm';
+    const normalizedBlob = new Blob([audioBlob], { type: cleanMime });
+    const dataUrl = await readFileAsDataUrlPromise(normalizedBlob);
 
-    const dataUrl = await readFileAsDataUrlPromise(fileObj);
-    const mainUploadPromise = fetch('/api/chat/media/upload', {
+    const uploadRes = await fetch('/api/chat/media/upload', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mediaType, dataUrl })
-    }).then(async (res) => ({ ok: res.ok, body: await res.json().catch(() => ({})) }));
+      body: JSON.stringify({ mediaType: 'audio', dataUrl })
+    });
+    const uploadJson = await uploadRes.json().catch(() => ({}));
+    if (!uploadRes.ok || !uploadJson.isSuccess || !uploadJson.url) {
+      throw new Error(uploadJson.errorMessage || 'Gagal mengunggah pesan suara.');
+    }
 
-    const posterUploadPromise = localPosterDataUrl
-      ? fetch('/api/chat/media/upload', {
+    if (activeChatRoomType === 'wa' && activeChatRoomTargetId) {
+      socketClient.emit('inbox:reply', {
+        chatJid: activeChatRoomTargetId,
+        type: 'audio',
+        mediaUrl: uploadJson.url,
+        mimetype: cleanMime,
+        ptt: true,
+        message: ''
+      });
+    } else if (activeChatRoomType === 'dm' && activeChatRoomTargetId) {
+      socketClient.emit('dm:send', {
+        peerUserId: activeChatRoomTargetId,
+        type: 'audio',
+        mediaUrl: uploadJson.url,
+        text: '',
+        replyTo: activeCommunityReplyTarget
+      });
+    } else {
+      socketClient.emit('community:message:send', {
+        type: 'audio',
+        mediaUrl: uploadJson.url,
+        text: '',
+        replyTo: activeCommunityReplyTarget
+      });
+    }
+
+    playChatNotificationSound('send');
+    clearCommunityReplyTarget();
+  } catch (vnErr) {
+    showCyberToast('Pesan Suara Gagal', vnErr.message, 'danger');
+  } finally {
+    uploadBar?.classList.add('hidden');
+  }
+}
+
+// memulai perekaman mikrofon browser untuk voice note saat tombol ditahan
+async function startVoiceNoteRecording() {
+  if (isVoiceNoteRecording) return;
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    showCyberToast('Tidak Didukung', 'Browser ini tidak mendukung perekaman pesan suara.', 'danger');
+    return;
+  }
+
+  closeStickerBottomSheet();
+  closeChatAttachMenu();
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    voiceNoteMediaStream = stream;
+    voiceNoteAudioChunks = [];
+    isVoiceNoteCancelled = false;
+    isVoiceNoteRecording = true;
+    voiceNoteRecordStartedAt = Date.now();
+
+    const preferredMimes = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+    const supportedMime = preferredMimes.find((m) => MediaRecorder.isTypeSupported?.(m)) || '';
+    const recorder = supportedMime ? new MediaRecorder(stream, { mimeType: supportedMime }) : new MediaRecorder(stream);
+    voiceNoteMediaRecorder = recorder;
+
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) voiceNoteAudioChunks.push(ev.data);
+    };
+
+    recorder.onstop = () => {
+      const elapsedMs = Date.now() - voiceNoteRecordStartedAt;
+      const chunksCopy = [...voiceNoteAudioChunks];
+      const wasCancelled = isVoiceNoteCancelled;
+      const mimeType = recorder.mimeType || supportedMime || 'audio/webm';
+      resetVoiceNoteRecordingUI();
+
+      if (wasCancelled) {
+        showCyberToast('Dibatalkan', 'Rekaman pesan suara dibatalkan.', 'info');
+        return;
+      }
+      if (elapsedMs < 600 || chunksCopy.length === 0) {
+        showCyberToast('Pesan Suara', 'Tahan tombol mikrofon lebih lama untuk merekam.', 'info');
+        return;
+      }
+      const recordedBlob = new Blob(chunksCopy, { type: mimeType });
+      uploadAndSendVoiceNoteBlob(recordedBlob);
+    };
+
+    const sendBtn = getEl('roomSendSubmitBtn');
+    if (sendBtn) sendBtn.setAttribute('data-recording', 'true');
+    getEl('roomAttachBtn')?.classList.add('hidden');
+    getEl('communityMessageInput')?.classList.add('hidden');
+    getEl('roomStickerShortcutBtn')?.classList.add('hidden');
+    getEl('voiceNoteRecordingBar')?.classList.remove('hidden');
+    getEl('voiceNoteRecordingBar')?.classList.add('flex');
+
+    const timerEl = getEl('vnRecordTimerLabel');
+    if (timerEl) timerEl.textContent = '0:00';
+    voiceNoteTimerInterval = setInterval(() => {
+      const sec = Math.floor((Date.now() - voiceNoteRecordStartedAt) / 1000);
+      const mins = Math.floor(sec / 60);
+      const rem = sec % 60;
+      if (timerEl) timerEl.textContent = `${mins}:${String(rem).padStart(2, '0')}`;
+      if (sec >= 120) stopVoiceNoteRecording(false);
+    }, 250);
+
+    recorder.start(200);
+  } catch {
+    resetVoiceNoteRecordingUI();
+    showCyberToast('Izin Mikrofon', 'Izinkan akses mikrofon di browser untuk mengirim pesan suara.', 'danger');
+  }
+}
+
+// menghentikan rekaman voice note untuk dikirim atau dibatalkan
+function stopVoiceNoteRecording(cancelRecord = false) {
+  if (!isVoiceNoteRecording) return;
+  isVoiceNoteCancelled = Boolean(cancelRecord);
+  if (voiceNoteMediaRecorder && voiceNoteMediaRecorder.state !== 'inactive') {
+    try {
+      voiceNoteMediaRecorder.stop();
+    } catch {
+      resetVoiceNoteRecordingUI();
+    }
+  } else {
+    resetVoiceNoteRecordingUI();
+  }
+}
+
+// memasang interaksi tombol kirim teks dan tekan-lama mikrofon untuk voice note
+(function initVoiceNoteAndSendButtonControl() {
+  const bindControl = () => {
+    const sendBtn = getEl('roomSendSubmitBtn');
+    if (!sendBtn || sendBtn.dataset.vnBound === '1') return;
+    sendBtn.dataset.vnBound = '1';
+
+    let activePointerId = null;
+    let startX = 0;
+    let holdTimer = null;
+    let didStartRecording = false;
+
+    sendBtn.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      const mode = sendBtn.getAttribute('data-mode') || 'mic';
+      if (mode === 'send') return;
+
+      ev.preventDefault();
+      activePointerId = ev.pointerId;
+      startX = ev.clientX;
+      didStartRecording = false;
+      try { sendBtn.setPointerCapture(ev.pointerId); } catch {}
+
+      holdTimer = setTimeout(() => {
+        holdTimer = null;
+        didStartRecording = true;
+        startVoiceNoteRecording();
+      }, 160);
+    });
+
+    sendBtn.addEventListener('pointermove', (ev) => {
+      if (activePointerId === null || ev.pointerId !== activePointerId || !isVoiceNoteRecording) return;
+      const dx = ev.clientX - startX;
+      const hintEl = getEl('vnSlideCancelHint');
+      if (dx < -72) {
+        if (hintEl) {
+          hintEl.textContent = 'Lepas untuk membatalkan';
+          hintEl.className = 'text-[11px] font-bold text-rose-400 truncate transition-colors';
+        }
+        isVoiceNoteCancelled = true;
+      } else {
+        if (hintEl) {
+          hintEl.textContent = '← Geser untuk batal';
+          hintEl.className = 'text-[11px] font-medium text-slate-400 truncate transition-colors';
+        }
+        isVoiceNoteCancelled = false;
+      }
+    });
+
+    const releasePointer = (ev) => {
+      if (activePointerId === null || ev.pointerId !== activePointerId) return;
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+      try { sendBtn.releasePointerCapture(ev.pointerId); } catch {}
+      activePointerId = null;
+
+      if (didStartRecording) {
+        didStartRecording = false;
+        stopVoiceNoteRecording(isVoiceNoteCancelled);
+      } else if ((sendBtn.getAttribute('data-mode') || 'mic') === 'mic') {
+        showCyberToast('Pesan Suara', 'Tahan tombol mikrofon untuk merekam, geser ke kiri untuk batal.', 'info');
+      }
+    };
+
+    sendBtn.addEventListener('pointerup', releasePointer);
+    sendBtn.addEventListener('pointercancel', (ev) => {
+      if (activePointerId !== null && ev.pointerId === activePointerId) {
+        isVoiceNoteCancelled = true;
+        releasePointer(ev);
+      }
+    });
+
+    sendBtn.addEventListener('click', (ev) => {
+      const mode = sendBtn.getAttribute('data-mode') || 'mic';
+      if (mode === 'send') {
+        submitActiveRoomMessageForm(ev);
+      }
+    });
+
+    syncChatSendActionButton();
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindControl);
+  } else {
+    bindControl();
+  }
+})();
+
+// state penampungan multi-media sebelum dikirim beserta indeks pratinjau aktif
+let pendingMediaComposerItems = [];
+let activeComposerPreviewIndex = 0;
+let isSendingComposerMedia = false;
+
+// membuka input galeri foto atau video secara aman
+function triggerChatMediaUpload(mediaType) {
+  closeChatAttachMenu();
+  const targetInput = mediaType === 'video' ? getEl('chatVideoFileInput') : getEl('chatPhotoFileInput');
+  if (targetInput) targetInput.click();
+}
+
+// menampung 1 atau banyak foto dan video dari galeri ke modal pratinjau caption
+async function handleChatMediaFileSelected(event, mediaType = 'mixed') {
+  const filesList = Array.from(event?.target?.files || []);
+  if (event?.target) event.target.value = '';
+  if (filesList.length === 0) return;
+
+  const remainingSlots = Math.max(0, 10 - pendingMediaComposerItems.length);
+  if (remainingSlots === 0) {
+    showCyberToast('Batas Maksimal', 'Maksimal 10 media dalam satu kiriman album.', 'info');
+    return;
+  }
+
+  for (const fileObj of filesList.slice(0, remainingSlots)) {
+    const isVideo = mediaType === 'video' || String(fileObj.type || '').startsWith('video/');
+    const maxBytes = isVideo ? 14 * 1024 * 1024 : 6 * 1024 * 1024;
+
+    if (fileObj.size > maxBytes) {
+      const maxMb = Math.round(maxBytes / (1024 * 1024));
+      showCyberToast('File Dilewati', `${fileObj.name} melebihi batas ${maxMb} MB.`, 'danger');
+      continue;
+    }
+
+    const previewUrl = URL.createObjectURL(fileObj);
+    pendingMediaComposerItems.push({
+      id: `med_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      file: fileObj,
+      type: isVideo ? 'video' : 'image',
+      previewUrl
+    });
+  }
+
+  if (pendingMediaComposerItems.length === 0) return;
+
+  const mainInput = getEl('communityMessageInput');
+  const captionInput = getEl('mediaComposerCaptionInput');
+  if (captionInput && !captionInput.value && mainInput?.value) {
+    captionInput.value = mainInput.value;
+  }
+
+  activeComposerPreviewIndex = Math.max(0, pendingMediaComposerItems.length - 1);
+  closeStickerBottomSheet();
+  toggleModalVisibility('chatMediaComposerModal', true);
+  renderMediaComposerModal();
+}
+
+// merender pratinjau utama dan deretan thumbnail media di modal composer
+function renderMediaComposerModal() {
+  const stageEl = getEl('mediaComposerStage');
+  const stripEl = getEl('mediaComposerThumbStrip');
+  const countSubEl = getEl('mediaComposerCountSub');
+  const sendBadgeEl = getEl('mediaComposerSendCountBadge');
+  if (!stageEl || !stripEl) return;
+
+  const total = pendingMediaComposerItems.length;
+  if (total === 0) {
+    closeChatMediaComposer();
+    return;
+  }
+
+  if (activeComposerPreviewIndex >= total) activeComposerPreviewIndex = total - 1;
+  const activeItem = pendingMediaComposerItems[activeComposerPreviewIndex];
+
+  if (countSubEl) countSubEl.textContent = `${total} media dipilih`;
+  if (sendBadgeEl) {
+    sendBadgeEl.textContent = String(total);
+    sendBadgeEl.classList.toggle('hidden', total <= 1);
+  }
+
+  stageEl.innerHTML = activeItem.type === 'video'
+    ? `<video src="${escapeHtmlString(activeItem.previewUrl)}" controls playsinline class="max-h-[60vh] max-w-full rounded-2xl shadow-2xl bg-black"></video>`
+    : `<img src="${escapeHtmlString(activeItem.previewUrl)}" alt="Pratinjau" class="max-h-[60vh] max-w-full rounded-2xl object-contain shadow-2xl" />`;
+
+  stripEl.innerHTML = pendingMediaComposerItems.map((item, idx) => {
+    const isSelected = idx === activeComposerPreviewIndex;
+    const thumbMediaHtml = item.type === 'video'
+      ? `<video src="${escapeHtmlString(item.previewUrl)}" muted playsinline class="w-full h-full object-cover pointer-events-none"></video><span class="absolute inset-0 bg-black/30 flex items-center justify-center pointer-events-none"><svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>`
+      : `<img src="${escapeHtmlString(item.previewUrl)}" alt="Thumb" class="w-full h-full object-cover pointer-events-none" />`;
+
+    return `
+      <div onclick="selectPendingComposerItem(${idx})" class="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 cursor-pointer border-2 transition-all ${isSelected ? 'border-emerald-400 scale-105' : 'border-white/15 opacity-75 hover:opacity-100'}">
+        ${thumbMediaHtml}
+        <button type="button" onclick="event.stopPropagation(); removePendingComposerItem(${idx});" aria-label="Hapus item" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/80 hover:bg-rose-500 text-white text-[9px] flex items-center justify-center">✕</button>
+      </div>
+    `;
+  }).join('');
+}
+
+// berpindah ke pratinjau item media tertentu di modal composer
+function selectPendingComposerItem(index) {
+  if (index < 0 || index >= pendingMediaComposerItems.length) return;
+  activeComposerPreviewIndex = index;
+  renderMediaComposerModal();
+}
+
+// menghapus satu item media dari antrean pratinjau composer
+function removePendingComposerItem(index) {
+  if (index < 0 || index >= pendingMediaComposerItems.length) return;
+  const [removed] = pendingMediaComposerItems.splice(index, 1);
+  if (removed?.previewUrl) {
+    try { URL.revokeObjectURL(removed.previewUrl); } catch {}
+  }
+  renderMediaComposerModal();
+}
+
+// menutup modal composer dan membersihkan seluruh url pratinjau sementara
+function closeChatMediaComposer() {
+  if (isSendingComposerMedia) return;
+  for (const item of pendingMediaComposerItems) {
+    if (item?.previewUrl) {
+      try { URL.revokeObjectURL(item.previewUrl); } catch {}
+    }
+  }
+  pendingMediaComposerItems = [];
+  activeComposerPreviewIndex = 0;
+  if (getEl('mediaComposerCaptionInput')) getEl('mediaComposerCaptionInput').value = '';
+  if (getEl('mediaComposerStage')) getEl('mediaComposerStage').innerHTML = '';
+  toggleModalVisibility('chatMediaComposerModal', false);
+}
+
+// mengunggah seluruh media terpilih dan mengirimkannya sebagai 1 pesan tunggal atau album
+async function submitMediaComposerSend(event) {
+  if (event) event.preventDefault();
+  if (isSendingComposerMedia || pendingMediaComposerItems.length === 0) return;
+
+  isSendingComposerMedia = true;
+  const sendBtn = getEl('mediaComposerSendBtn');
+  const uploadBar = getEl('chatMediaUploadStatusBar');
+  const uploadText = getEl('chatMediaUploadStatusText');
+  const captionText = String(getEl('mediaComposerCaptionInput')?.value || '').trim();
+  const itemsToUpload = [...pendingMediaComposerItems];
+
+  if (sendBtn) sendBtn.disabled = true;
+  toggleModalVisibility('chatMediaComposerModal', false);
+  if (uploadBar) uploadBar.classList.remove('hidden');
+
+  try {
+    const uploadedResults = [];
+    for (let idx = 0; idx < itemsToUpload.length; idx += 1) {
+      const current = itemsToUpload[idx];
+      if (uploadText) {
+        uploadText.textContent = `Mengunggah media (${idx + 1}/${itemsToUpload.length})...`;
+      }
+
+      let localPosterDataUrl = '';
+      if (current.type === 'video') {
+        localPosterDataUrl = await captureVideoFrameAsPosterDataUrl(current.previewUrl, false, 360);
+      }
+
+      const dataUrl = await readFileAsDataUrlPromise(current.file);
+      const mainRes = await fetch('/api/chat/media/upload', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mediaType: current.type, dataUrl })
+      });
+      const mainJson = await mainRes.json().catch(() => ({}));
+      if (!mainRes.ok || !mainJson.isSuccess || !mainJson.url) {
+        throw new Error(mainJson.errorMessage || `Gagal mengunggah file #${idx + 1}.`);
+      }
+
+      let uploadedPosterUrl = '';
+      if (localPosterDataUrl) {
+        const posterRes = await fetch('/api/chat/media/upload', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ mediaType: 'image', dataUrl: localPosterDataUrl })
-        })
-          .then(async (res) => (res.ok ? (await res.json().catch(() => ({})))?.url || '' : ''))
-          .catch(() => '')
-      : Promise.resolve('');
+        }).catch(() => null);
+        if (posterRes?.ok) {
+          const posterJson = await posterRes.json().catch(() => ({}));
+          uploadedPosterUrl = posterJson?.url || '';
+        }
+        saveVideoPosterToIdb(mainJson.url, localPosterDataUrl);
+      }
 
-    const [mainResult, uploadedPosterUrl] = await Promise.all([mainUploadPromise, posterUploadPromise]);
-    if (!mainResult.ok || !mainResult.body?.isSuccess || !mainResult.body?.url) {
-      throw new Error(mainResult.body?.errorMessage || 'Gagal mengunggah media.');
+      uploadedResults.push({
+        type: current.type,
+        url: mainJson.url,
+        posterUrl: uploadedPosterUrl
+      });
     }
 
-    if (mediaType === 'video' && localPosterDataUrl) {
-      saveVideoPosterToIdb(mainResult.body.url, localPosterDataUrl);
-    }
-
-    const optionalCaption = String(getEl('communityMessageInput')?.value || '').trim();
-    const messagePayload = {
-      type: mediaType === 'video' ? 'video' : 'image',
-      mediaUrl: mainResult.body.url,
-      posterUrl: uploadedPosterUrl || '',
-      text: optionalCaption,
-      replyTo: activeCommunityReplyTarget
-    };
+    const isAlbum = uploadedResults.length > 1;
+    const messagePayload = isAlbum
+      ? {
+          type: 'album',
+          mediaUrl: uploadedResults[0].url,
+          posterUrl: uploadedResults[0].posterUrl || '',
+          mediaItems: uploadedResults,
+          text: captionText,
+          replyTo: activeCommunityReplyTarget
+        }
+      : {
+          type: uploadedResults[0].type,
+          mediaUrl: uploadedResults[0].url,
+          posterUrl: uploadedResults[0].posterUrl || '',
+          text: captionText,
+          replyTo: activeCommunityReplyTarget
+        };
 
     if (activeChatRoomType === 'wa' && activeChatRoomTargetId) {
       socketClient.emit('inbox:reply', {
@@ -5943,6 +6528,7 @@ async function handleChatMediaFileSelected(event, mediaType) {
         type: messagePayload.type,
         mediaUrl: messagePayload.mediaUrl,
         posterUrl: messagePayload.posterUrl,
+        mediaItems: messagePayload.mediaItems || [],
         message: messagePayload.text
       });
     } else if (activeChatRoomType === 'dm' && activeChatRoomTargetId) {
@@ -5954,13 +6540,132 @@ async function handleChatMediaFileSelected(event, mediaType) {
     playChatNotificationSound('send');
     if (getEl('communityMessageInput')) getEl('communityMessageInput').value = '';
     clearCommunityReplyTarget();
-  } catch (mediaErr) {
-    showCyberToast('Upload Media Gagal', mediaErr.message, 'danger');
+    syncChatSendActionButton();
+  } catch (err) {
+    showCyberToast('Upload Media Gagal', err.message, 'danger');
   } finally {
-    if (localVideoBlobUrl) URL.revokeObjectURL(localVideoBlobUrl);
-    if (event.target) event.target.value = '';
+    isSendingComposerMedia = false;
+    if (sendBtn) sendBtn.disabled = false;
     uploadBar?.classList.add('hidden');
+    closeChatMediaComposer();
   }
+}
+
+// membangun grid album 2x2 bergaya whatsapp dengan lencana +N pada item keempat
+function buildChatAlbumGridHtml(msg, senderName, senderAvatar, timeLabel) {
+  const items = Array.isArray(msg.mediaItems) ? msg.mediaItems.filter((it) => it?.url) : [];
+  if (items.length === 0) return '';
+
+  const visibleItems = items.slice(0, 4);
+  const extraCount = items.length > 4 ? items.length - 3 : 0;
+  const gridColsClass = visibleItems.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+
+  const tilesHtml = visibleItems.map((item, idx) => {
+    const isFullWidthFirst = visibleItems.length === 3 && idx === 0;
+    const isVideo = item.type === 'video';
+    const showPlusOverlay = extraCount > 0 && idx === 3;
+    const posterSrc = isVideo
+      ? (String(item.posterUrl || '').trim() || videoPosterMemoryMap.get(item.url) || '')
+      : item.url;
+
+    const imgMarkup = isVideo && !posterSrc
+      ? `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-video-poster-src="${escapeHtmlString(item.url)}" alt="Video" decoding="async" class="w-full h-full object-cover opacity-0 transition-opacity duration-200" />`
+      : `<img src="${escapeHtmlString(posterSrc)}" alt="Media" decoding="async" class="w-full h-full object-cover" />`;
+
+    const videoBadge = isVideo && !showPlusOverlay
+      ? '<span class="absolute inset-0 bg-black/25 flex items-center justify-center"><span class="w-9 h-9 rounded-full bg-black/65 border border-white/25 text-white flex items-center justify-center"><svg class="w-4 h-4 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></span>'
+      : '';
+
+    const plusOverlay = showPlusOverlay
+      ? `<span class="absolute inset-0 bg-black/60 backdrop-blur-[1px] flex items-center justify-center font-heading-modern text-2xl font-extrabold text-white">+${extraCount}</span>`
+      : '';
+
+    return `
+      <div class="relative ${isFullWidthFirst ? 'col-span-2 aspect-[16/10]' : 'aspect-square'} overflow-hidden bg-slate-900">
+        ${imgMarkup}
+        ${videoBadge}
+        ${plusOverlay}
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div data-album-msg-id="${escapeHtmlString(msg.id)}" onclick="openChatAlbumViewer(this.dataset.albumMsgId, event)" class="grid ${gridColsClass} gap-1 w-[236px] sm:w-[268px] rounded-[13px] overflow-hidden cursor-pointer select-none">
+      ${tilesHtml}
+    </div>
+  `;
+}
+
+// membuka tampilan galeri penuh berisi seluruh foto dan video dari pesan album
+function openChatAlbumViewer(messageId, clickEvent) {
+  if (clickEvent) clickEvent.stopPropagation();
+  if (!messageId) return;
+
+  let foundMsg = null;
+  if (activeChatRoomType === 'wa') {
+    const activeWaChat = waLiveInboxCache.find((chat) => chat.jid === activeChatRoomTargetId);
+    foundMsg = (activeWaChat?.messages || []).find((m) => m.id === messageId) || null;
+  } else {
+    foundMsg = getActiveRoomMessagesList().find((m) => m.id === messageId) || null;
+  }
+
+  const items = Array.isArray(foundMsg?.mediaItems) ? foundMsg.mediaItems.filter((it) => it?.url) : [];
+  if (!foundMsg || items.length === 0) return;
+
+  const isMine = activeChatRoomType === 'wa'
+    ? Boolean(foundMsg.fromMe)
+    : foundMsg.userId === currentGoogleUserId;
+  const senderLabel = isMine ? 'Anda' : (foundMsg.name || foundMsg.senderName || 'Member');
+  const senderAvatar = foundMsg.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(senderLabel)}&background=0f172a&color=10b981`;
+  const timeLabel = formatWibTimeOnly(foundMsg.timestamp);
+
+  const photoCount = items.filter((i) => i.type !== 'video').length;
+  const videoCount = items.filter((i) => i.type === 'video').length;
+  const parts = [];
+  if (photoCount > 0) parts.push(`${photoCount} foto`);
+  if (videoCount > 0) parts.push(`${videoCount} video`);
+
+  if (getEl('albumViewerSenderTitle')) getEl('albumViewerSenderTitle').textContent = senderLabel;
+  if (getEl('albumViewerSubtitle')) getEl('albumViewerSubtitle').textContent = parts.join(' • ') || `${items.length} media`;
+
+  const listEl = getEl('albumViewerListContainer');
+  if (listEl) {
+    const captionCard = foundMsg.text
+      ? `<div class="rounded-2xl bg-slate-900/90 border border-slate-800 px-4 py-3 text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-wrap break-words">${formatTextWithAppleEmojis(foundMsg.text)}</div>`
+      : '';
+
+    const mediaCards = items.map((item) => {
+      const isVideo = item.type === 'video';
+      const posterSrc = isVideo
+        ? (String(item.posterUrl || '').trim() || videoPosterMemoryMap.get(item.url) || '')
+        : item.url;
+      const mediaThumbHtml = isVideo && !posterSrc
+        ? `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-video-poster-src="${escapeHtmlString(item.url)}" alt="Video" decoding="async" class="w-full max-h-[62vh] min-h-[220px] object-cover block opacity-0 transition-opacity duration-200" />`
+        : `<img src="${escapeHtmlString(posterSrc)}" alt="Media" decoding="async" class="w-full max-h-[62vh] object-contain bg-black block" />`;
+
+      const playIconOverlay = isVideo
+        ? '<span class="absolute inset-0 bg-black/25 flex items-center justify-center"><span class="w-14 h-14 rounded-full bg-black/65 backdrop-blur-md border border-white/25 text-white flex items-center justify-center shadow-xl"><svg class="w-6 h-6 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></span>'
+        : '';
+
+      return `
+        <div data-media-type="${isVideo ? 'video' : 'image'}" data-media-url="${escapeHtmlString(item.url)}" data-sender-name="${escapeHtmlString(senderLabel)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox(this.dataset.mediaType, this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800/90 cursor-pointer shadow-lg">
+          ${mediaThumbHtml}
+          ${playIconOverlay}
+        </div>
+      `;
+    }).join('');
+
+    listEl.innerHTML = `${captionCard}${mediaCards}`;
+    hydrateMissingVideoPosters(listEl);
+  }
+
+  toggleModalVisibility('chatAlbumViewerModal', true);
+}
+
+// menutup modal galeri album multi-media
+function closeChatAlbumViewer() {
+  toggleModalVisibility('chatAlbumViewerModal', false);
+  if (getEl('albumViewerListContainer')) getEl('albumViewerListContainer').innerHTML = '';
 }
 
 // laci sidebar daftar anggota komunitas dengan badge segi-enam bersinar
@@ -7261,7 +7966,7 @@ function renderChatHomeView(forceRender = false) {
   }
 }
 
-// merender linimasa chat bot whatsapp dengan dukungan media dan emoji gaya whatsapp
+// merender linimasa chat bot whatsapp dengan sudut gelembung melengkung dan album tergabung
 function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = false) {
   const viewport = getEl('communityMessagesContainer');
   if (!viewport || activeChatRoomType !== 'wa') return;
@@ -7286,7 +7991,7 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
   const nextWaSignature = JSON.stringify({
     jid: activeChatRoomTargetId,
     q: activeInChatSearchQuery,
-    m: msgs.map((msg) => [msg.id || msg.timestamp, msg.fromMe, msg.type || 'text', msg.text || '', msg.mediaUrl || ''])
+    m: msgs.map((msg) => [msg.id || msg.timestamp, msg.fromMe, msg.type || 'text', msg.text || '', msg.mediaUrl || '', Array.isArray(msg.mediaItems) ? msg.mediaItems.length : 0])
   });
 
   if (!forceRender && isSameRenderedRoom && nextWaSignature === lastWaTimelineRenderSignature && viewport.childElementCount > 0) {
@@ -7316,7 +8021,7 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
     prevSenderKey = currentSenderKey;
 
     const msgType = String(msg.type || 'text').toLowerCase();
-    const isMediaOnlyCard = (msgType === 'image' || msgType === 'video') && Boolean(msg.mediaUrl);
+    const isMediaBubble = (msgType === 'image' || msgType === 'video') && Boolean(msg.mediaUrl) || (msgType === 'album' && Array.isArray(msg.mediaItems) && msg.mediaItems.length > 0);
     const emojiMeta = msgType === 'text' ? analyzeEmojiOnlyMessage(msg.text || '') : { isEmojiOnly: false, count: 0, emojis: [] };
     const isSingleEmojiOnly = emojiMeta.isEmojiOnly && emojiMeta.count === 1;
     let bodyContentHtml = '';
@@ -7327,13 +8032,20 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
           <img src="${escapeHtmlString(msg.mediaUrl)}" data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" alt="Stiker" decoding="async" onclick="openStickerFavoriteSheet(this.dataset.mediaUrl, this.dataset.senderName, event)" class="w-28 h-28 sm:w-32 sm:h-32 object-contain rounded-xl select-none cursor-pointer hover:scale-105 active:scale-95 transition-transform drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]" />
         </div>
       `;
+    } else if (msgType === 'album' && Array.isArray(msg.mediaItems) && msg.mediaItems.length > 0) {
+      bodyContentHtml = `
+        <div class="space-y-1.5">
+          ${buildChatAlbumGridHtml(msg, senderName, senderAvatar, timeLabel)}
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1.5 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+        </div>
+      `;
     } else if (msgType === 'image' && msg.mediaUrl) {
       bodyContentHtml = `
-        <div class="space-y-1">
-          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('image', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative max-w-[230px] sm:max-w-[260px] rounded-2xl overflow-hidden bg-slate-900 border border-slate-800/90 cursor-zoom-in shadow-lg">
+        <div class="space-y-1.5">
+          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('image', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative max-w-[236px] sm:max-w-[268px] rounded-[13px] overflow-hidden bg-slate-900 cursor-zoom-in">
             <img src="${escapeHtmlString(msg.mediaUrl)}" alt="Foto" decoding="async" class="w-full max-h-72 object-cover block" />
           </div>
-          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1.5 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
         </div>
       `;
     } else if (msgType === 'video' && msg.mediaUrl) {
@@ -7343,8 +8055,8 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
         : `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-video-poster-src="${escapeHtmlString(msg.mediaUrl)}" alt="Video" decoding="async" class="w-full aspect-[4/3] min-h-[160px] max-h-72 object-cover block opacity-0 transition-opacity duration-200" />`;
 
       bodyContentHtml = `
-        <div class="space-y-1">
-          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('video', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative w-[230px] sm:w-[260px] rounded-2xl overflow-hidden bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800/90 cursor-pointer group/vid shadow-lg">
+        <div class="space-y-1.5">
+          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('video', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative w-[236px] sm:w-[268px] rounded-[13px] overflow-hidden bg-gradient-to-br from-slate-900 to-slate-950 cursor-pointer group/vid">
             ${posterImgHtml}
             <div class="absolute inset-0 bg-black/25 group-hover/vid:bg-black/35 flex items-center justify-center transition-colors">
               <span class="w-12 h-12 rounded-full bg-black/65 backdrop-blur-md border border-white/25 text-white flex items-center justify-center shadow-xl group-hover/vid:scale-110 transition-transform">
@@ -7352,11 +8064,11 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
               </span>
             </div>
           </div>
-          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1.5 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
         </div>
       `;
     } else if (msgType === 'audio' && msg.mediaUrl) {
-      bodyContentHtml = `<audio src="${escapeHtmlString(msg.mediaUrl)}" controls preload="metadata" class="w-52 max-w-full h-9"></audio>`;
+      bodyContentHtml = `<audio src="${escapeHtmlString(msg.mediaUrl)}" controls preload="metadata" onplay="window.XuCoreMusic?.pauseForExternalMedia?.()" class="w-52 max-w-full h-9"></audio>`;
     } else if (msgType === 'document' && msg.mediaUrl) {
       bodyContentHtml = `
         <div class="space-y-1">
@@ -7371,20 +8083,22 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
       bodyContentHtml = buildFormattedChatTextHtml(msg.text || `[${msgType.toUpperCase()}]`, false);
     }
 
-    const isTransparentBubble = msgType === 'sticker' || isMediaOnlyCard || isSingleEmojiOnly;
+    const isTransparentBubble = msgType === 'sticker' || isSingleEmojiOnly;
+    const cornerCls = isMine ? 'rounded-[18px] rounded-tr-[6px]' : 'rounded-[18px] rounded-tl-[6px]';
+    const paddingCls = isMediaBubble ? 'p-1.5' : 'px-3 py-1.5';
     const bubbleClass = isTransparentBubble
       ? `bg-transparent p-0 flex flex-col ${isMine ? 'items-end' : 'items-start'}`
       : (isMine
-        ? 'bg-emerald-500/20 border border-emerald-500/35 text-slate-100 rounded-tr-sm px-2.5 py-1.5'
-        : 'bg-slate-900/95 border border-slate-800 text-slate-200 rounded-tl-sm px-2.5 py-1.5');
+        ? `bg-emerald-500/20 border border-emerald-500/35 text-slate-100 ${cornerCls} ${paddingCls} shadow-sm`
+        : `bg-slate-900/95 border border-slate-800 text-slate-200 ${cornerCls} ${paddingCls} shadow-sm`);
     const timeRowClass = isSingleEmojiOnly
       ? `mt-1 px-2 py-0.5 rounded-full text-[9px] font-mono-code ${isMine ? 'bg-emerald-500/20 border border-emerald-500/35 text-slate-200' : 'bg-slate-900/90 border border-slate-800 text-slate-400'}`
-      : `text-[9px] font-mono-code text-slate-400 text-right mt-1 ${isMediaOnlyCard || msgType === 'sticker' ? 'px-1' : ''}`;
+      : `text-[9px] font-mono-code text-slate-400 text-right mt-1 ${isMediaBubble || msgType === 'sticker' ? 'px-1.5 pb-0.5' : ''}`;
 
     return `
       <div class="flex ${isMine ? 'justify-end' : 'justify-start'} ${isGrouped ? 'mt-0.5' : 'mt-2.5'}">
-        <div class="max-w-[78%] sm:max-w-[65%] w-fit rounded-2xl text-xs ${bubbleClass}">
-          ${!isGrouped ? `<p class="text-[10px] font-bold mb-1 ${isMine ? 'text-emerald-300 text-right' : 'text-sky-300'} ${isTransparentBubble ? 'px-1' : ''}">${escapeHtmlString(senderName)}</p>` : ''}
+        <div class="max-w-[78%] sm:max-w-[65%] w-fit text-xs ${bubbleClass}">
+          ${!isGrouped ? `<p class="text-[10px] font-bold mb-1 ${isMine ? 'text-emerald-300 text-right' : 'text-sky-300'} ${isMediaBubble || isTransparentBubble ? 'px-1.5 pt-0.5' : ''}">${escapeHtmlString(senderName)}</p>` : ''}
           ${bodyContentHtml}
           <p class="${timeRowClass}">${escapeHtmlString(timeLabel)}</p>
         </div>
@@ -7400,7 +8114,7 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
   }
 }
 
-// merender linimasa pesan komunitas dan dm dengan ukuran emoji dinamis tanpa whitespace berlebih
+// merender linimasa pesan komunitas dan dm dengan gelembung melengkung halus dan album multi-media
 function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender = false) {
   const viewport = getEl('communityMessagesContainer');
   if (!viewport) return;
@@ -7435,6 +8149,7 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
       item.text || '',
       item.mediaUrl || '',
       item.posterUrl || '',
+      Array.isArray(item.mediaItems) ? item.mediaItems.length : 0,
       Array.isArray(item.reactions) ? item.reactions.map((r) => `${r.userId}:${r.emoji}`).join('|') : ''
     ])
   });
@@ -7544,7 +8259,7 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
 
     const replyQuoteHtml = hasValidReply
       ? `
-        <div data-reply-id="${escapeHtmlString(msg.replyTo.id || '')}" onclick="scrollToRepliedCommunityMessage(this.dataset.replyId)" class="mb-1.5 flex flex-row items-center justify-between gap-3 py-1.5 pl-2.5 ${replyThumbHtml ? 'pr-1.5' : 'pr-3'} rounded-r-lg rounded-l-[4px] border-l-4 border-emerald-500 bg-black/35 hover:bg-black/50 min-w-[168px] cursor-pointer transition-colors">
+        <div data-reply-id="${escapeHtmlString(msg.replyTo.id || '')}" onclick="scrollToRepliedCommunityMessage(this.dataset.replyId)" class="mb-1.5 flex flex-row items-center justify-between gap-3 py-1.5 pl-2.5 ${replyThumbHtml ? 'pr-1.5' : 'pr-3'} rounded-r-xl rounded-l-[4px] border-l-4 border-emerald-500 bg-black/35 hover:bg-black/50 min-w-[168px] cursor-pointer transition-colors">
           <div class="min-w-0 flex-1 flex flex-col justify-center">
             <p class="text-[11px] font-bold text-emerald-400 truncate leading-tight">${escapeHtmlString(replyAuthorLabel)}</p>
             <div class="emoji-ios flex items-center gap-1 mt-0.5 text-[11px] text-slate-300 leading-tight">
@@ -7558,7 +8273,8 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
       : '';
 
     let bodyContentHtml = '';
-    const isMediaOnlyCard = (msg.type === 'video' || msg.type === 'image') && Boolean(msg.mediaUrl);
+    const isAlbumCard = msg.type === 'album' && Array.isArray(msg.mediaItems) && msg.mediaItems.length > 0;
+    const isMediaCard = isAlbumCard || ((msg.type === 'video' || msg.type === 'image') && Boolean(msg.mediaUrl));
     const isPlainTextMsg = !msg.type || msg.type === 'text' || msg.type === 'announcement';
     const emojiMeta = isPlainTextMsg ? analyzeEmojiOnlyMessage(msg.text || '') : { isEmojiOnly: false, count: 0, emojis: [] };
     const isSingleEmojiOnly = emojiMeta.isEmojiOnly && emojiMeta.count === 1 && !hasValidReply;
@@ -7569,13 +8285,29 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
           <img src="${escapeHtmlString(msg.mediaUrl)}" data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" alt="Stiker" decoding="async" onclick="openStickerFavoriteSheet(this.dataset.mediaUrl, this.dataset.senderName, event)" class="w-28 h-28 sm:w-32 sm:h-32 object-contain rounded-xl select-none cursor-pointer hover:scale-105 active:scale-95 transition-transform drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]" />
         </div>
       `;
+    } else if (isAlbumCard) {
+      bodyContentHtml = `
+        <div class="space-y-1.5">
+          ${buildChatAlbumGridHtml(msg, senderName, senderAvatar, timeLabel)}
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1.5 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+        </div>
+      `;
+    } else if (msg.type === 'audio' && msg.mediaUrl) {
+      bodyContentHtml = `
+        <div class="flex items-center gap-2 py-0.5 min-w-[200px] max-w-[240px]">
+          <span class="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 10v2a7 7 0 01-14 0v-2"/></svg>
+          </span>
+          <audio src="${escapeHtmlString(msg.mediaUrl)}" controls preload="metadata" onplay="window.XuCoreMusic?.pauseForExternalMedia?.()" class="w-full h-8"></audio>
+        </div>
+      `;
     } else if (msg.type === 'image' && msg.mediaUrl) {
       bodyContentHtml = `
-        <div class="space-y-1">
-          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('image', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative max-w-[230px] sm:max-w-[260px] rounded-2xl overflow-hidden bg-slate-900 border border-slate-800/90 cursor-zoom-in shadow-lg">
+        <div class="space-y-1.5">
+          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('image', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative max-w-[236px] sm:max-w-[268px] rounded-[13px] overflow-hidden bg-slate-900 cursor-zoom-in">
             <img src="${escapeHtmlString(msg.mediaUrl)}" alt="Foto" decoding="async" class="w-full max-h-72 object-cover block" />
           </div>
-          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1.5 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
         </div>
       `;
     } else if (msg.type === 'video' && msg.mediaUrl) {
@@ -7585,8 +8317,8 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
         : `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-video-poster-src="${escapeHtmlString(msg.mediaUrl)}" alt="Video" decoding="async" class="w-full aspect-[4/3] min-h-[160px] max-h-72 object-cover block opacity-0 transition-opacity duration-200" />`;
 
       bodyContentHtml = `
-        <div class="space-y-1">
-          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('video', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative w-[230px] sm:w-[260px] rounded-2xl overflow-hidden bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800/90 cursor-pointer group/vid shadow-lg">
+        <div class="space-y-1.5">
+          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('video', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative w-[236px] sm:w-[268px] rounded-[13px] overflow-hidden bg-gradient-to-br from-slate-900 to-slate-950 cursor-pointer group/vid">
             ${posterImgHtml}
             <div class="absolute inset-0 bg-black/25 group-hover/vid:bg-black/35 flex items-center justify-center transition-colors">
               <span class="w-12 h-12 rounded-full bg-black/65 backdrop-blur-md border border-white/25 text-white flex items-center justify-center shadow-xl group-hover/vid:scale-110 transition-transform">
@@ -7594,7 +8326,7 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
               </span>
             </div>
           </div>
-          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1.5 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
         </div>
       `;
     } else {
@@ -7602,17 +8334,23 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
     }
 
     const reactionBadgeHtml = activeChatRoomType === 'community' ? buildMessageReactionBadgesHtml(msg) : '';
-    const isTransparentCard = msg.type === 'sticker' || isMediaOnlyCard || isSingleEmojiOnly;
+    const isTransparentCard = msg.type === 'sticker' || isSingleEmojiOnly;
     const hasBubbleReaction = Boolean(reactionBadgeHtml && !isTransparentCard);
+    const cornerRadius = isMine
+      ? `rounded-[18px] ${isConsecutiveSameUser ? 'rounded-tr-[10px]' : 'rounded-tr-[6px]'}`
+      : `rounded-[18px] ${isConsecutiveSameUser ? 'rounded-tl-[10px]' : 'rounded-tl-[6px]'}`;
+    const padClass = isMediaCard
+      ? `p-1.5 ${hasBubbleReaction ? 'pb-2.5' : ''}`
+      : `px-3 pt-1.5 ${hasBubbleReaction ? 'pb-2.5' : 'pb-1.5'}`;
     const bubbleClass = isTransparentCard
       ? `bg-transparent p-0 flex flex-col ${isMine ? 'items-end' : 'items-start'}`
       : (isMine
-        ? `w-fit bg-emerald-500/18 border border-emerald-500/30 text-slate-100 rounded-2xl ${isConsecutiveSameUser ? 'rounded-tr-md' : 'rounded-tr-sm'} px-2.5 pt-1.5 ${hasBubbleReaction ? 'pb-2.5' : 'pb-1.5'} shadow-sm`
-        : `w-fit bg-slate-900/90 border border-slate-800/95 text-slate-100 rounded-2xl ${isConsecutiveSameUser ? 'rounded-tl-md' : 'rounded-tl-sm'} px-2.5 pt-1.5 ${hasBubbleReaction ? 'pb-2.5' : 'pb-1.5'} shadow-sm`);
+        ? `w-fit bg-emerald-500/18 border border-emerald-500/30 text-slate-100 ${cornerRadius} ${padClass} shadow-sm`
+        : `w-fit bg-slate-900/90 border border-slate-800/95 text-slate-100 ${cornerRadius} ${padClass} shadow-sm`);
 
     const metaRowClass = isSingleEmojiOnly
       ? `inline-flex items-center justify-end gap-1.5 mt-1 px-2 py-0.5 rounded-full text-[10px] font-mono-code ${isMine ? 'bg-emerald-500/18 border border-emerald-500/30 text-slate-300' : 'bg-slate-900/90 border border-slate-800/95 text-slate-400'}`
-      : `flex items-center justify-end gap-1.5 mt-1 text-[10px] font-mono-code text-slate-400 ${isMediaOnlyCard ? 'px-1' : ''}`;
+      : `flex items-center justify-end gap-1.5 mt-1 text-[10px] font-mono-code text-slate-400 ${isMediaCard ? 'px-1.5 pb-0.5' : ''}`;
 
     const reactionWrapClass = isTransparentCard
       ? 'mt-0.5 mb-0.5 relative z-10 px-1.5'
@@ -7783,47 +8521,6 @@ function playChatNotificationSound(soundType = 'receive') {
     osc.start(t0);
     osc.stop(t0 + note.duration + 0.01);
   }
-}
-
-// pengirim pesan terpadu sesuai ruang aktif beserta efek audio kirim
-function submitActiveRoomMessageForm(event) {
-  if (event) event.preventDefault();
-  const inputEl = getEl('communityMessageInput');
-  const messageText = String(inputEl?.value || '').trim();
-  if (!messageText) return;
-
-  if (activeChatRoomType === 'wa') {
-    if (!activeChatRoomTargetId) return;
-    const sendBtn = getEl('roomSendSubmitBtn');
-    if (sendBtn) sendBtn.disabled = true;
-    socketClient.emit('inbox:reply', { chatJid: activeChatRoomTargetId, message: messageText });
-    playChatNotificationSound('send');
-    if (inputEl) inputEl.value = '';
-    return;
-  }
-
-  if (activeChatRoomType === 'dm') {
-    if (!activeChatRoomTargetId) return;
-    socketClient.emit('dm:send', {
-      peerUserId: activeChatRoomTargetId,
-      type: 'text',
-      text: messageText,
-      replyTo: activeCommunityReplyTarget
-    });
-    playChatNotificationSound('send');
-    if (inputEl) inputEl.value = '';
-    clearCommunityReplyTarget();
-    return;
-  }
-
-  socketClient.emit('community:message:send', {
-    type: 'text',
-    text: messageText,
-    replyTo: activeCommunityReplyTarget
-  });
-  playChatNotificationSound('send');
-  if (inputEl) inputEl.value = '';
-  clearCommunityReplyTarget();
 }
 
 // long-press mobile, popup floating emoji reaction, pin admin, dan hapus pesan
@@ -8392,7 +9089,7 @@ function renderReactionDetailSheetContent() {
   }).join('');
 }
 
-// bangun ikon mini tipe media di samping teks kutipan balasan ala whatsapp
+// membangun ikon mini tipe media termasuk pesan suara pada kutipan balasan
 function buildQuotedMediaIconHtml(replyType) {
   const normalizedType = String(replyType || 'text').trim().toLowerCase();
   if (normalizedType === 'video') {
@@ -8403,6 +9100,9 @@ function buildQuotedMediaIconHtml(replyType) {
   }
   if (normalizedType === 'sticker') {
     return '<svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+  }
+  if (normalizedType === 'audio') {
+    return '<svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 10v2a7 7 0 01-14 0v-2"/></svg>';
   }
   return '';
 }
@@ -8440,7 +9140,7 @@ function buildQuotedReplyThumbHtml(replyType, replyMediaUrl, replyPosterUrl = ''
   return '';
 }
 
-// siapkan kutipan balasan pesan lengkap dengan poster thumbnail media & emoji ios
+// menyiapkan kutipan balasan pesan termasuk dukungan label pesan suara
 function setCommunityReplyTarget(messageId) {
   const activeList = getActiveRoomMessagesList();
   const foundMsg = activeList.find((messageItem) => messageItem.id === messageId);
@@ -8451,6 +9151,7 @@ function setCommunityReplyTarget(messageId) {
     video: 'Video',
     image: 'Foto',
     sticker: 'Stiker',
+    audio: 'Pesan Suara',
     welcome: `Welcome ${foundMsg.welcomeTargetName || 'Member'}`
   };
   const cleanText = String(foundMsg.text || '').trim();
