@@ -722,41 +722,77 @@
   :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg:hover { background-color: #e4e4e7 !important; }
   :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg * { color: #09090b !important; }
 
-  /* --- badge peran & ring avatar profil --- */
-  .role-hex-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: 6px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    user-select: none;
+  /* mencegah widget melayang musik menutupi kartu di layar mobile */
+  @media (max-width: 767px) {
+    #xuCoreMusicRoot > .fixed:not(.inset-0),
+    #xuCoreMusicRoot > [style*="position: fixed"]:not(.inset-0) {
+      display: none !important;
+    }
   }
-  .role-hex-member {
-    background-color: rgba(16, 185, 129, 0.14);
-    border: 1px solid rgba(16, 185, 129, 0.32);
-    color: #34d399;
+  @media (min-width: 768px) {
+    #xuCoreMusicRoot > .fixed:not(.inset-0) {
+      bottom: 5.25rem !important;
+    }
   }
-  :root[data-theme="light"] .role-hex-member {
-    background-color: #ecfdf5;
-    border-color: rgba(5, 150, 105, 0.3);
-    color: #065f46;
-  }
-  .role-hex-developer {
-    background-color: rgba(244, 63, 94, 0.14);
-    border: 1px solid rgba(244, 63, 94, 0.35);
-    color: #fda4af;
-  }
-  :root[data-theme="light"] .role-hex-developer {
-    background-color: #fff1f2;
-    border-color: rgba(225, 29, 72, 0.3);
-    color: #be123c;
-  }
+
+    /* gaya badge peran segi-enam dengan garis tepi gradien presisi */
+    .role-hex-badge {
+      position: relative;
+      isolation: isolate;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 3px 11px;
+      border: none;
+      border-radius: 0;
+      clip-path: polygon(7px 0%, calc(100% - 7px) 0%, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0% 50%);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      line-height: 1.2;
+      user-select: none;
+    }
+    .role-hex-badge::before {
+      content: '';
+      position: absolute;
+      inset: 1.25px;
+      z-index: -1;
+      clip-path: polygon(6.5px 0%, calc(100% - 6.5px) 0%, 100% 50%, calc(100% - 6.5px) 100%, 6.5px 100%, 0% 50%);
+    }
+    .role-hex-member {
+      background: linear-gradient(135deg, #34d399, #10b981 55%, #06b6d4);
+      color: #6ee7b7;
+    }
+    .role-hex-member::before {
+      background: linear-gradient(135deg, #062920, #07191a);
+    }
+    :root[data-theme="light"] .role-hex-member {
+      background: linear-gradient(135deg, #059669, #10b981 55%, #0891b2);
+      color: #065f46;
+    }
+    :root[data-theme="light"] .role-hex-member::before {
+      background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+    }
+    .role-hex-developer {
+      background: linear-gradient(135deg, #fb7185, #f43f5e 50%, #f59e0b);
+      color: #ffe4e6;
+    }
+    .role-hex-developer::before {
+      background: linear-gradient(135deg, #320b1a, #1d0914);
+    }
+    :root[data-theme="light"] .role-hex-developer {
+      background: linear-gradient(135deg, #e11d48, #f43f5e 55%, #d97706);
+      color: #9f1239;
+    }
+    :root[data-theme="light"] .role-hex-developer::before {
+      background: linear-gradient(135deg, #fff1f2, #ffe4e6);
+    }
+    :root[data-theme="light"] .role-hex-developer .bg-white {
+      background-color: #e11d48 !important;
+    }
 
   .profile-avatar-ring {
     position: relative;

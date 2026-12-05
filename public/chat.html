@@ -119,40 +119,63 @@
     .accent-soft-bg { background-color: var(--accent-soft); }
     .accent-shadow { box-shadow: 0 2px 12px -4px var(--accent-glow); }
 
-    /* --- badge peran konsisten dengan dashboard --- */
+    /* gaya badge peran segi-enam dengan garis tepi gradien presisi */
     .role-hex-badge {
+      position: relative;
+      isolation: isolate;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      padding: 2px 8px;
-      border-radius: 6px;
+      gap: 5px;
+      padding: 3px 11px;
+      border: none;
+      border-radius: 0;
+      clip-path: polygon(7px 0%, calc(100% - 7px) 0%, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0% 50%);
       font-family: 'JetBrains Mono', monospace;
       font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
+      font-weight: 800;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
+      line-height: 1.2;
       user-select: none;
     }
+    .role-hex-badge::before {
+      content: '';
+      position: absolute;
+      inset: 1.25px;
+      z-index: -1;
+      clip-path: polygon(6.5px 0%, calc(100% - 6.5px) 0%, 100% 50%, calc(100% - 6.5px) 100%, 6.5px 100%, 0% 50%);
+    }
     .role-hex-member {
-      background-color: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(16, 185, 129, 0.32);
-      color: #34d399;
+      background: linear-gradient(135deg, #34d399, #10b981 55%, #06b6d4);
+      color: #6ee7b7;
+    }
+    .role-hex-member::before {
+      background: linear-gradient(135deg, #062920, #07191a);
     }
     :root[data-theme="light"] .role-hex-member {
-      background-color: #ecfdf5;
-      border-color: rgba(5, 150, 105, 0.3);
+      background: linear-gradient(135deg, #059669, #10b981 55%, #0891b2);
       color: #065f46;
     }
+    :root[data-theme="light"] .role-hex-member::before {
+      background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+    }
     .role-hex-developer {
-      background-color: rgba(244, 63, 94, 0.14);
-      border: 1px solid rgba(244, 63, 94, 0.35);
-      color: #fda4af;
+      background: linear-gradient(135deg, #fb7185, #f43f5e 50%, #f59e0b);
+      color: #ffe4e6;
+    }
+    .role-hex-developer::before {
+      background: linear-gradient(135deg, #320b1a, #1d0914);
     }
     :root[data-theme="light"] .role-hex-developer {
-      background-color: #fff1f2;
-      border-color: rgba(225, 29, 72, 0.3);
-      color: #be123c;
+      background: linear-gradient(135deg, #e11d48, #f43f5e 55%, #d97706);
+      color: #9f1239;
+    }
+    :root[data-theme="light"] .role-hex-developer::before {
+      background: linear-gradient(135deg, #fff1f2, #ffe4e6);
+    }
+    :root[data-theme="light"] .role-hex-developer .bg-white {
+      background-color: #e11d48 !important;
     }
 
     .profile-avatar-ring {
@@ -771,13 +794,13 @@
     </div>
   </div>
 
-  <!-- --- bottom sheet info stiker bergaya whatsapp dengan watermark kompak & ikon bintang --- -->
+  <!-- bottom sheet info stiker gaya whatsapp tanpa garis luar tombol -->
   <div id="stickerFavoriteSheetOverlay" onclick="if (event.target === this) closeStickerFavoriteSheet()" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/70 backdrop-blur-[2px]">
     <div class="sheet-enter w-full max-w-md rounded-t-3xl bg-[#0c111d]/98 border-t border-x border-slate-800/90 shadow-[0_-18px_50px_rgba(0,0,0,0.88)] overflow-hidden">
       <div class="relative pt-3 pb-4 px-5 flex flex-col items-center">
         <div class="w-9 h-1 rounded-full bg-slate-600/80 mb-3"></div>
 
-        <button type="button" onclick="closeStickerFavoriteSheet()" aria-label="Tutup Info Stiker" class="absolute top-6 left-4 w-8 h-8 rounded-full text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center justify-center transition-colors">
+        <button type="button" onclick="closeStickerFavoriteSheet()" aria-label="Tutup Info Stiker" class="absolute top-6 left-4 w-8 h-8 rounded-full bg-transparent text-slate-300 hover:text-white hover:bg-slate-500/15 flex items-center justify-center transition-colors">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
 
@@ -791,13 +814,12 @@
 
       <div class="border-t border-slate-800/80"></div>
 
-      <!-- tombol tambah atau hapus stiker favorit rata tengah penuh -->
-      <div class="px-4 py-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] flex justify-center">
-        <button id="stickerFavoriteToggleBtn" type="button" onclick="toggleStickerFavoriteStatus()" class="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/90 active:bg-slate-800 border border-slate-800/90 text-slate-100 text-[13.5px] font-semibold transition-all active:scale-[0.98] disabled:opacity-60">
+      <div class="py-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <button id="stickerFavoriteToggleBtn" type="button" onclick="toggleStickerFavoriteStatus()" class="w-full flex items-center justify-start gap-5 px-5 py-3.5 bg-transparent hover:bg-slate-500/10 active:bg-slate-500/20 border-0 outline-none shadow-none text-slate-100 text-[14.5px] font-medium transition-colors disabled:opacity-60">
           <svg id="stickerFavoriteToggleIcon" class="w-5 h-5 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <polygon stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
           </svg>
-          <span id="stickerFavoriteToggleLabel">Tambah ke Favorit</span>
+          <span id="stickerFavoriteToggleLabel">Tambah ke favorit</span>
         </button>
       </div>
     </div>

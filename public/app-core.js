@@ -5487,7 +5487,7 @@ function resolveStickerWatermarkMeta(stickerUrl, fallbackSenderName = 'Member') 
   return dateLabel ? `${creatorName} • ${dateLabel}` : creatorName;
 }
 
-// memperbarui ikon dan label tombol favorit stiker dengan posisi rata tengah
+// memperbarui ikon dan label tombol favorit stiker gaya flat whatsapp tanpa garis luar
 function renderStickerFavoriteSheetState() {
   const toggleBtn = getEl('stickerFavoriteToggleBtn');
   const toggleIcon = getEl('stickerFavoriteToggleIcon');
@@ -5495,15 +5495,15 @@ function renderStickerFavoriteSheetState() {
   if (!toggleBtn || !toggleLabel) return;
 
   const isSaved = isStickerUrlFavorited(activeInspectStickerUrl);
-  toggleBtn.className = 'w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/90 active:bg-slate-800 border border-slate-800/90 text-slate-100 text-[13.5px] font-semibold transition-all active:scale-[0.98] disabled:opacity-60';
+  toggleBtn.className = 'w-full flex items-center justify-start gap-5 px-5 py-3.5 bg-transparent hover:bg-slate-500/10 active:bg-slate-500/20 border-0 outline-none shadow-none text-slate-100 text-[14.5px] font-medium transition-colors disabled:opacity-60';
 
   if (isSaved) {
-    toggleLabel.textContent = 'Hapus dari Favorit';
+    toggleLabel.textContent = 'Hapus dari favorit';
     if (toggleIcon) {
       toggleIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M8.34 8.34 2 9.27l5 4.87L5.82 21 12 17.77 18.18 21l-.59-3.43"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M18.42 12.76 22 9.27l-6.91-1L12 2l-1.44 2.91"/><line x1="2" x2="22" y1="2" y2="22" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/>';
     }
   } else {
-    toggleLabel.textContent = 'Tambah ke Favorit';
+    toggleLabel.textContent = 'Tambah ke favorit';
     if (toggleIcon) {
       toggleIcon.innerHTML = '<polygon stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>';
     }
