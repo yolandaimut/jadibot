@@ -425,6 +425,44 @@
       box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.28);
     }
 
+    /* warna gelembung chat dan ekor melengkung gaya whatsapp untuk mode gelap dan terang */
+    .chat-bubble-mine {
+      --bubble-bg: #0b241d;
+      --bubble-border: rgba(16, 185, 129, 0.36);
+      background-color: var(--bubble-bg) !important;
+      border: 1px solid var(--bubble-border) !important;
+    }
+    .chat-bubble-other {
+      --bubble-bg: #141418;
+      --bubble-border: rgba(255, 255, 255, 0.1);
+      background-color: var(--bubble-bg) !important;
+      border: 1px solid var(--bubble-border) !important;
+    }
+    :root[data-theme="light"] .chat-bubble-mine {
+      --bubble-bg: #d1fae5;
+      --bubble-border: rgba(5, 150, 105, 0.34);
+    }
+    :root[data-theme="light"] .chat-bubble-other {
+      --bubble-bg: #ffffff;
+      --bubble-border: rgba(9, 9, 11, 0.12);
+    }
+    .chat-bubble-tail {
+      position: absolute;
+      top: -1px;
+      width: 11px;
+      height: 15px;
+      pointer-events: none;
+      z-index: 1;
+      overflow: visible;
+    }
+    .chat-bubble-tail-mine {
+      right: -10px;
+    }
+    .chat-bubble-tail-other {
+      left: -10px;
+      transform: scaleX(-1);
+    }
+
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #52525b; border-radius: 999px; }

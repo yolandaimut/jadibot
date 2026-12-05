@@ -8029,7 +8029,13 @@ function renderChatHomeView(forceRender = false) {
   }
 }
 
-// merender linimasa chat bot whatsapp dengan consecutive grouping gaya whatsapp
+// membangun elemen svg ekor melengkung gaya whatsapp untuk pesan pertama di tiap kelompok
+function buildChatBubbleTailHtml(isMine) {
+  const sideClass = isMine ? 'chat-bubble-tail-mine' : 'chat-bubble-tail-other';
+  return `<svg class="chat-bubble-tail ${sideClass}" viewBox="0 0 11 15" fill="none" aria-hidden="true"><path d="M0.5 1 H9.4 C10.3 1 10.5 2 9.9 2.7 C6.8 5.9 3.6 9.5 1.5 14.2 L0.5 14.2 Z" fill="var(--bubble-bg)" /><path d="M2 0.5 H9.4 C10.4 0.5 10.8 1.8 10.0 2.7 C6.9 5.9 3.6 9.5 1.5 14.2" stroke="var(--bubble-border)" stroke-width="1" stroke-linecap="round" /></svg>`;
+}
+
+// merender linimasa chat bot whatsapp dengan ekor asli pada pesan pertama dan consecutive grouping
 function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = false) {
   const viewport = getEl('communityMessagesContainer');
   if (!viewport || activeChatRoomType !== 'wa') return;
@@ -8167,22 +8173,25 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
     }
 
     const isTransparentBubble = msgType === 'sticker' || isSingleEmojiOnly;
-    const cornerCls = isConsecutiveSameUser
-      ? 'rounded-[18px]'
-      : (isMine ? 'rounded-[18px] rounded-tr-[6px]' : 'rounded-[18px] rounded-tl-[6px]');
+    const showTail = !isConsecutiveSameUser && !isTransparentBubble;
+    const cornerCls = showTail
+      ? (isMine ? 'rounded-[18px] rounded-tr-none' : 'rounded-[18px] rounded-tl-none')
+      : 'rounded-[18px]';
     const paddingCls = isMediaBubble ? 'p-1.5' : 'px-3 py-1.5';
     const bubbleClass = isTransparentBubble
       ? `bg-transparent p-0 flex flex-col ${isMine ? 'items-end' : 'items-start'}`
       : (isMine
-        ? `bg-emerald-500/20 border border-emerald-500/35 text-slate-100 ${cornerCls} ${paddingCls} shadow-sm`
-        : `bg-slate-900/95 border border-slate-800 text-slate-200 ${cornerCls} ${paddingCls} shadow-sm`);
+        ? `chat-bubble-mine text-slate-100 ${cornerCls} ${paddingCls} shadow-sm`
+        : `chat-bubble-other text-slate-200 ${cornerCls} ${paddingCls} shadow-sm`);
+    const tailHtml = showTail ? buildChatBubbleTailHtml(isMine) : '';
     const timeRowClass = isSingleEmojiOnly
       ? `mt-1 px-2 py-0.5 rounded-full text-[9px] font-mono-code ${isMine ? 'bg-emerald-500/20 border border-emerald-500/35 text-slate-200' : 'bg-slate-900/90 border border-slate-800 text-slate-400'}`
       : `text-[9px] font-mono-code text-slate-400 text-right mt-1 ${isMediaBubble || msgType === 'sticker' ? 'px-1.5 pb-0.5' : ''}`;
 
     blocks.push(`
-      <div class="flex ${isMine ? 'justify-end' : 'justify-start'} ${isConsecutiveSameUser ? 'mt-0.5' : 'mt-2.5'}">
-        <div class="max-w-[78%] sm:max-w-[65%] w-fit text-xs ${bubbleClass}">
+      <div class="flex ${isMine ? 'justify-end pr-2.5' : 'justify-start pl-2.5'} ${isConsecutiveSameUser ? 'mt-0.5' : 'mt-2.5'}">
+        <div class="relative max-w-[78%] sm:max-w-[65%] w-fit text-xs ${bubbleClass}">
+          ${tailHtml}
           ${!isConsecutiveSameUser ? `<p class="text-[10px] font-bold mb-1 ${isMine ? 'text-emerald-300 text-right' : 'text-sky-300'} ${isMediaBubble || isTransparentBubble ? 'px-1.5 pt-0.5' : ''}">${escapeHtmlString(senderName)}</p>` : ''}
           ${bodyContentHtml}
           <p class="${timeRowClass}">${escapeHtmlString(timeLabel)}</p>
@@ -8200,7 +8209,7 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
   }
 }
 
-// merender linimasa pesan komunitas dan dm dengan consecutive grouping gaya whatsapp
+// merender linimasa pesan komunitas dan dm dengan ekor asli gaya whatsapp pada pesan pertama
 function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender = false) {
   const viewport = getEl('communityMessagesContainer');
   if (!viewport) return;
@@ -8422,17 +8431,19 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
     const reactionBadgeHtml = activeChatRoomType === 'community' ? buildMessageReactionBadgesHtml(msg) : '';
     const isTransparentCard = msg.type === 'sticker' || isSingleEmojiOnly;
     const hasBubbleReaction = Boolean(reactionBadgeHtml && !isTransparentCard);
-    const cornerRadius = isConsecutiveSameUser
-      ? 'rounded-[18px]'
-      : (isMine ? 'rounded-[18px] rounded-tr-[6px]' : 'rounded-[18px] rounded-tl-[6px]');
+    const showTail = !isConsecutiveSameUser && !isTransparentCard;
+    const cornerRadius = showTail
+      ? (isMine ? 'rounded-[18px] rounded-tr-none' : 'rounded-[18px] rounded-tl-none')
+      : 'rounded-[18px]';
     const padClass = isMediaCard
       ? `p-1.5 ${hasBubbleReaction ? 'pb-2.5' : ''}`
       : `px-3 pt-1.5 ${hasBubbleReaction ? 'pb-2.5' : 'pb-1.5'}`;
     const bubbleClass = isTransparentCard
       ? `bg-transparent p-0 flex flex-col ${isMine ? 'items-end' : 'items-start'}`
       : (isMine
-        ? `w-fit bg-emerald-500/18 border border-emerald-500/30 text-slate-100 ${cornerRadius} ${padClass} shadow-sm`
-        : `w-fit bg-slate-900/90 border border-slate-800/95 text-slate-100 ${cornerRadius} ${padClass} shadow-sm`);
+        ? `w-fit chat-bubble-mine text-slate-100 ${cornerRadius} ${padClass} shadow-sm`
+        : `w-fit chat-bubble-other text-slate-100 ${cornerRadius} ${padClass} shadow-sm`);
+    const tailHtml = showTail ? buildChatBubbleTailHtml(isMine) : '';
 
     const metaRowClass = isSingleEmojiOnly
       ? `inline-flex items-center justify-end gap-1.5 mt-1 px-2 py-0.5 rounded-full text-[10px] font-mono-code ${isMine ? 'bg-emerald-500/18 border border-emerald-500/30 text-slate-300' : 'bg-slate-900/90 border border-slate-800/95 text-slate-400'}`
@@ -8461,7 +8472,7 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
       : '';
 
     blocks.push(`
-      <div data-community-msg-id="${escapeHtmlString(msg.id)}" class="flex items-start gap-2 ${isMine ? 'flex-row-reverse' : ''} ${isConsecutiveSameUser ? 'mt-0.5' : 'mt-2.5'} group/msg">
+      <div data-community-msg-id="${escapeHtmlString(msg.id)}" class="flex items-start gap-3 ${isMine ? 'flex-row-reverse' : ''} ${isConsecutiveSameUser ? 'mt-0.5' : 'mt-2.5'} group/msg">
         ${avatarSlotHtml}
         <div class="max-w-[78%] sm:max-w-[66%] flex flex-col ${isMine ? 'items-end' : 'items-start'}">
           ${senderHeaderHtml}
@@ -8473,6 +8484,7 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
             ontouchend="cancelMessageLongPress()"
             ontouchmove="cancelMessageLongPress()"
             class="relative transition-transform ${bubbleClass}">
+            ${tailHtml}
             ${replyQuoteHtml}
             ${bodyContentHtml}
 
