@@ -2892,43 +2892,43 @@
 
   <!-- bottom navigation bar ramping 7 menu dengan radius tipis rounded-xl -->
   <div class="bottom-nav-wrap">
-    <nav id="bottomWorkspaceNav" aria-label="Navigasi Utama" class="bottom-nav-dock pointer-events-auto w-full max-w-[440px] rounded-xl px-1.5 py-1 flex items-center justify-around gap-0">
-      <button id="navTabDashboard" type="button" onclick="switchWorkspaceTab('dashboard')" title="Home" data-active="true" class="accent-bg">
+    <nav id="bottomWorkspaceNav" aria-label="Navigasi Utama" class="bottom-nav-dock pointer-events-auto w-full max-w-[460px] rounded-2xl px-2 py-1.5 flex items-center justify-between gap-1">
+      <button id="navTabDashboard" type="button" onclick="switchWorkspaceTab('dashboard')" title="Home" data-active="true" class="accent-bg min-h-[44px]">
         <span class="bnav-icon-pill">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
         </span>
         <span class="bnav-label">Home</span>
       </button>
 
-      <button id="navTabManage" type="button" onclick="switchWorkspaceTab('manage')" title="Kelola Bot">
+      <button id="navTabManage" type="button" onclick="switchWorkspaceTab('manage')" title="Kelola Bot" class="min-h-[44px]">
         <span class="bnav-icon-pill">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
         </span>
         <span class="bnav-label">Kelola</span>
       </button>
 
-      <button id="navTabGateway" type="button" onclick="switchWorkspaceTab('gateway')" title="WA API Gateway">
+      <button id="navTabGateway" type="button" onclick="switchWorkspaceTab('gateway')" title="WA API Gateway" class="min-h-[44px]">
         <span class="bnav-icon-pill">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
         </span>
         <span class="bnav-label">API</span>
       </button>
 
-      <button id="navTabDeveloper" type="button" onclick="switchWorkspaceTab('developer')" title="Plugin IDE" class="hidden">
+      <button id="navTabDeveloper" type="button" onclick="switchWorkspaceTab('developer')" title="Plugin IDE" class="hidden min-h-[44px]">
         <span class="bnav-icon-pill">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
         </span>
         <span class="bnav-label">IDE</span>
       </button>
 
-      <button id="navTabMusic" type="button" onclick="window.XuCoreMusic?.open()" title="Xu Core Music">
+      <button id="navTabMusic" type="button" onclick="window.XuCoreMusic?.open()" title="Xu Core Music" class="min-h-[44px]">
         <span class="bnav-icon-pill">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
         </span>
         <span class="bnav-label">Musik</span>
       </button>
 
-      <a id="navTabChat" href="/chat" title="Xu Core Community">
+      <a id="navTabChat" href="/chat" title="Xu Core Community" class="min-h-[44px]">
         <span class="bnav-icon-pill">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
           <span id="floatingChatUnreadBadge" class="hidden absolute -top-0.5 right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-500 text-white text-[8px] font-mono-code font-bold flex items-center justify-center">0</span>
@@ -2936,7 +2936,7 @@
         <span class="bnav-label">Chat</span>
       </a>
 
-      <button id="navTabProfile" type="button" onclick="switchWorkspaceTab('profile')" title="Profil & Pengaturan">
+      <button id="navTabProfile" type="button" onclick="switchWorkspaceTab('profile')" title="Profil & Pengaturan" class="min-h-[44px]">
         <span class="bnav-icon-pill">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
         </span>

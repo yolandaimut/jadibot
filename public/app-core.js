@@ -376,10 +376,16 @@ function applyCachedUiBootHintImmediately() {
   } catch {}
 }
 
-// perbarui teks bot uptime secara seketika tanpa menunggu interval 1 detik pertama
+// memperbarui tampilan durasi aktif bot hanya saat status koneksi online
 function updateBotUptimeDisplayNow() {
   const uptimeEl = getEl('statBotUptime');
   if (!uptimeEl) return;
+
+  if (currentConnectionStatus !== 'CONNECTED') {
+    uptimeEl.textContent = '00:00:00';
+    return;
+  }
+
   const elapsedSeconds = Math.max(0, Math.floor((Date.now() - botStartTimeMs) / 1000));
   const hours = String(Math.floor(elapsedSeconds / 3600)).padStart(2, '0');
   const minutes = String(Math.floor((elapsedSeconds % 3600) / 60)).padStart(2, '0');
@@ -2616,7 +2622,7 @@ async function measureServerPingLatency() {
   }
 }
 
-// ambil status sinkronisasi supabase vault khusus admin
+// memantau status sinkronisasi vault dan memperbarui ulang otomatis jika masih syncing
 async function refreshAdminVaultStatus() {
   const wrapEl = getEl('adminVaultStatusWrap');
   const labelEl = getEl('adminVaultStatusLabel');
@@ -2641,8 +2647,12 @@ async function refreshAdminVaultStatus() {
         ? 'w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0'
         : (vault.isSyncing ? 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping shrink-0' : 'w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0');
     }
+
+    if (vault.isSyncing) {
+      setTimeout(refreshAdminVaultStatus, 2500);
+    }
   } catch {
-    // abaikan error sementara pengecekan status vault
+    // abaikan error sementara saat memeriksa status vault
   }
 }
 
@@ -3324,7 +3334,7 @@ async function submitGatewayTestMessage() {
   }
 }
 
-// --- tampilkan detail masa aktif di strip atas dan nama paket utama di kartu profil ---
+// menampilkan sisa masa aktif dan menyelaraskan label paket agar konsisten dengan durasi hari
 function renderSubscriptionCountdown(subscriptionOrExpiresAt) {
   const pill = getEl('subscriptionCountdownPill');
   const hubPlan = getEl('profileHubPlanLabel');
@@ -3332,9 +3342,17 @@ function renderSubscriptionCountdown(subscriptionOrExpiresAt) {
   const isObj = subscriptionOrExpiresAt && typeof subscriptionOrExpiresAt === 'object';
   const expiresAtMs = isObj ? Number(subscriptionOrExpiresAt.expiresAt || 0) : Number(subscriptionOrExpiresAt || 0);
   const rawPlanName = isObj && subscriptionOrExpiresAt.plan ? String(subscriptionOrExpiresAt.plan) : 'Free';
-  const cleanPlanName = rawPlanName.split('•')[0].trim() || 'Free';
+  let cleanPlanName = rawPlanName.split('•')[0].trim() || 'Free';
   const isReseller = Boolean(isObj && subscriptionOrExpiresAt.isReseller);
   const maxSlots = isObj && subscriptionOrExpiresAt.maxSlots ? Number(subscriptionOrExpiresAt.maxSlots) : 1;
+
+  const remainingDays = isObj && subscriptionOrExpiresAt.remainingDays !== undefined
+    ? Number(subscriptionOrExpiresAt.remainingDays)
+    : Math.max(0, Math.ceil((expiresAtMs - Date.now()) / 86400000));
+
+  if (/trial/i.test(cleanPlanName) && remainingDays > 14) {
+    cleanPlanName = 'Active Plan';
+  }
 
   if (isObj) lastSubscriptionMeta = subscriptionOrExpiresAt;
 
@@ -3343,9 +3361,6 @@ function renderSubscriptionCountdown(subscriptionOrExpiresAt) {
   }
 
   if (pill) {
-    const remainingDays = isObj && subscriptionOrExpiresAt.remainingDays !== undefined
-      ? Number(subscriptionOrExpiresAt.remainingDays)
-      : Math.max(0, Math.ceil((expiresAtMs - Date.now()) / 86400000));
     const isExpired = isObj && subscriptionOrExpiresAt.isExpired !== undefined
       ? Boolean(subscriptionOrExpiresAt.isExpired)
       : (expiresAtMs > 0 && remainingDays <= 0);
