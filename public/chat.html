@@ -791,8 +791,9 @@
 
       <div class="border-t border-slate-800/80"></div>
 
-      <div class="px-3 py-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <button id="stickerFavoriteToggleBtn" type="button" onclick="toggleStickerFavoriteStatus()" class="inline-flex items-center gap-3.5 px-3 py-2.5 rounded-xl bg-transparent hover:bg-slate-800/60 active:bg-slate-800/80 text-slate-100 text-[13.5px] font-medium transition-colors disabled:opacity-60">
+      <!-- tombol tambah atau hapus stiker favorit rata tengah penuh -->
+      <div class="px-4 py-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] flex justify-center">
+        <button id="stickerFavoriteToggleBtn" type="button" onclick="toggleStickerFavoriteStatus()" class="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/90 active:bg-slate-800 border border-slate-800/90 text-slate-100 text-[13.5px] font-semibold transition-all active:scale-[0.98] disabled:opacity-60">
           <svg id="stickerFavoriteToggleIcon" class="w-5 h-5 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <polygon stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
           </svg>
