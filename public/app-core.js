@@ -6551,7 +6551,12 @@ async function submitMediaComposerSend(event) {
   }
 }
 
-// membangun grid album 2x2 bergaya whatsapp dengan lencana +N pada item keempat
+// state pelacak item media aktif pada galeri album layar penuh
+let activeAlbumViewerItems = [];
+let activeAlbumViewerIndex = 0;
+let activeAlbumViewerSummary = '';
+
+// membangun grid album ringkas di dalam gelembung chat dengan lencana +N
 function buildChatAlbumGridHtml(msg, senderName, senderAvatar, timeLabel) {
   const items = Array.isArray(msg.mediaItems) ? msg.mediaItems.filter((it) => it?.url) : [];
   if (items.length === 0) return '';
@@ -6573,15 +6578,15 @@ function buildChatAlbumGridHtml(msg, senderName, senderAvatar, timeLabel) {
       : `<img src="${escapeHtmlString(posterSrc)}" alt="Media" decoding="async" class="w-full h-full object-cover" />`;
 
     const videoBadge = isVideo && !showPlusOverlay
-      ? '<span class="absolute inset-0 bg-black/25 flex items-center justify-center"><span class="w-9 h-9 rounded-full bg-black/65 border border-white/25 text-white flex items-center justify-center"><svg class="w-4 h-4 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></span>'
+      ? '<span class="absolute inset-0 bg-black/25 flex items-center justify-center"><span class="w-8 h-8 rounded-full bg-black/65 border border-white/25 text-white flex items-center justify-center"><svg class="w-3.5 h-3.5 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></span>'
       : '';
 
     const plusOverlay = showPlusOverlay
-      ? `<span class="absolute inset-0 bg-black/60 backdrop-blur-[1px] flex items-center justify-center font-heading-modern text-2xl font-extrabold text-white">+${extraCount}</span>`
+      ? `<span class="absolute inset-0 bg-black/60 backdrop-blur-[1px] flex items-center justify-center font-heading-modern text-xl font-extrabold text-white">+${extraCount}</span>`
       : '';
 
     return `
-      <div class="relative ${isFullWidthFirst ? 'col-span-2 aspect-[16/10]' : 'aspect-square'} overflow-hidden bg-slate-900">
+      <div class="relative ${isFullWidthFirst ? 'col-span-2 aspect-[2/1]' : 'aspect-square'} overflow-hidden bg-slate-900">
         ${imgMarkup}
         ${videoBadge}
         ${plusOverlay}
@@ -6590,13 +6595,13 @@ function buildChatAlbumGridHtml(msg, senderName, senderAvatar, timeLabel) {
   }).join('');
 
   return `
-    <div data-album-msg-id="${escapeHtmlString(msg.id)}" onclick="openChatAlbumViewer(this.dataset.albumMsgId, event)" class="grid ${gridColsClass} gap-1 w-[236px] sm:w-[268px] rounded-[13px] overflow-hidden cursor-pointer select-none">
+    <div data-album-msg-id="${escapeHtmlString(msg.id)}" onclick="openChatAlbumViewer(this.dataset.albumMsgId, event)" class="grid ${gridColsClass} gap-0.5 w-[186px] sm:w-[210px] rounded-[12px] overflow-hidden cursor-pointer select-none">
       ${tilesHtml}
     </div>
   `;
 }
 
-// membuka tampilan galeri penuh berisi seluruh foto dan video dari pesan album
+// membuka galeri album layar penuh tanpa caption di atas dan berpindah lewat scroll vertikal
 function openChatAlbumViewer(messageId, clickEvent) {
   if (clickEvent) clickEvent.stopPropagation();
   if (!messageId) return;
@@ -6616,8 +6621,6 @@ function openChatAlbumViewer(messageId, clickEvent) {
     ? Boolean(foundMsg.fromMe)
     : foundMsg.userId === currentGoogleUserId;
   const senderLabel = isMine ? 'Anda' : (foundMsg.name || foundMsg.senderName || 'Member');
-  const senderAvatar = foundMsg.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(senderLabel)}&background=0f172a&color=10b981`;
-  const timeLabel = formatWibTimeOnly(foundMsg.timestamp);
 
   const photoCount = items.filter((i) => i.type !== 'video').length;
   const videoCount = items.filter((i) => i.type === 'video').length;
@@ -6625,47 +6628,107 @@ function openChatAlbumViewer(messageId, clickEvent) {
   if (photoCount > 0) parts.push(`${photoCount} foto`);
   if (videoCount > 0) parts.push(`${videoCount} video`);
 
+  activeAlbumViewerItems = items;
+  activeAlbumViewerIndex = 0;
+  activeAlbumViewerSummary = parts.join(' • ') || `${items.length} media`;
+
   if (getEl('albumViewerSenderTitle')) getEl('albumViewerSenderTitle').textContent = senderLabel;
-  if (getEl('albumViewerSubtitle')) getEl('albumViewerSubtitle').textContent = parts.join(' • ') || `${items.length} media`;
+  if (getEl('albumViewerSubtitle')) {
+    getEl('albumViewerSubtitle').textContent = `1/${items.length} • ${activeAlbumViewerSummary}`;
+  }
 
   const listEl = getEl('albumViewerListContainer');
   if (listEl) {
-    const captionCard = foundMsg.text
-      ? `<div class="rounded-2xl bg-slate-900/90 border border-slate-800 px-4 py-3 text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-wrap break-words">${formatTextWithAppleEmojis(foundMsg.text)}</div>`
-      : '';
-
-    const mediaCards = items.map((item) => {
+    listEl.innerHTML = items.map((item, idx) => {
       const isVideo = item.type === 'video';
       const posterSrc = isVideo
         ? (String(item.posterUrl || '').trim() || videoPosterMemoryMap.get(item.url) || '')
-        : item.url;
-      const mediaThumbHtml = isVideo && !posterSrc
-        ? `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-video-poster-src="${escapeHtmlString(item.url)}" alt="Video" decoding="async" class="w-full max-h-[62vh] min-h-[220px] object-cover block opacity-0 transition-opacity duration-200" />`
-        : `<img src="${escapeHtmlString(posterSrc)}" alt="Media" decoding="async" class="w-full max-h-[62vh] object-contain bg-black block" />`;
-
-      const playIconOverlay = isVideo
-        ? '<span class="absolute inset-0 bg-black/25 flex items-center justify-center"><span class="w-14 h-14 rounded-full bg-black/65 backdrop-blur-md border border-white/25 text-white flex items-center justify-center shadow-xl"><svg class="w-6 h-6 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></span>'
         : '';
 
+      const mediaMarkup = isVideo
+        ? `<video data-album-slide-video="${idx}" src="${escapeHtmlString(item.url)}" ${posterSrc ? `poster="${escapeHtmlString(posterSrc)}"` : ''} controls playsinline preload="metadata" onplay="window.XuCoreMusic?.pauseForExternalMedia?.()" class="w-full h-full object-contain bg-black"></video>`
+        : `<img src="${escapeHtmlString(item.url)}" alt="Foto ${idx + 1}" decoding="async" class="w-full h-full object-contain select-none" />`;
+
       return `
-        <div data-media-type="${isVideo ? 'video' : 'image'}" data-media-url="${escapeHtmlString(item.url)}" data-sender-name="${escapeHtmlString(senderLabel)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox(this.dataset.mediaType, this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800/90 cursor-pointer shadow-lg">
-          ${mediaThumbHtml}
-          ${playIconOverlay}
+        <div data-album-slide="${idx}" class="relative w-full h-full shrink-0 snap-start snap-always flex items-center justify-center bg-black overflow-hidden">
+          ${mediaMarkup}
         </div>
       `;
     }).join('');
 
-    listEl.innerHTML = `${captionCard}${mediaCards}`;
-    hydrateMissingVideoPosters(listEl);
+    listEl.scrollTop = 0;
   }
 
   toggleModalVisibility('chatAlbumViewerModal', true);
 }
 
-// menutup modal galeri album multi-media
+// memperbarui indikator nomor foto aktif dan menjeda video lama saat di-scroll vertikal
+function handleAlbumViewerScroll() {
+  const listEl = getEl('albumViewerListContainer');
+  if (!listEl || activeAlbumViewerItems.length === 0) return;
+
+  const slideHeight = listEl.clientHeight || window.innerHeight || 1;
+  const nextIndex = Math.max(
+    0,
+    Math.min(activeAlbumViewerItems.length - 1, Math.round(listEl.scrollTop / slideHeight))
+  );
+
+  if (nextIndex === activeAlbumViewerIndex) return;
+  activeAlbumViewerIndex = nextIndex;
+
+  if (getEl('albumViewerSubtitle')) {
+    getEl('albumViewerSubtitle').textContent = `${nextIndex + 1}/${activeAlbumViewerItems.length} • ${activeAlbumViewerSummary}`;
+  }
+
+  listEl.querySelectorAll('video[data-album-slide-video]').forEach((vidEl) => {
+    const vidIndex = Number(vidEl.getAttribute('data-album-slide-video'));
+    if (vidIndex !== nextIndex && !vidEl.paused) {
+      vidEl.pause();
+    }
+  });
+}
+
+// mengunduh foto atau video yang sedang aktif tampil di layar penuh album
+async function downloadActiveAlbumMedia() {
+  const currentItem = activeAlbumViewerItems[activeAlbumViewerIndex];
+  if (!currentItem?.url) return;
+
+  const btn = getEl('albumViewerDownloadBtn');
+  if (btn) btn.disabled = true;
+
+  try {
+    const response = await fetch(currentItem.url);
+    if (!response.ok) throw new Error('Gagal mengunduh media.');
+    const blob = await response.blob();
+    const ext = currentItem.type === 'video' ? 'mp4' : 'jpg';
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = `xucore-album-${Date.now()}.${ext}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+    showCyberToast('Tersimpan', 'Media berhasil diunduh ke perangkat.', 'success');
+  } catch {
+    window.open(currentItem.url, '_blank', 'noopener');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// menutup galeri album layar penuh dan menghentikan pemutaran video aktif
 function closeChatAlbumViewer() {
+  const listEl = getEl('albumViewerListContainer');
+  if (listEl) {
+    listEl.querySelectorAll('video').forEach((vidEl) => {
+      try { vidEl.pause(); } catch {}
+    });
+    listEl.innerHTML = '';
+  }
+  activeAlbumViewerItems = [];
+  activeAlbumViewerIndex = 0;
   toggleModalVisibility('chatAlbumViewerModal', false);
-  if (getEl('albumViewerListContainer')) getEl('albumViewerListContainer').innerHTML = '';
 }
 
 // laci sidebar daftar anggota komunitas dengan badge segi-enam bersinar
@@ -7966,7 +8029,7 @@ function renderChatHomeView(forceRender = false) {
   }
 }
 
-// merender linimasa chat bot whatsapp dengan sudut gelembung melengkung dan album tergabung
+// merender linimasa chat bot whatsapp dengan consecutive grouping gaya whatsapp
 function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = false) {
   const viewport = getEl('communityMessagesContainer');
   if (!viewport || activeChatRoomType !== 'wa') return;
@@ -8010,18 +8073,38 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
     return;
   }
 
-  let prevSenderKey = '';
-  viewport.innerHTML = msgs.map((msg) => {
+  let lastDayLabel = '';
+  let previousSenderKey = '';
+  const blocks = [];
+
+  for (const msg of msgs) {
+    const dayLabel = getCommunityDayDividerLabel(msg.timestamp);
+    if (dayLabel !== lastDayLabel) {
+      lastDayLabel = dayLabel;
+      previousSenderKey = '';
+      blocks.push(`
+        <div class="flex justify-center my-2.5">
+          <span class="px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[10px] font-mono-code font-semibold text-slate-400 shadow-sm">${escapeHtmlString(dayLabel)}</span>
+        </div>
+      `);
+    }
+
+    const msgType = String(msg.type || 'text').toLowerCase();
+    if (msgType === 'welcome' || msg.isWelcome) {
+      previousSenderKey = '';
+    }
+
     const isMine = Boolean(msg.fromMe);
     const senderName = msg.senderName || (isMine ? 'Bot WA' : 'User WA');
     const senderAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(senderName)}&background=${isMine ? '064e3b' : '0f172a'}&color=6ee7b7`;
     const timeLabel = formatWibTimeOnly(msg.timestamp);
     const currentSenderKey = `${isMine ? 'me' : 'other'}:${senderName}`;
-    const isGrouped = currentSenderKey === prevSenderKey;
-    prevSenderKey = currentSenderKey;
+    const isConsecutiveSameUser = Boolean(previousSenderKey && previousSenderKey === currentSenderKey);
+    previousSenderKey = currentSenderKey;
 
-    const msgType = String(msg.type || 'text').toLowerCase();
-    const isMediaBubble = (msgType === 'image' || msgType === 'video') && Boolean(msg.mediaUrl) || (msgType === 'album' && Array.isArray(msg.mediaItems) && msg.mediaItems.length > 0);
+    const isMediaBubble =
+      ((msgType === 'image' || msgType === 'video') && Boolean(msg.mediaUrl)) ||
+      (msgType === 'album' && Array.isArray(msg.mediaItems) && msg.mediaItems.length > 0);
     const emojiMeta = msgType === 'text' ? analyzeEmojiOnlyMessage(msg.text || '') : { isEmojiOnly: false, count: 0, emojis: [] };
     const isSingleEmojiOnly = emojiMeta.isEmojiOnly && emojiMeta.count === 1;
     let bodyContentHtml = '';
@@ -8084,7 +8167,9 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
     }
 
     const isTransparentBubble = msgType === 'sticker' || isSingleEmojiOnly;
-    const cornerCls = isMine ? 'rounded-[18px] rounded-tr-[6px]' : 'rounded-[18px] rounded-tl-[6px]';
+    const cornerCls = isConsecutiveSameUser
+      ? 'rounded-[18px]'
+      : (isMine ? 'rounded-[18px] rounded-tr-[6px]' : 'rounded-[18px] rounded-tl-[6px]');
     const paddingCls = isMediaBubble ? 'p-1.5' : 'px-3 py-1.5';
     const bubbleClass = isTransparentBubble
       ? `bg-transparent p-0 flex flex-col ${isMine ? 'items-end' : 'items-start'}`
@@ -8095,17 +8180,18 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
       ? `mt-1 px-2 py-0.5 rounded-full text-[9px] font-mono-code ${isMine ? 'bg-emerald-500/20 border border-emerald-500/35 text-slate-200' : 'bg-slate-900/90 border border-slate-800 text-slate-400'}`
       : `text-[9px] font-mono-code text-slate-400 text-right mt-1 ${isMediaBubble || msgType === 'sticker' ? 'px-1.5 pb-0.5' : ''}`;
 
-    return `
-      <div class="flex ${isMine ? 'justify-end' : 'justify-start'} ${isGrouped ? 'mt-0.5' : 'mt-2.5'}">
+    blocks.push(`
+      <div class="flex ${isMine ? 'justify-end' : 'justify-start'} ${isConsecutiveSameUser ? 'mt-0.5' : 'mt-2.5'}">
         <div class="max-w-[78%] sm:max-w-[65%] w-fit text-xs ${bubbleClass}">
-          ${!isGrouped ? `<p class="text-[10px] font-bold mb-1 ${isMine ? 'text-emerald-300 text-right' : 'text-sky-300'} ${isMediaBubble || isTransparentBubble ? 'px-1.5 pt-0.5' : ''}">${escapeHtmlString(senderName)}</p>` : ''}
+          ${!isConsecutiveSameUser ? `<p class="text-[10px] font-bold mb-1 ${isMine ? 'text-emerald-300 text-right' : 'text-sky-300'} ${isMediaBubble || isTransparentBubble ? 'px-1.5 pt-0.5' : ''}">${escapeHtmlString(senderName)}</p>` : ''}
           ${bodyContentHtml}
           <p class="${timeRowClass}">${escapeHtmlString(timeLabel)}</p>
         </div>
       </div>
-    `;
-  }).join('');
+    `);
+  }
 
+  viewport.innerHTML = blocks.join('');
   hydrateMissingVideoPosters(viewport);
   attachRoomMediaScrollSettlers(viewport, shouldScrollBottom);
 
@@ -8114,7 +8200,7 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
   }
 }
 
-// merender linimasa pesan komunitas dan dm dengan gelembung melengkung halus dan album multi-media
+// merender linimasa pesan komunitas dan dm dengan consecutive grouping gaya whatsapp
 function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender = false) {
   const viewport = getEl('communityMessagesContainer');
   if (!viewport) return;
@@ -8336,9 +8422,9 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
     const reactionBadgeHtml = activeChatRoomType === 'community' ? buildMessageReactionBadgesHtml(msg) : '';
     const isTransparentCard = msg.type === 'sticker' || isSingleEmojiOnly;
     const hasBubbleReaction = Boolean(reactionBadgeHtml && !isTransparentCard);
-    const cornerRadius = isMine
-      ? `rounded-[18px] ${isConsecutiveSameUser ? 'rounded-tr-[10px]' : 'rounded-tr-[6px]'}`
-      : `rounded-[18px] ${isConsecutiveSameUser ? 'rounded-tl-[10px]' : 'rounded-tl-[6px]'}`;
+    const cornerRadius = isConsecutiveSameUser
+      ? 'rounded-[18px]'
+      : (isMine ? 'rounded-[18px] rounded-tr-[6px]' : 'rounded-[18px] rounded-tl-[6px]');
     const padClass = isMediaCard
       ? `p-1.5 ${hasBubbleReaction ? 'pb-2.5' : ''}`
       : `px-3 pt-1.5 ${hasBubbleReaction ? 'pb-2.5' : 'pb-1.5'}`;

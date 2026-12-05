@@ -1103,21 +1103,26 @@
     </div>
   </div>
 
-  <!-- modal galeri album multi-media saat gelembung album diketuk -->
-  <div id="chatAlbumViewerModal" class="fixed inset-0 z-[54] hidden flex-col bg-[#070b14]">
-    <div class="shrink-0 flex items-center justify-between gap-2 px-3.5 sm:px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 bg-slate-950/90 border-b border-slate-800/90 backdrop-blur-xl">
-      <div class="flex items-center gap-3 min-w-0">
-        <button type="button" onclick="closeChatAlbumViewer()" aria-label="Kembali" class="w-9 h-9 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 hover:text-white flex items-center justify-center shrink-0 transition-all active:scale-90">
+  <!-- modal galeri album layar penuh dengan scroll vertikal antar foto dan video -->
+  <div id="chatAlbumViewerModal" class="fixed inset-0 z-[54] hidden bg-black overflow-hidden">
+    <div class="pointer-events-none absolute top-0 left-0 right-0 z-20 flex items-center justify-between gap-2 px-3.5 sm:px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-5 bg-gradient-to-b from-black/85 via-black/45 to-transparent">
+      <div class="pointer-events-auto flex items-center gap-3 min-w-0">
+        <button type="button" onclick="closeChatAlbumViewer()" aria-label="Kembali" class="w-9 h-9 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 flex items-center justify-center shrink-0 transition-all active:scale-90" style="color:#ffffff;">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/></svg>
         </button>
-        <div class="min-w-0">
-          <p id="albumViewerSenderTitle" class="text-sm font-bold text-white truncate">Anda</p>
-          <p id="albumViewerSubtitle" class="text-[11px] font-mono-code text-slate-400">0 media</p>
+        <div class="min-w-0 drop-shadow">
+          <p id="albumViewerSenderTitle" class="text-sm font-bold truncate" style="color:#ffffff;">Anda</p>
+          <p id="albumViewerSubtitle" class="text-[11px] font-mono-code" style="color:#d4d4d8;">1/1 • 1 foto</p>
         </div>
       </div>
+
+      <button id="albumViewerDownloadBtn" type="button" onclick="downloadActiveAlbumMedia()" aria-label="Simpan Media" class="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 text-xs font-semibold shrink-0 transition-all active:scale-95 disabled:opacity-50" style="color:#ffffff;">
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span>Simpan</span>
+      </button>
     </div>
 
-    <div id="albumViewerListContainer" class="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-4 space-y-3 max-w-2xl w-full mx-auto"></div>
+    <div id="albumViewerListContainer" onscroll="handleAlbumViewerScroll()" class="w-full h-full overflow-y-auto snap-y snap-mandatory overscroll-contain bg-black"></div>
   </div>
 
   <!-- --- modal pratinjau video & foto layar penuh dengan profil pengirim & tombol simpan --- -->
