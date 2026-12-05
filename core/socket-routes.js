@@ -113,6 +113,7 @@ import {
   getRealtimeTrafficSnapshot,
   isBotSubscriptionExpired,
   markLiveInboxChatRead,
+  recordLiveInboxMessage,
   recordRealtimeActivityHit,
   resetAllUsersLimit,
   resolveTargetWhatsappJid,
@@ -125,7 +126,7 @@ import {
   syncSessionStateToSocket,
   updateBotWhatsappProfile,
   emitAdminRuntimeError,
-  emitTerminalLog,
+  emitTerminalLog
 } from './session-manager.js';
 import {
   PACKAGE_CATALOG,
@@ -1582,16 +1583,18 @@ export function registerHttpRoutes(app) {
     }
   });
 
-  // Unggah foto atau video lampiran room chat ke supabase storage
+  // mengunggah foto, video, atau pesan suara lampiran chat ke supabase storage
   app.post('/api/chat/media/upload', requireAuthenticatedUserApi, async (request, response) => {
     try {
-      const mediaType = request.body?.mediaType === 'video' ? 'video' : 'image';
-      const maxBytes = mediaType === 'video' ? 14 * 1024 * 1024 : 6 * 1024 * 1024;
+      const rawType = String(request.body?.mediaType || 'image').toLowerCase();
+      const mediaType = rawType === 'video' ? 'video' : (rawType === 'audio' ? 'audio' : 'image');
+      const folderMap = { video: 'chat-videos', audio: 'chat-audio', image: 'chat-images' };
+      const limitMap = { video: 14 * 1024 * 1024, audio: 8 * 1024 * 1024, image: 6 * 1024 * 1024 };
       const uploaded = await uploadMediaToSupabaseStorage({
-        folder: mediaType === 'video' ? 'chat-videos' : 'chat-images',
+        folder: folderMap[mediaType],
         ownerId: request.sessionUser.googleId,
         dataUrl: request.body?.dataUrl,
-        maxBytes
+        maxBytes: limitMap[mediaType]
       });
       return response.status(200).json({ isSuccess: true, mediaType, url: uploaded.url });
     } catch (err) {
@@ -2021,7 +2024,7 @@ export function registerSocketHandlers(io, coreModules) {
       }
     });
 
-    // Kirim pesan dm beserta posterUrl video ke sesama user akun xu core
+    // mengirim pesan dm beserta dukungan album multi-media dan voice note
     clientSocket.on('dm:send', (payload) => {
       try {
         const peerUserId = String(payload?.peerUserId || '').trim();
@@ -2037,6 +2040,7 @@ export function registerSocketHandlers(io, coreModules) {
           text: payload?.text || '',
           mediaUrl: payload?.mediaUrl || '',
           posterUrl: payload?.posterUrl || '',
+          mediaItems: Array.isArray(payload?.mediaItems) ? payload.mediaItems : [],
           replyTo: payload?.replyTo || null
         });
 
@@ -2050,6 +2054,7 @@ export function registerSocketHandlers(io, coreModules) {
         clientSocket.emit('community:error', { errorMessage: dmSendErr.message || 'Gagal mengirim pesan DM.' });
       }
     });
+
 
     // Hapus pesan dm secara real-time untuk kedua peserta
     clientSocket.on('dm:delete', (payload) => {
@@ -2079,7 +2084,7 @@ export function registerSocketHandlers(io, coreModules) {
       }
     });
 
-    // Kirim pesan komunitas beserta sinkronisasi otomatis bila ada pin lama yang terlepas
+    // mengirim pesan komunitas termasuk album multi-media dan voice note
     clientSocket.on('community:message:send', (payload) => {
       try {
         const latestProfile = getOrSyncUserProfile(sessionUser, isAdmin);
@@ -2094,6 +2099,7 @@ export function registerSocketHandlers(io, coreModules) {
           text: payload?.text || '',
           mediaUrl: payload?.mediaUrl || '',
           posterUrl: payload?.posterUrl || '',
+          mediaItems: Array.isArray(payload?.mediaItems) ? payload.mediaItems : [],
           replyTo: payload?.replyTo || null
         });
 
@@ -2553,10 +2559,10 @@ export function registerSocketHandlers(io, coreModules) {
       }
     });
 
-    // membalas pesan whatsapp dari browser dengan dukungan teks, foto, video, dan stiker
+    // membalas pesan whatsapp termasuk kirim album multi-media sebagai satu entri inbox
     clientSocket.on('inbox:reply', async (payload) => {
       const targetJid = String(payload?.chatJid || '').trim();
-      const mediaType = ['text', 'image', 'video', 'sticker', 'audio', 'document'].includes(
+      const mediaType = ['text', 'image', 'video', 'sticker', 'audio', 'album', 'document'].includes(
         String(payload?.type || 'text').toLowerCase()
       )
         ? String(payload.type).toLowerCase()
@@ -2564,11 +2570,56 @@ export function registerSocketHandlers(io, coreModules) {
       const text = String(payload?.message || payload?.text || '').trim();
       const mediaUrl = String(payload?.mediaUrl || '').trim();
       const posterUrl = String(payload?.posterUrl || '').trim();
+      const mediaItems = Array.isArray(payload?.mediaItems) ? payload.mediaItems.filter((it) => it?.url) : [];
 
       if (!targetJid) {
         clientSocket.emit('inbox:reply:result', { isSuccess: false, errorMessage: 'Tujuan WhatsApp wajib diisi.' });
         return;
       }
+
+      const resolveLocalBase64 = (rawUrl) => {
+        if (!String(rawUrl || '').startsWith('/api/uploads/')) return '';
+        const parts = rawUrl.replace(/^\/api\/uploads\//, '').split('/');
+        if (parts.length !== 3) return '';
+        const localPath = resolveLocalUploadFilePath(parts[0], parts[1], parts[2]);
+        return localPath && fs.existsSync(localPath) ? fs.readFileSync(localPath).toString('base64') : '';
+      };
+
+      if (mediaType === 'album' && mediaItems.length > 0) {
+        let lastResult = { isSuccess: false, errorMessage: 'Gagal mengirim album ke WhatsApp.' };
+        for (let idx = 0; idx < mediaItems.length; idx += 1) {
+          const item = mediaItems[idx];
+          lastResult = await sendDirectWhatsAppMessage(io, authenticatedGoogleId, {
+            targetJid,
+            mediaType: item.type === 'video' ? 'video' : 'image',
+            message: idx === 0 ? text : '',
+            caption: idx === 0 ? text : '',
+            mediaUrl: item.url,
+            mediaBase64: resolveLocalBase64(item.url),
+            posterUrl: item.posterUrl || '',
+            skipInboxRecord: true,
+            sourceRoute: '/api/whatsapp/live-inbox'
+          });
+        }
+        if (lastResult.isSuccess) {
+          const botDb = readBotDatabase(authenticatedGoogleId);
+          recordLiveInboxMessage(io, authenticatedGoogleId, {
+            chatJid: targetJid,
+            chatName: global.db?.metadata?.[targetJid]?.subject || global.db?.users?.[targetJid]?.name || targetJid.split('@')[0],
+            senderName: botDb?.settings?.botName || 'Bot',
+            fromMe: true,
+            type: 'album',
+            text,
+            mediaUrl: mediaItems[0].url,
+            posterUrl: mediaItems[0].posterUrl || '',
+            mediaItems,
+            timestamp: Date.now()
+          });
+        }
+        clientSocket.emit('inbox:reply:result', lastResult);
+        return;
+      }
+
       if (mediaType === 'text' && !text) {
         clientSocket.emit('inbox:reply:result', { isSuccess: false, errorMessage: 'Isi pesan wajib diisi.' });
         return;
@@ -2578,25 +2629,15 @@ export function registerSocketHandlers(io, coreModules) {
         return;
       }
 
-      let mediaBase64 = '';
-      if (mediaUrl.startsWith('/api/uploads/')) {
-        const parts = mediaUrl.replace(/^\/api\/uploads\//, '').split('/');
-        if (parts.length === 3) {
-          const localPath = resolveLocalUploadFilePath(parts[0], parts[1], parts[2]);
-          if (localPath && fs.existsSync(localPath)) {
-            mediaBase64 = fs.readFileSync(localPath).toString('base64');
-          }
-        }
-      }
-
       const result = await sendDirectWhatsAppMessage(io, authenticatedGoogleId, {
         targetJid,
         mediaType,
         message: text,
         caption: text,
         mediaUrl,
-        mediaBase64,
+        mediaBase64: resolveLocalBase64(mediaUrl),
         posterUrl,
+        ptt: mediaType === 'audio' ? true : Boolean(payload?.ptt),
         fileName: payload?.fileName || '',
         mimetype: payload?.mimetype || '',
         sourceRoute: '/api/whatsapp/live-inbox'

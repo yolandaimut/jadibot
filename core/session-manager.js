@@ -145,7 +145,7 @@ export function getRealtimeTrafficSnapshot() {
   };
 }
 
-// merekam semua jenis pesan teks maupun media ke cache live inbox dengan batas 24 jam
+// merekam semua tipe pesan termasuk album multi-media ke cache live inbox 24 jam
 export function recordLiveInboxMessage(io, googleUserId, {
   chatJid = '',
   chatName = '',
@@ -155,19 +155,27 @@ export function recordLiveInboxMessage(io, googleUserId, {
   text = '',
   mediaUrl = '',
   posterUrl = '',
+  mediaItems = [],
   fileName = '',
   mimetype = '',
   timestamp = Date.now()
 } = {}) {
   const cleanJid = String(chatJid || '').trim();
-  const normalizedType = ['text', 'image', 'video', 'sticker', 'audio', 'document', 'location', 'contact'].includes(
+  const normalizedType = ['text', 'image', 'video', 'sticker', 'audio', 'album', 'document', 'location', 'contact'].includes(
     String(type || 'text').toLowerCase()
   )
     ? String(type).toLowerCase()
     : 'text';
   const cleanText = String(text || '').trim().slice(0, 1000);
-  const cleanMediaUrl = String(mediaUrl || '').trim().slice(0, 500);
-  const cleanPosterUrl = String(posterUrl || '').trim().slice(0, 500);
+  const cleanMediaItems = Array.isArray(mediaItems)
+    ? mediaItems.filter((it) => it?.url).slice(0, 12).map((it) => ({
+        type: it.type === 'video' ? 'video' : 'image',
+        url: String(it.url).trim().slice(0, 500),
+        posterUrl: String(it.posterUrl || '').trim().slice(0, 500)
+      }))
+    : [];
+  const cleanMediaUrl = String(mediaUrl || cleanMediaItems[0]?.url || '').trim().slice(0, 500);
+  const cleanPosterUrl = String(posterUrl || cleanMediaItems[0]?.posterUrl || '').trim().slice(0, 500);
   const cleanFileName = String(fileName || '').trim().slice(0, 160);
   const cleanMime = String(mimetype || '').trim().slice(0, 100);
 
@@ -198,7 +206,8 @@ export function recordLiveInboxMessage(io, googleUserId, {
     image: '[Foto]',
     video: '[Video]',
     sticker: '[Stiker]',
-    audio: '[Audio]',
+    audio: '[Pesan Suara]',
+    album: `[Album • ${cleanMediaItems.length} Media]`,
     document: cleanFileName ? `[Dokumen] ${cleanFileName}` : '[Dokumen]',
     location: '[Lokasi]',
     contact: '[Kontak]'
@@ -213,6 +222,7 @@ export function recordLiveInboxMessage(io, googleUserId, {
     text: cleanText,
     mediaUrl: cleanMediaUrl,
     posterUrl: cleanPosterUrl,
+    mediaItems: cleanMediaItems,
     fileName: cleanFileName,
     mimetype: cleanMime,
     timestamp: Number(timestamp || Date.now())
@@ -900,23 +910,26 @@ export async function sendDirectWhatsAppMessage(io, googleUserId, payload = {}) 
     messageContent.mentions = mentionsList;
   }
 
+  // blok akhir pengiriman pada sendDirectWhatsAppMessage dengan opsi lewati duplikasi log album
   try {
     const sentMsg = await client.sendMessage(targetJid, messageContent);
     recordRealtimeActivityHit('POST', payload.sourceRoute || '/api/whatsapp/direct-send');
     const shortTarget = targetJid.split('@')[0];
-    recordLiveInboxMessage(io, googleUserId, {
-      chatJid: targetJid,
-      chatName: global.db?.metadata?.[targetJid]?.subject || global.db?.users?.[targetJid]?.name || shortTarget,
-      senderName: botDatabase?.settings?.botName || 'Bot',
-      fromMe: true,
-      type: mediaType,
-      text: formattedCaption,
-      mediaUrl: String(payload.mediaUrl || '').trim(),
-      posterUrl: String(payload.posterUrl || '').trim(),
-      fileName: String(payload.fileName || '').trim(),
-      mimetype: String(payload.mimetype || '').trim(),
-      timestamp: Date.now()
-    });
+    if (!payload.skipInboxRecord) {
+      recordLiveInboxMessage(io, googleUserId, {
+        chatJid: targetJid,
+        chatName: global.db?.metadata?.[targetJid]?.subject || global.db?.users?.[targetJid]?.name || shortTarget,
+        senderName: botDatabase?.settings?.botName || 'Bot',
+        fromMe: true,
+        type: mediaType,
+        text: formattedCaption,
+        mediaUrl: String(payload.mediaUrl || '').trim(),
+        posterUrl: String(payload.posterUrl || '').trim(),
+        fileName: String(payload.fileName || '').trim(),
+        mimetype: String(payload.mimetype || '').trim(),
+        timestamp: Date.now()
+      });
+    }
     emitLog(
       googleUserId,
       'SUCCESS',
@@ -927,6 +940,7 @@ export async function sendDirectWhatsAppMessage(io, googleUserId, payload = {}) 
     emitLog(googleUserId, 'ERROR', `Gagal mengirim pesan [${mediaType.toUpperCase()}] ke [${targetJid.split('@')[0]}]: ${sendError.message}`);
     return { isSuccess: false, errorMessage: sendError.message || 'Gagal mengirim pesan.' };
   }
+
 }
 
 // cari socket whatsapp aktif dengan prioritas milik user lalu admin

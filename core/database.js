@@ -623,18 +623,22 @@ export function createAutoWelcomeIfFirstVisit(userProfile) {
   return welcomeEntry;
 }
 
-// Kumpulkan seluruh url media dan poster termasuk yang tertaut pada kutipan balasan
+// mengumpulkan seluruh url media termasuk dari array album dan kutipan balasan
 function extractMessageMediaUrls(messageObj) {
   if (!messageObj || typeof messageObj !== 'object') return [];
+  const albumUrls = Array.isArray(messageObj.mediaItems)
+    ? messageObj.mediaItems.flatMap((it) => [it?.url, it?.posterUrl])
+    : [];
   return [
     messageObj.mediaUrl,
     messageObj.posterUrl,
     messageObj.replyTo?.mediaUrl,
-    messageObj.replyTo?.posterUrl
+    messageObj.replyTo?.posterUrl,
+    ...albumUrls
   ].filter(Boolean);
 }
 
-// menyimpan pesan komunitas baru beserta daftar pembaca awal
+// menyimpan pesan komunitas baru termasuk album multi-media dan pesan suara
 export function appendCommunityChatMessage({
   userId = '',
   name = 'Member',
@@ -646,24 +650,36 @@ export function appendCommunityChatMessage({
   text = '',
   mediaUrl = '',
   posterUrl = '',
+  mediaItems = [],
   replyTo = null
 } = {}) {
   const cleanUserId = String(userId || '').trim();
   if (!cleanUserId) return null;
 
-  const allowedTypes = ['text', 'image', 'video', 'sticker', 'announcement'];
+  const allowedTypes = ['text', 'image', 'video', 'sticker', 'audio', 'album', 'announcement'];
   const normalizedType = allowedTypes.includes(String(type || 'text').toLowerCase())
     ? String(type).toLowerCase()
     : 'text';
 
   const cleanText = String(text || '').trim().slice(0, 600);
-  const cleanMediaUrl = String(mediaUrl || '').trim().slice(0, 500);
-  const cleanPosterUrl = String(posterUrl || '').trim().slice(0, 500);
+  const cleanMediaItems = Array.isArray(mediaItems)
+    ? mediaItems
+        .filter((it) => it && String(it.url || '').trim())
+        .slice(0, 12)
+        .map((it) => ({
+          type: String(it.type || 'image').toLowerCase() === 'video' ? 'video' : 'image',
+          url: String(it.url).trim().slice(0, 500),
+          posterUrl: String(it.posterUrl || '').trim().slice(0, 500)
+        }))
+    : [];
+  const cleanMediaUrl = String(mediaUrl || cleanMediaItems[0]?.url || '').trim().slice(0, 500);
+  const cleanPosterUrl = String(posterUrl || cleanMediaItems[0]?.posterUrl || '').trim().slice(0, 500);
 
   if ((normalizedType === 'text' || normalizedType === 'announcement') && !cleanText) return null;
-  if (normalizedType !== 'text' && normalizedType !== 'announcement' && !cleanMediaUrl) return null;
+  if (normalizedType === 'album' && cleanMediaItems.length === 0) return null;
+  if (normalizedType !== 'text' && normalizedType !== 'announcement' && normalizedType !== 'album' && !cleanMediaUrl) return null;
 
-  const allowedReplyTypes = ['text', 'image', 'video', 'sticker', 'audio', 'document', 'announcement', 'welcome'];
+  const allowedReplyTypes = ['text', 'image', 'video', 'sticker', 'audio', 'album', 'document', 'announcement', 'welcome'];
   const rawReplyType = String(replyTo?.type || 'text').trim().toLowerCase();
   const cleanReplyTo = replyTo && typeof replyTo === 'object' && String(replyTo.id || '').trim()
     ? {
@@ -692,6 +708,7 @@ export function appendCommunityChatMessage({
     text: cleanText,
     mediaUrl: cleanMediaUrl,
     posterUrl: cleanPosterUrl,
+    mediaItems: cleanMediaItems,
     replyTo: cleanReplyTo,
     reactions: [],
     viewedBy: [cleanUserId],
@@ -723,6 +740,129 @@ export function appendCommunityChatMessage({
     pinsChanged: pinPruneResult.changed,
     pinnedMessages: pinPruneResult.pins
   };
+}
+
+// menyimpan pesan dm baru termasuk album multi-media dan pesan suara
+export function appendDmMessage({
+  fromUserId = '',
+  toUserId = '',
+  senderProfile = null,
+  isAdmin = false,
+  type = 'text',
+  text = '',
+  mediaUrl = '',
+  posterUrl = '',
+  mediaItems = [],
+  replyTo = null
+} = {}) {
+  const roomKey = buildDmRoomKey(fromUserId, toUserId);
+  if (!roomKey) return null;
+
+  const allowedTypes = ['text', 'image', 'video', 'sticker', 'audio', 'album'];
+  const normalizedType = allowedTypes.includes(String(type || 'text').toLowerCase())
+    ? String(type).toLowerCase()
+    : 'text';
+  const cleanText = String(text || '').trim().slice(0, 600);
+  const cleanMediaItems = Array.isArray(mediaItems)
+    ? mediaItems
+        .filter((it) => it && String(it.url || '').trim())
+        .slice(0, 12)
+        .map((it) => ({
+          type: String(it.type || 'image').toLowerCase() === 'video' ? 'video' : 'image',
+          url: String(it.url).trim().slice(0, 500),
+          posterUrl: String(it.posterUrl || '').trim().slice(0, 500)
+        }))
+    : [];
+  const cleanMediaUrl = String(mediaUrl || cleanMediaItems[0]?.url || '').trim().slice(0, 500);
+  const cleanPosterUrl = String(posterUrl || cleanMediaItems[0]?.posterUrl || '').trim().slice(0, 500);
+
+  if (normalizedType === 'text' && !cleanText) return null;
+  if (normalizedType === 'album' && cleanMediaItems.length === 0) return null;
+  if (normalizedType !== 'text' && normalizedType !== 'album' && !cleanMediaUrl) return null;
+
+  const allowedReplyTypes = ['text', 'image', 'video', 'sticker', 'audio', 'album', 'document'];
+  const rawReplyType = String(replyTo?.type || 'text').trim().toLowerCase();
+  const cleanReplyTo = replyTo && typeof replyTo === 'object' && String(replyTo.id || '').trim()
+    ? {
+        id: String(replyTo.id).trim().slice(0, 80),
+        userId: String(replyTo.userId || '').trim().slice(0, 80),
+        name: String(replyTo.name || 'Member').trim().slice(0, 48),
+        type: allowedReplyTypes.includes(rawReplyType) ? rawReplyType : 'text',
+        mediaUrl: String(replyTo.mediaUrl || '').trim().slice(0, 500),
+        posterUrl: String(replyTo.posterUrl || '').trim().slice(0, 500),
+        text: String(replyTo.text || '[Pesan]').trim().slice(0, 140) || '[Pesan]'
+      }
+    : null;
+
+  const masterDb = readMasterDatabaseFile();
+  masterDb.directMessages = masterDb.directMessages && typeof masterDb.directMessages === 'object'
+    ? masterDb.directMessages
+    : {};
+
+  const cleanFromId = String(fromUserId).trim();
+  const cleanToId = String(toUserId).trim();
+
+  const existingRoom = masterDb.directMessages[roomKey] || {
+    roomKey,
+    participants: [cleanFromId, cleanToId],
+    unreadBy: {},
+    hiddenBy: {},
+    clearedAtBy: {},
+    messages: [],
+    updatedAt: Date.now()
+  };
+
+  const dmEntry = {
+    id: `dm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    roomKey,
+    userId: cleanFromId,
+    toUserId: cleanToId,
+    name: String(senderProfile?.displayName || senderProfile?.fullName || 'Member').trim().slice(0, 48),
+    handle: String(senderProfile?.handle || '').trim().slice(0, 32),
+    avatarUrl: String(senderProfile?.avatarUrl || '').trim().slice(0, 450),
+    role: isAdmin || String(senderProfile?.role || '').toUpperCase() === 'DEVELOPER' ? 'DEVELOPER' : 'MEMBER',
+    isAdmin: Boolean(isAdmin),
+    type: normalizedType,
+    text: cleanText,
+    mediaUrl: cleanMediaUrl,
+    posterUrl: cleanPosterUrl,
+    mediaItems: cleanMediaItems,
+    replyTo: cleanReplyTo,
+    reactions: [],
+    timestamp: Date.now()
+  };
+
+  const unreadBy = { ...(existingRoom.unreadBy || {}) };
+  unreadBy[cleanToId] = Number(unreadBy[cleanToId] || 0) + 1;
+  unreadBy[cleanFromId] = 0;
+
+  const hiddenBy = { ...(existingRoom.hiddenBy || {}), [cleanFromId]: false, [cleanToId]: false };
+
+  const combinedDmMessages = [...(Array.isArray(existingRoom.messages) ? existingRoom.messages : []), dmEntry];
+  const dmOverflowCount = combinedDmMessages.length - 80;
+  const trimmedDmUrls = [];
+
+  if (dmOverflowCount > 0) {
+    for (const droppedDm of combinedDmMessages.slice(0, dmOverflowCount)) {
+      trimmedDmUrls.push(...extractMessageMediaUrls(droppedDm));
+    }
+  }
+
+  masterDb.directMessages[roomKey] = {
+    ...existingRoom,
+    participants: [cleanFromId, cleanToId],
+    unreadBy,
+    hiddenBy,
+    messages: combinedDmMessages.slice(-80),
+    updatedAt: dmEntry.timestamp
+  };
+
+  if (trimmedDmUrls.length > 0) {
+    enqueuePendingMediaDeletion(trimmedDmUrls, MEDIA_DELETE_GRACE_PERIOD_MS, masterDb);
+  }
+
+  writeMasterDatabaseFileAtomic(masterDb);
+  return { roomKey, item: dmEntry };
 }
 
 // mencatat daftar user unik yang telah melihat pesan komunitas
@@ -1330,116 +1470,6 @@ export function getDmRoomMessages(userIdA, userIdB) {
   const clearedAtMs = Number(roomData?.clearedAtBy?.[String(userIdA || '').trim()] || 0);
   const messages = Array.isArray(roomData?.messages) ? roomData.messages : [];
   return messages.filter((msg) => Number(msg?.timestamp || 0) > clearedAtMs).slice(-80);
-}
-
-// Simpan pesan dm baru, tampilkan kembali ruang tersembunyi, dan antrekan media lama
-export function appendDmMessage({
-  fromUserId = '',
-  toUserId = '',
-  senderProfile = null,
-  isAdmin = false,
-  type = 'text',
-  text = '',
-  mediaUrl = '',
-  posterUrl = '',
-  replyTo = null
-} = {}) {
-  const roomKey = buildDmRoomKey(fromUserId, toUserId);
-  if (!roomKey) return null;
-
-  const allowedTypes = ['text', 'image', 'video', 'sticker'];
-  const normalizedType = allowedTypes.includes(String(type || 'text').toLowerCase())
-    ? String(type).toLowerCase()
-    : 'text';
-  const cleanText = String(text || '').trim().slice(0, 600);
-  const cleanMediaUrl = String(mediaUrl || '').trim().slice(0, 500);
-  const cleanPosterUrl = String(posterUrl || '').trim().slice(0, 500);
-
-  if (normalizedType === 'text' && !cleanText) return null;
-  if (normalizedType !== 'text' && !cleanMediaUrl) return null;
-
-  const allowedReplyTypes = ['text', 'image', 'video', 'sticker', 'audio', 'document'];
-  const rawReplyType = String(replyTo?.type || 'text').trim().toLowerCase();
-  const cleanReplyTo = replyTo && typeof replyTo === 'object' && String(replyTo.id || '').trim()
-    ? {
-        id: String(replyTo.id).trim().slice(0, 80),
-        userId: String(replyTo.userId || '').trim().slice(0, 80),
-        name: String(replyTo.name || 'Member').trim().slice(0, 48),
-        type: allowedReplyTypes.includes(rawReplyType) ? rawReplyType : 'text',
-        mediaUrl: String(replyTo.mediaUrl || '').trim().slice(0, 500),
-        posterUrl: String(replyTo.posterUrl || '').trim().slice(0, 500),
-        text: String(replyTo.text || '[Pesan]').trim().slice(0, 140) || '[Pesan]'
-      }
-    : null;
-
-  const masterDb = readMasterDatabaseFile();
-  masterDb.directMessages = masterDb.directMessages && typeof masterDb.directMessages === 'object'
-    ? masterDb.directMessages
-    : {};
-
-  const cleanFromId = String(fromUserId).trim();
-  const cleanToId = String(toUserId).trim();
-
-  const existingRoom = masterDb.directMessages[roomKey] || {
-    roomKey,
-    participants: [cleanFromId, cleanToId],
-    unreadBy: {},
-    hiddenBy: {},
-    clearedAtBy: {},
-    messages: [],
-    updatedAt: Date.now()
-  };
-
-  const dmEntry = {
-    id: `dm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    roomKey,
-    userId: cleanFromId,
-    toUserId: cleanToId,
-    name: String(senderProfile?.displayName || senderProfile?.fullName || 'Member').trim().slice(0, 48),
-    handle: String(senderProfile?.handle || '').trim().slice(0, 32),
-    avatarUrl: String(senderProfile?.avatarUrl || '').trim().slice(0, 450),
-    role: isAdmin || String(senderProfile?.role || '').toUpperCase() === 'DEVELOPER' ? 'DEVELOPER' : 'MEMBER',
-    isAdmin: Boolean(isAdmin),
-    type: normalizedType,
-    text: cleanText,
-    mediaUrl: cleanMediaUrl,
-    posterUrl: cleanPosterUrl,
-    replyTo: cleanReplyTo,
-    reactions: [],
-    timestamp: Date.now()
-  };
-
-  const unreadBy = { ...(existingRoom.unreadBy || {}) };
-  unreadBy[cleanToId] = Number(unreadBy[cleanToId] || 0) + 1;
-  unreadBy[cleanFromId] = 0;
-
-  const hiddenBy = { ...(existingRoom.hiddenBy || {}), [cleanFromId]: false, [cleanToId]: false };
-
-  const combinedDmMessages = [...(Array.isArray(existingRoom.messages) ? existingRoom.messages : []), dmEntry];
-  const dmOverflowCount = combinedDmMessages.length - 80;
-  const trimmedDmUrls = [];
-
-  if (dmOverflowCount > 0) {
-    for (const droppedDm of combinedDmMessages.slice(0, dmOverflowCount)) {
-      trimmedDmUrls.push(...extractMessageMediaUrls(droppedDm));
-    }
-  }
-
-  masterDb.directMessages[roomKey] = {
-    ...existingRoom,
-    participants: [cleanFromId, cleanToId],
-    unreadBy,
-    hiddenBy,
-    messages: combinedDmMessages.slice(-80),
-    updatedAt: dmEntry.timestamp
-  };
-
-  if (trimmedDmUrls.length > 0) {
-    enqueuePendingMediaDeletion(trimmedDmUrls, MEDIA_DELETE_GRACE_PERIOD_MS, masterDb);
-  }
-
-  writeMasterDatabaseFileAtomic(masterDb);
-  return { roomKey, item: dmEntry };
 }
 
 // Tandai ruang dm sebagai sudah dibaca oleh user
