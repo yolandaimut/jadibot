@@ -2622,12 +2622,33 @@ async function measureServerPingLatency() {
   }
 }
 
-// memantau status sinkronisasi vault dan memperbarui ulang otomatis jika masih syncing
-async function refreshAdminVaultStatus() {
+// variabel pengendali tunggal agar polling status vault tidak bertumpuk
+let vaultStatusPollTimer = null;
+let isVaultStatusFetching = false;
+let vaultStatusPollAttempts = 0;
+let lastVaultStatusFetchAtMs = 0;
+
+// mengambil status sinkronisasi supabase vault khusus admin tanpa spam request
+async function refreshAdminVaultStatus(isManualPoll = false) {
   const wrapEl = getEl('adminVaultStatusWrap');
   const labelEl = getEl('adminVaultStatusLabel');
   const dotEl = getEl('adminVaultStatusDot');
   if (!isCurrentUserAdmin || !wrapEl) return;
+
+  const nowMs = Date.now();
+  if (isVaultStatusFetching) return;
+  if (!isManualPoll && nowMs - lastVaultStatusFetchAtMs < 2500) return;
+
+  if (!isManualPoll) {
+    vaultStatusPollAttempts = 0;
+  }
+  if (vaultStatusPollTimer) {
+    clearTimeout(vaultStatusPollTimer);
+    vaultStatusPollTimer = null;
+  }
+
+  isVaultStatusFetching = true;
+  lastVaultStatusFetchAtMs = nowMs;
 
   try {
     const res = await fetch('/api/admin/vault/status', { credentials: 'same-origin' });
@@ -2636,7 +2657,12 @@ async function refreshAdminVaultStatus() {
 
     const vault = data.vault;
     wrapEl.classList.remove('hidden');
-    const lastTs = Math.max(Number(vault.lastDbSyncAt || 0), Number(vault.lastSessionsSyncAt || 0), Number(vault.lastPluginsSyncAt || 0));
+    const lastTs = Math.max(
+      Number(vault.lastDbSyncAt || 0),
+      Number(vault.lastSessionsSyncAt || 0),
+      Number(vault.lastPluginsSyncAt || 0)
+    );
+
     if (labelEl) {
       labelEl.textContent = vault.isSyncing
         ? 'Vault: Syncing...'
@@ -2645,14 +2671,24 @@ async function refreshAdminVaultStatus() {
     if (dotEl) {
       dotEl.className = vault.lastError
         ? 'w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0'
-        : (vault.isSyncing ? 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping shrink-0' : 'w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0');
+        : (vault.isSyncing
+          ? 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping shrink-0'
+          : 'w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0');
     }
 
-    if (vault.isSyncing) {
-      setTimeout(refreshAdminVaultStatus, 2500);
+    if (vault.isSyncing && vaultStatusPollAttempts < 6) {
+      vaultStatusPollAttempts += 1;
+      vaultStatusPollTimer = setTimeout(() => {
+        vaultStatusPollTimer = null;
+        refreshAdminVaultStatus(true);
+      }, 4000);
+    } else {
+      vaultStatusPollAttempts = 0;
     }
   } catch {
     // abaikan error sementara saat memeriksa status vault
+  } finally {
+    isVaultStatusFetching = false;
   }
 }
 
@@ -2775,15 +2811,13 @@ function updateAiPersonaBadgesUI(isEnabled) {
   }
 }
 
-// perbarui statistik dashboard tanpa menimpa teks paket bersih pada tab profil
+// memperbarui statistik dashboard tanpa menimpa waktu koneksi aktif bot
 function renderDatabaseStatistics(databaseObject, globalStatsObject, trafficSeriesArg) {
   if (databaseObject) {
     lastKnownDatabaseSnapshot = databaseObject;
     animateMetricCounter('statMessagesReceived', databaseObject.totalMessagesReceived || 0);
     animateMetricCounter('statMessagesSent', databaseObject.totalMessagesSent || 0);
     animateMetricCounter('statUniqueUsers', Array.isArray(databaseObject.uniqueUsers) ? databaseObject.uniqueUsers.length : 0);
-
-    if (databaseObject.startTime) botStartTimeMs = databaseObject.startTime;
 
     const resolvedSub = databaseObject.subscription
       ? { ...databaseObject.subscription }
@@ -3530,11 +3564,12 @@ function resetAuthenticationPanelsUI() {
   if (getEl('pairingCodeValue')) getEl('pairingCodeValue').textContent = '----';
 }
 
-// perbarui tampilan status koneksi dan simpan jid bot aktif untuk isolasi grup
+// memperbarui status koneksi ui dan menyinkronkan waktu awal uptime bot
 function updateConnectionUIState(statusState, profileObject, isAutoReconnect = false) {
   const badge = getEl('connectionStatusBadge');
   if (!badge) return;
 
+  const wasConnectedBefore = currentConnectionStatus === 'CONNECTED';
   const normalizedStatus = String(statusState || 'disconnected').toLowerCase();
   currentConnectionStatus = normalizedStatus === 'connected' || normalizedStatus === 'online'
     ? 'CONNECTED'
@@ -3554,6 +3589,12 @@ function updateConnectionUIState(statusState, profileObject, isAutoReconnect = f
     autoReconnectNotice?.classList.add('hidden');
     authBox?.classList.add('hidden');
     resetAuthenticationPanelsUI();
+
+    if (profileObject?.connectedAt) {
+      botStartTimeMs = Number(profileObject.connectedAt);
+    } else if (!wasConnectedBefore) {
+      botStartTimeMs = Date.now();
+    }
 
     if (profileObject) {
       const cleanBotNum = String(profileObject.number || '').replace(/\D/g, '');
@@ -3586,6 +3627,7 @@ function updateConnectionUIState(statusState, profileObject, isAutoReconnect = f
     authBox?.classList.remove('hidden');
   }
 
+  updateBotUptimeDisplayNow();
   evaluateOnboardingProgress();
 }
 
