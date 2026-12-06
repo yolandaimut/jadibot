@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dashboard — Xu Core</title>
   <script>
-    // --- terapkan tema monokrom tersimpan sebelum splash dan konten dirender ---
+    // terapkan tema monokrom tersimpan sebelum splash dan konten dirender
     (function () {
       var saved = null;
       try { saved = localStorage.getItem('xucore_theme_pref'); } catch (err) {}
@@ -24,13 +24,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <style>
+  /* variabel warna dasar tema gelap monokrom */
   :root,
   :root[data-theme="dark"] {
     --bg-page: #09090b;
     --bg-ambient: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 255, 255, 0.045), transparent 70%);
     --bg-header: rgba(9, 9, 11, 0.86);
-    --bg-subbar: #101013;
-    --bg-card: #111114;
+    --bg-subbar: rgba(16, 16, 19, 0.92);
+    --bg-card: rgba(17, 17, 20, 0.88);
     --bg-card-elevated: #16161a;
     --bg-input: #0c0c0f;
     --bg-hover: #1c1c21;
@@ -56,12 +57,13 @@
     --focus-ring: 0 0 0 3px rgba(255, 255, 255, 0.12);
   }
 
+  /* variabel warna dasar tema terang monokrom */
   :root[data-theme="light"] {
     --bg-page: #f6f6f7;
     --bg-ambient: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(9, 9, 11, 0.03), transparent 70%);
     --bg-header: rgba(246, 246, 247, 0.88);
-    --bg-subbar: #ffffff;
-    --bg-card: #ffffff;
+    --bg-subbar: rgba(255, 255, 255, 0.94);
+    --bg-card: rgba(255, 255, 255, 0.92);
     --bg-card-elevated: #fafafa;
     --bg-input: #f4f4f5;
     --bg-hover: #ebebee;
@@ -87,6 +89,7 @@
     --focus-ring: 0 0 0 3px rgba(9, 9, 11, 0.08);
   }
 
+  /* transisi pergantian tema layar penuh */
   ::view-transition-new(root),
   ::view-transition-old(root) {
     animation: none;
@@ -108,11 +111,78 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* --- latar bersih tanpa pola grid cyber --- */
+  /* lapisan latar belakang kosmik monokrom dan kanvas partikel meteor */
   .bg-animated-cyber-grid {
     background-color: var(--bg-page);
-    background-image: var(--bg-ambient);
-    background-repeat: no-repeat;
+    position: relative;
+  }
+
+  .xu-cosmic-bg-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    contain: strict;
+    background-color: var(--bg-page);
+  }
+
+  .xu-cosmic-photo {
+    position: absolute;
+    inset: -4%;
+    width: 108%;
+    height: 108%;
+    background-image: url('https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1600&q=70');
+    background-size: cover;
+    background-position: center;
+    filter: grayscale(100%) contrast(1.18) brightness(0.32);
+    opacity: 0.42;
+    transform: translate3d(0, 0, 0) scale(1.03);
+    animation: xuCosmicDrift 48s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+
+  :root[data-theme="light"] .xu-cosmic-photo {
+    filter: grayscale(100%) invert(100%) contrast(1.08) brightness(1.12);
+    opacity: 0.14;
+  }
+
+  .xu-cosmic-vignette {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 85% 55% at 50% -10%, rgba(255, 255, 255, 0.065), transparent 68%),
+      radial-gradient(circle at 50% 50%, transparent 35%, rgba(9, 9, 11, 0.88) 100%);
+  }
+
+  :root[data-theme="light"] .xu-cosmic-vignette {
+    background:
+      radial-gradient(ellipse 85% 55% at 50% -10%, rgba(9, 9, 11, 0.04), transparent 68%),
+      radial-gradient(circle at 50% 50%, rgba(246, 246, 247, 0.28) 25%, rgba(246, 246, 247, 0.92) 100%);
+  }
+
+  .xu-cosmic-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    will-change: contents;
+  }
+
+  @keyframes xuCosmicDrift {
+    0% { transform: translate3d(-1.2%, -0.8%, 0) scale(1.03); }
+    100% { transform: translate3d(1.2%, 0.8%, 0) scale(1.07); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .xu-cosmic-photo { animation: none; }
+  }
+
+  main,
+  #dashboardHomeFooter {
+    position: relative;
+    z-index: 1;
   }
 
   .font-heading-modern {
@@ -135,7 +205,7 @@
     max-width: 100%;
   }
 
-  /* --- rapikan ikon logo header agar tidak terkesan ramai/berputar --- */
+  /* ikon logo header statis bersih */
   header .group\/icon > span {
     display: none !important;
   }
@@ -144,6 +214,7 @@
     filter: none !important;
   }
 
+  /* animasi toast, modal, dan skeleton shimmer */
   @keyframes toastProgressDrain {
     from { transform: scaleX(1); }
     to { transform: scaleX(0); }
@@ -175,19 +246,20 @@
   .modal-panel-enter {
     animation: modalScaleFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
-
-  /* --- kartu permukaan monokrom berlapis yang tegas --- */
-  .saas-glass-card {
-    background: var(--bg-card) !important;
-    border-color: var(--border-subtle) !important;
-    box-shadow: var(--card-shadow) !important;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  .xu-shimmer-block {
+    background: linear-gradient(90deg, rgba(39, 39, 42, 0.5) 25%, rgba(63, 63, 70, 0.45) 50%, rgba(39, 39, 42, 0.5) 75%);
+    background-size: 200% 100%;
+    animation: xuSkeletonShimmer 1.5s ease-in-out infinite;
+  }
+  :root[data-theme="light"] .xu-shimmer-block {
+    background: linear-gradient(90deg, rgba(228, 228, 231, 0.75) 25%, rgba(244, 244, 245, 0.95) 50%, rgba(228, 228, 231, 0.75) 75%);
+    background-size: 200% 100%;
+  }
+  .xu-content-reveal {
+    animation: xuContentFadeUp 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
-  .saas-glass-card:hover {
-    border-color: var(--border-strong);
-  }
-
+  /* warna aksen monokrom utama */
   .accent-bg {
     background-color: var(--accent-main);
     color: var(--accent-ink);
@@ -208,7 +280,7 @@
     box-shadow: 0 2px 10px -2px var(--accent-glow);
   }
 
-  /* --- input, textarea, select konsisten dan nyaman --- */
+  /* fokus input, textarea, dan select */
   main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
   main textarea:focus,
   main select:focus,
@@ -229,7 +301,7 @@
     color: var(--ink-secondary);
   }
 
-  /* --- header & sub-bar status --- */
+  /* header utama dan strip status sesi menempel rapat */
   .header-shell {
     min-height: 54px;
     background-color: var(--bg-header);
@@ -289,19 +361,24 @@
   }
 
   .account-info-flush-bar {
+    margin-top: 0 !important;
     background-color: var(--bg-subbar) !important;
     border-color: var(--border-subtle) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
 
-  /* --- jarak bawah konten saat footer disembunyikan di non-home --- */
+  /* jarak bawah konten padat tanpa whitespace berlebih */
   main.xu-main-no-footer {
-    padding-bottom: calc(5rem + env(safe-area-inset-bottom)) !important;
+    padding-bottom: calc(4.35rem + env(safe-area-inset-bottom)) !important;
   }
 
-  /* --- footer khusus halaman home --- */
+  /* footer khusus tab home menempel rapat di atas navigasi bawah */
   #dashboardHomeFooter {
     background-color: var(--bg-subbar);
     border-top: 1px solid var(--border-subtle);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
   #dashboardHomeFooter a,
   #dashboardHomeFooter button {
@@ -313,7 +390,7 @@
     color: var(--ink-primary);
   }
 
-  /* --- navigasi dock bawah --- */
+  /* navigasi dock bawah bersudut tegas modern */
   .bottom-nav-wrap {
     position: fixed;
     left: 0;
@@ -323,12 +400,13 @@
     pointer-events: none;
     display: flex;
     justify-content: center;
-    padding: 0 0.65rem max(0.45rem, env(safe-area-inset-bottom));
+    padding: 0 0.5rem max(0.35rem, env(safe-area-inset-bottom));
   }
 
   .bottom-nav-dock {
     background-color: var(--bnav-bg);
     border: 1px solid var(--bnav-border);
+    border-radius: 12px !important;
     box-shadow: var(--bnav-shadow);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
@@ -401,7 +479,7 @@
     font-weight: 700;
   }
 
-  /* --- saklar ios switch --- */
+  /* saklar switch gaya ios */
   .ios-switch {
     position: relative;
     display: inline-flex;
@@ -438,7 +516,7 @@
     transform: translateX(18px);
   }
 
-  /* --- penyatuan palet netral obsidian di mode gelap (hilangkan belang biru-slate) --- */
+  /* penyatuan palet obsidian mode gelap */
   :root[data-theme="dark"] [class*="bg-[#0a0d14]"],
   :root[data-theme="dark"] [class*="bg-[#0c1018]"],
   :root[data-theme="dark"] [class*="bg-[#0c111d]"],
@@ -472,7 +550,7 @@
     color: var(--ink-muted) !important;
   }
 
-  /* --- penyatuan palet monokrom bersih di mode terang --- */
+  /* penyatuan palet monokrom bersih mode terang */
   :root[data-theme="light"] [class*="bg-[#050810]"],
   :root[data-theme="light"] [class*="bg-[#0a0d14]"],
   :root[data-theme="light"] [class*="bg-[#0c1018]"],
@@ -647,7 +725,20 @@
     background-color: #ffe4e6 !important;
   }
 
-  /* --- pertahankan kontras terminal & editor kode tetap gelap di mode terang --- */
+  /* kartu permukaan monokrom berlapis dengan efek kaca tipis di atas latar kosmik */
+  .saas-glass-card {
+    background: var(--bg-card) !important;
+    border-color: var(--border-subtle) !important;
+    box-shadow: var(--card-shadow) !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  }
+  .saas-glass-card:hover {
+    border-color: var(--border-strong) !important;
+  }
+
+  /* pertahankan kontras terminal dan editor kode tetap gelap di mode terang */
   :root[data-theme="light"] #inspectorTerminalViewport,
   :root[data-theme="light"] #terminalLogOutput,
   :root[data-theme="light"] pre#gwPayloadPreviewCode,
@@ -685,7 +776,7 @@
     color: #7dd3fc !important;
   }
 
-  /* --- isolasi tema gelap untuk overlay musik --- */
+  /* isolasi tema gelap untuk overlay pemutar musik */
   :root[data-theme="light"] #xuCoreMusicRoot {
     --accent-main: #ffffff;
     --accent-hover: #e4e4e7;
@@ -722,7 +813,7 @@
   :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg:hover { background-color: #e4e4e7 !important; }
   :root[data-theme="light"] #xuCoreMusicRoot:not(#_) .accent-bg * { color: #09090b !important; }
 
-  /* mencegah widget melayang musik menutupi kartu di layar mobile */
+  /* mencegah widget musik melayang menutupi kartu di layar mobile */
   @media (max-width: 767px) {
     #xuCoreMusicRoot > .fixed:not(.inset-0),
     #xuCoreMusicRoot > [style*="position: fixed"]:not(.inset-0) {
@@ -735,64 +826,64 @@
     }
   }
 
-    /* gaya badge peran segi-enam dengan garis tepi gradien presisi */
-    .role-hex-badge {
-      position: relative;
-      isolation: isolate;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      padding: 3px 11px;
-      border: none;
-      border-radius: 0;
-      clip-path: polygon(7px 0%, calc(100% - 7px) 0%, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0% 50%);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 9px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      line-height: 1.2;
-      user-select: none;
-    }
-    .role-hex-badge::before {
-      content: '';
-      position: absolute;
-      inset: 1.25px;
-      z-index: -1;
-      clip-path: polygon(6.5px 0%, calc(100% - 6.5px) 0%, 100% 50%, calc(100% - 6.5px) 100%, 6.5px 100%, 0% 50%);
-    }
-    .role-hex-member {
-      background: linear-gradient(135deg, #34d399, #10b981 55%, #06b6d4);
-      color: #6ee7b7;
-    }
-    .role-hex-member::before {
-      background: linear-gradient(135deg, #062920, #07191a);
-    }
-    :root[data-theme="light"] .role-hex-member {
-      background: linear-gradient(135deg, #059669, #10b981 55%, #0891b2);
-      color: #065f46;
-    }
-    :root[data-theme="light"] .role-hex-member::before {
-      background: linear-gradient(135deg, #ecfdf5, #d1fae5);
-    }
-    .role-hex-developer {
-      background: linear-gradient(135deg, #fb7185, #f43f5e 50%, #f59e0b);
-      color: #ffe4e6;
-    }
-    .role-hex-developer::before {
-      background: linear-gradient(135deg, #320b1a, #1d0914);
-    }
-    :root[data-theme="light"] .role-hex-developer {
-      background: linear-gradient(135deg, #e11d48, #f43f5e 55%, #d97706);
-      color: #9f1239;
-    }
-    :root[data-theme="light"] .role-hex-developer::before {
-      background: linear-gradient(135deg, #fff1f2, #ffe4e6);
-    }
-    :root[data-theme="light"] .role-hex-developer .bg-white {
-      background-color: #e11d48 !important;
-    }
+  /* lencana peran segi enam dengan garis tepi gradien */
+  .role-hex-badge {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 3px 11px;
+    border: none;
+    border-radius: 0;
+    clip-path: polygon(7px 0%, calc(100% - 7px) 0%, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0% 50%);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1.2;
+    user-select: none;
+  }
+  .role-hex-badge::before {
+    content: '';
+    position: absolute;
+    inset: 1.25px;
+    z-index: -1;
+    clip-path: polygon(6.5px 0%, calc(100% - 6.5px) 0%, 100% 50%, calc(100% - 6.5px) 100%, 6.5px 100%, 0% 50%);
+  }
+  .role-hex-member {
+    background: linear-gradient(135deg, #34d399, #10b981 55%, #06b6d4);
+    color: #6ee7b7;
+  }
+  .role-hex-member::before {
+    background: linear-gradient(135deg, #062920, #07191a);
+  }
+  :root[data-theme="light"] .role-hex-member {
+    background: linear-gradient(135deg, #059669, #10b981 55%, #0891b2);
+    color: #065f46;
+  }
+  :root[data-theme="light"] .role-hex-member::before {
+    background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+  }
+  .role-hex-developer {
+    background: linear-gradient(135deg, #fb7185, #f43f5e 50%, #f59e0b);
+    color: #ffe4e6;
+  }
+  .role-hex-developer::before {
+    background: linear-gradient(135deg, #320b1a, #1d0914);
+  }
+  :root[data-theme="light"] .role-hex-developer {
+    background: linear-gradient(135deg, #e11d48, #f43f5e 55%, #d97706);
+    color: #9f1239;
+  }
+  :root[data-theme="light"] .role-hex-developer::before {
+    background: linear-gradient(135deg, #fff1f2, #ffe4e6);
+  }
+  :root[data-theme="light"] .role-hex-developer .bg-white {
+    background-color: #e11d48 !important;
+  }
 
   .profile-avatar-ring {
     position: relative;
@@ -801,12 +892,12 @@
     background: var(--border-strong);
   }
 
+  /* pergantian ikon tema dan layar penuh */
   #themeToggleBtn .theme-icon-sun { display: none; }
   #themeToggleBtn .theme-icon-moon { display: block; }
   :root[data-theme="light"] #themeToggleBtn .theme-icon-sun { display: block; }
   :root[data-theme="light"] #themeToggleBtn .theme-icon-moon { display: none; }
 
-  /* mengatur pergantian ikon masuk dan keluar mode layar penuh */
   #fullscreenToggleBtn .fullscreen-icon-exit,
   [data-xu-fullscreen-btn] .fullscreen-icon-exit { display: none !important; }
   #fullscreenToggleBtn .fullscreen-icon-enter,
@@ -821,12 +912,20 @@
   ::-webkit-scrollbar-thumb { background: #52525b; border-radius: 999px; }
   ::-webkit-scrollbar-thumb:hover { background: var(--accent-main); }
 </style>
+
 </head>
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
 
-  <!-- --- navbar utama sticky dengan logo xu core, toggle tema monokrom, lonceng, dan profil --- -->
+  <!-- wadah lapisan latar luar angkasa monokrom dengan partikel dan meteor -->
+  <div id="xuCosmicBgLayer" class="xu-cosmic-bg-layer" aria-hidden="true">
+    <div class="xu-cosmic-photo"></div>
+    <div class="xu-cosmic-vignette"></div>
+    <canvas id="xuCosmicCanvas" class="xu-cosmic-canvas"></canvas>
+  </div>
+
+  <!-- navbar utama sticky dengan logo xu core, toggle tema monokrom, lonceng, dan profil -->
   <header class="header-shell sticky top-0 z-40 flex items-center justify-between gap-2 w-full overflow-visible py-2 backdrop-blur-xl shadow-[0_4px_20px_rgba(0,0,0,0.28)]">
-    <!-- --- grup kiri: logo orbital dan teks animasi xu core --- -->
+    <!-- grup kiri: logo orbital dan teks animasi xu core -->
     <div class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
       <a href="/dashboard" class="flex items-center gap-2 shrink-0 select-none" aria-label="Xu Core">
         <div class="w-8 h-8 rounded-xl bg-slate-900 border accent-border flex items-center justify-center relative overflow-hidden shrink-0 group/icon shadow-sm">
@@ -881,7 +980,7 @@
         </svg>
       </button>
 
-      <!-- --- tombol lonceng pemicu modal pusat pemberitahuan --- -->
+      <!-- tombol lonceng pemicu modal pusat pemberitahuan -->
       <button id="announcementTriggerBtn" type="button" onclick="openAnnouncementCenterModal()" title="Pusat Pemberitahuan & Notifikasi" aria-label="Pusat Pemberitahuan" class="header-action-icon relative bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
@@ -889,14 +988,14 @@
         <span id="announcementUnreadBadge" class="hidden absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[8px] font-mono-code font-bold flex items-center justify-center shadow-[0_0_8px_rgba(244,63,94,0.6)]">0</span>
       </button>
 
-      <!-- --- pemicu dropdown profil dan popover bersih tanpa item duplikat --- -->
+      <!-- pemicu dropdown profil dan popover bersih tanpa item duplikat -->
       <div class="relative flex items-center shrink-0 flex-none">
         <button type="button" onclick="toggleUserDropdownMenu(event)" aria-label="Menu Akun & Profil" class="header-profile-trigger bg-slate-900/90 hover:bg-slate-800 border border-slate-800">
           <img id="navGoogleAvatar" src="https://ui-avatars.com/api/?name=U&background=18181b&color=fff" alt="U" class="w-6 h-6 min-w-[24px] min-h-[24px] aspect-square shrink-0 flex-none rounded-full object-cover border accent-border" />
           <svg class="w-3 h-3 text-slate-400 shrink-0 flex-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
         </button>
 
-        <!-- --- dropdown profil standar kompatibel injeksi server-side navAdminPanelLink --- -->
+        <!-- dropdown profil standar kompatibel injeksi server-side navAdminPanelLink -->
         <div id="userDropdownMenuPopup" class="hidden absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-slate-800 shadow-2xl py-1.5 z-50 text-xs divide-y divide-slate-800/80">
           <button type="button" onclick="openProfileSettingsModal(); toggleUserDropdownMenu();" class="w-full text-left px-3 py-2.5 hover:bg-slate-800/70 transition-colors">
             <div class="flex items-center justify-between gap-2">
@@ -986,7 +1085,7 @@
     </div>
   </header>
 
-  <!-- --- area konten utama menempel 0px tepat di bawah garis header --- -->
+  <!-- area konten utama menempel 0px tepat di bawah garis header -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-0 pb-3">
 
     <!-- skeleton shimmer presisi sesuai tinggi asli strip sesi dan kartu dashboard -->
@@ -1057,7 +1156,7 @@
       </div>
     </section>
 
-    <!-- --- wadah utama aplikasi setelah payload session:ready diterima --- -->
+    <!-- wadah utama aplikasi setelah payload session:ready diterima -->
     <div id="liveApplicationContainer" class="hidden space-y-3.5 sm:space-y-4">
 
       <!-- wadah eksklusif info sesi, onboarding, dan 4 kartu metrik khusus tab dashboard -->
@@ -1191,11 +1290,11 @@
         </section>
       </div>
 
-      <!-- --- tampilan tab dashboard utama --- -->
+      <!-- tampilan tab dashboard utama -->
       <section id="workspaceDashboardView" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-5 space-y-5">
 
-          <!-- --- kartu status koneksi whatsapp, autentikasi qr/pairing, saklar cepat, dan pemeliharaan --- -->
+          <!-- kartu status koneksi whatsapp, autentikasi qr/pairing, saklar cepat, dan pemeliharaan -->
           <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 space-y-4">
             <div class="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3.5">
               <div class="min-w-0">
@@ -1209,7 +1308,26 @@
               </div>
             </div>
 
-            <!-- --- kartu profil bot saat status online dengan mode, ukuran sesi, engine, dan ping --- -->
+            <!-- pemilih tipe mesin bot multifungsi tanpa pairing ulang -->
+            <div id="botEngineSelectorCard" class="rounded-xl bg-slate-950/75 border border-slate-800/90 p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-mono-code font-bold uppercase tracking-wider text-slate-400">Tipe Mesin Bot</span>
+                <span id="botEngineActivePill" class="px-2 py-0.5 rounded-md accent-soft-bg border accent-border accent-text font-mono-code text-[9px] font-bold uppercase">XU BOT</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-slate-900/90 border border-slate-800">
+                <button id="botTypeBtnXu" type="button" onclick="selectBotEngineType('xu_bot')" class="py-1.5 px-2.5 rounded-md text-xs font-bold accent-bg transition-all">
+                  Xu Bot
+                </button>
+                <button id="botTypeBtnPrivate" type="button" onclick="selectBotEngineType('private_bot')" class="py-1.5 px-2.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition-all">
+                  Private Bot
+                </button>
+              </div>
+              <p id="botEngineModeHint" class="text-[10px] text-slate-400 leading-snug">
+                Sesi multifungsi: ganti tipe bot kapan saja tanpa pairing ulang, cukup klik Restart Koneksi.
+              </p>
+            </div>
+
+            <!-- kartu profil bot saat status online dengan mode, ukuran sesi, engine, dan ping -->
             <div id="connectedProfileCard" class="hidden rounded-xl bg-slate-950/80 border border-slate-800/90 p-4">
               <div class="flex items-center gap-3.5">
                 <img id="botProfileAvatar" src="" alt="Avatar Bot" class="w-14 h-14 rounded-full object-cover border-2 accent-border shrink-0" />
@@ -1232,14 +1350,14 @@
               </div>
             </div>
 
-            <!-- --- notifikasi auto-reconnect saat memulihkan sesi volume --- -->
+            <!-- notifikasi auto-reconnect saat memulihkan sesi volume -->
             <div id="autoReconnectNotice" class="hidden rounded-xl bg-slate-950/80 border border-amber-500/30 p-5 text-center space-y-2.5">
               <div class="w-7 h-7 mx-auto rounded-full border-2 border-amber-400 border-t-transparent animate-spin"></div>
               <p class="text-xs font-semibold text-amber-300">Menghubungkan otomatis ke sesi tersimpan...</p>
               <p class="text-[11px] text-slate-400">Jika sesi tidak dapat dihubungkan, tampilan QR &amp; Pairing akan muncul otomatis.</p>
             </div>
 
-            <!-- --- kotak autentikasi qr code dan 8-digit phone pairing --- -->
+            <!-- kotak autentikasi qr code dan 8-digit phone pairing -->
             <div id="authenticationBox" class="space-y-3.5">
               <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-950/90 rounded-xl border border-slate-800">
                 <button id="authTabQrBtn" type="button" onclick="switchAuthMode('qr')" class="py-2 rounded-lg text-xs font-semibold transition-all accent-bg text-slate-950">
@@ -1286,7 +1404,7 @@
               </div>
             </div>
 
-            <!-- --- kontrol cepat switch toggle, pemeliharaan cache, dan quick command tester (online only) --- -->
+            <!-- kontrol cepat switch toggle, pemeliharaan cache, dan quick command tester (online only) -->
             <div id="botConnectedControlsWrapper" class="hidden pt-3 border-t border-slate-800/80 space-y-3">
               <div class="space-y-2">
                 <div class="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800/70">
@@ -1352,7 +1470,7 @@
             </div>
           </div>
 
-          <!-- --- papan peringkat 5 perintah paling populer --- -->
+          <!-- papan peringkat 5 perintah paling populer -->
           <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 space-y-3">
             <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
               <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono-code">Top 5 Perintah Populer</h2>
@@ -1365,10 +1483,10 @@
 
         </div>
 
-        <!-- --- kolom kanan: grafik velocity beramplitudo tinggi, sistem real-time, 7-day traffic & cli terminal --- -->
+        <!-- kolom kanan: grafik velocity beramplitudo tinggi, sistem real-time, 7-day traffic & cli terminal -->
         <div class="lg:col-span-7 flex flex-col gap-5">
 
-          <!-- --- kartu live api & bot traffic velocity (top active endpoints khusus admin) --- -->
+          <!-- kartu live api & bot traffic velocity (top active endpoints khusus admin) -->
           <div class="bg-[#0a0d14]/95 backdrop-blur-xl border border-slate-800/90 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_12px_36px_rgba(0,0,0,0.55)]">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 font-mono-code text-xs font-semibold leading-snug">
@@ -1392,7 +1510,7 @@
                 </div>
               </div>
 
-              <!-- --- wadah canvas grafik request velocity dengan ukuran penuh eksplisit --- -->
+              <!-- wadah canvas grafik request velocity dengan ukuran penuh eksplisit -->
               <div class="relative w-full h-64 sm:h-72">
                 <canvas id="trafficVelocityChart" class="block w-full h-full"></canvas>
               </div>
@@ -1416,7 +1534,7 @@
             </div>
           </div>
 
-          <!-- --- metrik cpu heartbeat & deret waktu trafik 7 hari --- -->
+          <!-- metrik cpu heartbeat & deret waktu trafik 7 hari -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="saas-glass-card border border-slate-800/90 rounded-2xl p-4 relative overflow-hidden">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1449,7 +1567,7 @@
             </div>
           </div>
 
-          <!-- --- terminal cli log real-time --- -->
+          <!-- terminal cli log real-time -->
           <div class="flex-1 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 flex flex-col">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
               <div class="flex items-center gap-1.5 min-w-0">
@@ -1493,10 +1611,85 @@
         </div>
       </section>
 
-      <!-- --- tampilan tab kelola bot: gui, auto-reply builder, ai persona, config lanjutan, export/import json, foto profil, broadcast, scheduler, katalog & user/grup --- -->
+      <!-- tampilan tab kelola bot: gui, auto-reply builder, ai persona, config lanjutan, export/import json, foto profil, broadcast, scheduler, katalog & user/grup -->
       <section id="workspaceManageView" class="hidden grid-cols-1 lg:grid-cols-12 gap-5">
 
-        <!-- --- kartu konfigurasi bot gui, visual auto-reply builder & ai persona --- -->
+        <!-- panel konfigurasi khusus mode private bot berbasis private/config.json -->
+        <div id="privateBotManagePanel" class="hidden lg:col-span-12 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+            <div>
+              <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                Kelola Private Bot (Sesi Multifungsi)
+              </h2>
+              <p class="text-[11px] text-slate-400 mt-0.5">sinkron langsung dengan engine private/client.js dan default private/config.json</p>
+            </div>
+            <button type="button" onclick="triggerSoftRestartSession()" class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold text-[11px] transition-all active:scale-95">
+              Restart Koneksi
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="space-y-1">
+              <label for="privPrefixInput" class="block text-[10px] font-mono-code text-slate-400">prefix perintah</label>
+              <input id="privPrefixInput" type="text" maxlength="5" placeholder="#" class="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono-code text-slate-200 focus:outline-none" />
+            </div>
+            <div class="space-y-1">
+              <label for="privStoreNameInput" class="block text-[10px] font-mono-code text-slate-400">nama store (#list)</label>
+              <input id="privStoreNameInput" type="text" maxlength="40" placeholder="XU STORE" class="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none" />
+            </div>
+            <div class="space-y-1">
+              <label for="privForwardTargetInput" class="block text-[10px] font-mono-code text-slate-400">target forward (opsional)</label>
+              <input id="privForwardTargetInput" type="text" placeholder="628xxx@s.whatsapp.net" class="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono-code text-slate-200 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+              <span class="text-[11px] font-semibold text-slate-200">Self Mode</span>
+              <input id="privSelfCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+              <span class="text-[11px] font-semibold text-slate-200">Status Online</span>
+              <input id="privOnlineCheck" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+              <span class="text-[11px] font-semibold text-slate-200">Anti-Delete</span>
+              <input id="privAntideleteCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+              <span class="text-[11px] font-semibold text-slate-200">Anti-Call</span>
+              <input id="privAnticallCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+              <span class="text-[11px] font-semibold text-slate-200">Auto-Read SW</span>
+              <input id="privAutoreadswCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+              <span class="text-[11px] font-semibold text-slate-200">Auto-React SW</span>
+              <input id="privAutoreactCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+              <span class="text-[11px] font-semibold text-slate-200">Anti-Virtex</span>
+              <input id="privAntivirtexCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+              <span class="text-[11px] font-semibold text-slate-200">Auto-Forward</span>
+              <input id="privForwardCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+            </label>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="privPaymentTextInput" class="block text-[10px] font-mono-code text-slate-400">teks custom payment (perintah payment)</label>
+            <textarea id="privPaymentTextInput" rows="3" placeholder="Kosongkan untuk memakai teks payment bawaan..." class="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none"></textarea>
+          </div>
+
+          <button type="button" onclick="savePrivateBotConfigForm()" class="w-full py-2.5 px-4 rounded-xl accent-bg font-bold text-xs transition-all active:scale-95 accent-shadow">
+            Simpan Pengaturan Private Bot
+          </button>
+        </div>
+
+        <!-- kartu konfigurasi bot gui, visual auto-reply builder & ai persona -->
         <div class="lg:col-span-7 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-6 space-y-5">
           <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-800/80 pb-3.5">
             <div>
@@ -1506,7 +1699,7 @@
               </h2>
               <p class="text-[11px] text-slate-400 mt-0.5">kelola identitas bot, builder auto-reply visual, dan karakter AI</p>
             </div>
-            <!-- --- tombol backup & restore konfigurasi json --- -->
+            <!-- tombol backup & restore konfigurasi json -->
             <div class="flex items-center gap-1.5 shrink-0">
               <input id="configImportJsonInput" onchange="handleImportBotConfigFile(event)" type="file" accept="application/json,.json" class="hidden" />
               <button type="button" onclick="exportBotConfigJson()" title="Export Pengaturan Bot (.json)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-mono-code font-semibold text-slate-200 transition-all active:scale-95">Export JSON</button>
@@ -1542,7 +1735,7 @@
               </div>
             </div>
 
-            <!-- --- visual auto-reply builder dengan sinkronisasi penuh ke format autoReplies --- -->
+            <!-- visual auto-reply builder dengan sinkronisasi penuh ke format autoReplies -->
             <div class="rounded-xl bg-slate-950/75 border border-slate-800/90 p-3.5 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
                 <div class="min-w-0">
@@ -1618,7 +1811,7 @@
               </div>
             </div>
 
-            <!-- --- panel konfigurasi auto-reply ai persona dengan preset template 1-klik --- -->
+            <!-- panel konfigurasi auto-reply ai persona dengan preset template 1-klik -->
             <div class="rounded-xl bg-slate-950/75 border border-slate-800/90 p-3.5 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
                 <div>
@@ -1686,10 +1879,10 @@
           </div>
         </div>
 
-        <!-- --- kolom kanan kelola: broadcast anti-ban & foto profil whatsapp bot --- -->
+        <!-- kolom kanan kelola: broadcast anti-ban & foto profil whatsapp bot -->
         <div class="lg:col-span-5 flex flex-col gap-5">
 
-          <!-- --- kartu broadcast grup anti-spam dengan spintax & preset kecepatan --- -->
+          <!-- kartu broadcast grup anti-spam dengan spintax & preset kecepatan -->
           <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-6 flex flex-col justify-between space-y-4">
             <div class="space-y-4">
               <div class="border-b border-slate-800/80 pb-3.5">
@@ -1745,7 +1938,7 @@
             </button>
           </div>
 
-          <!-- --- kartu foto profil whatsapp bot --- -->
+          <!-- kartu foto profil whatsapp bot -->
           <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 space-y-3.5">
             <div class="flex items-start justify-between gap-2 border-b border-slate-800/80 pb-3">
               <div>
@@ -1782,7 +1975,7 @@
 
         </div>
 
-        <!-- --- kartu editor pesan sistem bot (custom respon bawaan) --- -->
+        <!-- kartu editor pesan sistem bot (custom respon bawaan) -->
         <div class="lg:col-span-7 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-6 space-y-4">
           <div class="flex items-start justify-between gap-2 border-b border-slate-800/80 pb-3.5">
             <div>
@@ -1827,7 +2020,7 @@
           </button>
         </div>
 
-        <!-- --- kartu pengaturan prefix, cooldown, anti-spam, tampilan .menu & limit harian --- -->
+        <!-- kartu pengaturan prefix, cooldown, anti-spam, tampilan .menu & limit harian -->
         <div class="lg:col-span-5 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-6 space-y-4">
           <div class="border-b border-slate-800/80 pb-3.5">
             <h2 class="text-sm font-bold text-white flex items-center gap-2">
@@ -1899,7 +2092,7 @@
           </div>
         </div>
 
-        <!-- --- kartu kirim pesan langsung instan --- -->
+        <!-- kartu kirim pesan langsung instan -->
         <div class="lg:col-span-5 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-6 flex flex-col justify-between space-y-4">
           <div class="space-y-4">
             <div class="flex items-start justify-between gap-2 border-b border-slate-800/80 pb-3.5">
@@ -1950,7 +2143,7 @@
           </button>
         </div>
 
-        <!-- --- kartu pesan terjadwal & reminder otomatis --- -->
+        <!-- kartu pesan terjadwal & reminder otomatis -->
         <div class="lg:col-span-7 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-6 space-y-4">
           <div class="flex items-start justify-between gap-2 border-b border-slate-800/80 pb-3.5">
             <div>
@@ -2022,7 +2215,7 @@
           <div id="scheduledMessagesCardGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[210px] overflow-y-auto pr-1 pt-1 border-t border-slate-800/70"></div>
         </div>
 
-        <!-- --- kartu katalog fitur & toggle kategori per bot --- -->
+        <!-- kartu katalog fitur & toggle kategori per bot -->
         <div class="lg:col-span-12 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-6 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3.5">
             <div>
@@ -2034,7 +2227,7 @@
           <div id="featureCatalogContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[340px] overflow-y-auto pr-1"></div>
         </div>
 
-        <!-- --- kartu manajemen user dengan tombol export csv & premium reseller terpisah dari role --- -->
+        <!-- kartu manajemen user dengan tombol export csv & premium reseller terpisah dari role -->
         <div class="lg:col-span-7 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-6 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3.5">
             <div>
@@ -2080,7 +2273,7 @@
           <div id="managedUsersCardGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-1"></div>
         </div>
 
-        <!-- --- kartu manajemen grup aktif dengan pengaturan grup visual --- -->
+        <!-- kartu manajemen grup aktif dengan pengaturan grup visual -->
         <div class="lg:col-span-5 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-6 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3.5">
             <div>
@@ -2101,10 +2294,10 @@
 
       </section>
 
-      <!-- --- tampilan tab api gateway multi-media, webhook forwarder & webhook delivery logs --- -->
+      <!-- tampilan tab api gateway multi-media, webhook forwarder & webhook delivery logs -->
       <section id="workspaceGatewayView" class="hidden grid-cols-1 lg:grid-cols-12 gap-5">
 
-        <!-- --- kolom kiri: manajemen api key, webhook url & riwayat delivery logs --- -->
+        <!-- kolom kiri: manajemen api key, webhook url & riwayat delivery logs -->
         <div class="lg:col-span-5 space-y-5">
           <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-6 space-y-4">
             <div class="flex items-start justify-between gap-2 border-b border-slate-800/80 pb-3.5">
@@ -2159,7 +2352,7 @@
             </div>
           </div>
 
-          <!-- --- kartu konfigurasi webhook url pesan masuk per user --- -->
+          <!-- kartu konfigurasi webhook url pesan masuk per user -->
           <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-6 space-y-4">
             <div class="border-b border-slate-800/80 pb-3.5">
               <h2 class="text-sm font-bold text-white flex items-center gap-2">
@@ -2191,7 +2384,7 @@
             </div>
           </div>
 
-          <!-- --- kartu webhook delivery logs real-time (15 kiriman terakhir) --- -->
+          <!-- kartu webhook delivery logs real-time (15 kiriman terakhir) -->
           <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 space-y-3">
             <div class="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
               <div class="min-w-0">
@@ -2217,7 +2410,7 @@
           </div>
         </div>
 
-        <!-- --- kolom kanan: form kirim pesan multi-media via whatsapp api gateway --- -->
+        <!-- kolom kanan: form kirim pesan multi-media via whatsapp api gateway -->
         <div class="lg:col-span-7 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-6 space-y-4 flex flex-col justify-between">
           <div class="space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-800/80 pb-3.5">
@@ -2368,7 +2561,7 @@
 
       </section>
 
-      <!-- --- tampilan tab plugin ide khusus admin --- -->
+      <!-- tampilan tab plugin ide khusus admin -->
       <section id="workspaceDeveloperView" class="hidden grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-4 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 flex flex-col justify-between space-y-4">
           <div class="space-y-3">
@@ -2557,47 +2750,48 @@
 
   </main>
 
-<footer id="dashboardHomeFooter" class="w-full mt-auto pb-[calc(4.1rem+env(safe-area-inset-bottom))]">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-3">
-    <div class="flex flex-col md:flex-row md:items-start justify-between gap-6">
-      <div class="space-y-1.5 max-w-sm">
-        <div class="flex items-center gap-2">
-          <span class="font-heading-modern text-sm font-extrabold tracking-tight text-white">Xu Core</span>
-          <span class="px-1.5 py-0.5 rounded-md accent-soft-bg border accent-border font-mono-code text-[9px] font-semibold text-slate-300">PANEL</span>
+  <!-- footer kompak menempel rapat di atas navigasi bawah -->
+  <footer id="dashboardHomeFooter" class="w-full mt-auto pb-[calc(3.65rem+env(safe-area-inset-bottom))]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2.5">
+      <div class="flex flex-col md:flex-row md:items-start justify-between gap-5">
+        <div class="space-y-1.5 max-w-sm">
+          <div class="flex items-center gap-2">
+            <span class="font-heading-modern text-sm font-extrabold tracking-tight text-white">Xu Core</span>
+            <span class="px-1.5 py-0.5 rounded-md accent-soft-bg border accent-border font-mono-code text-[9px] font-semibold text-slate-300">PANEL</span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Kontrol sesi WhatsApp, otomatisasi pesan, AI persona, dan API gateway dalam satu workspace terpadu.
+          </p>
         </div>
-        <p class="text-xs text-slate-400 leading-relaxed">
-          Kontrol sesi WhatsApp, otomatisasi pesan, AI persona, dan API gateway dalam satu workspace terpadu.
-        </p>
+        <div class="flex flex-wrap gap-x-10 gap-y-4 text-xs">
+          <div class="space-y-1.5">
+            <h3 class="text-[10px] font-mono-code font-semibold uppercase tracking-wider text-slate-500">Workspace</h3>
+            <ul class="space-y-1">
+              <li><a href="/chat">Community Chat</a></li>
+              <li><a href="/dokumentasi">Dokumentasi</a></li>
+              <li><a href="/tutorial">Tutorial</a></li>
+              <li><a href="/sewabot">Paket &amp; QRIS</a></li>
+            </ul>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="text-[10px] font-mono-code font-semibold uppercase tracking-wider text-slate-500">Legal &amp; Dukungan</h3>
+            <ul class="space-y-1">
+              <li><a href="/terms-of-service">Terms of Service</a></li>
+              <li><a href="/privacy-policy">Privacy Policy</a></li>
+              <li><button type="button" onclick="openAnnouncementCenterModal()">Info Update</button></li>
+              <li><button type="button" onclick="contactOwnerViaWhatsApp()">Kontak Owner</button></li>
+            </ul>
+          </div>
+        </div>
       </div>
-      <div class="flex flex-wrap gap-x-10 gap-y-4 text-xs">
-        <div class="space-y-1.5">
-          <h3 class="text-[10px] font-mono-code font-semibold uppercase tracking-wider text-slate-500">Workspace</h3>
-          <ul class="space-y-1">
-            <li><a href="/chat">Community Chat</a></li>
-            <li><a href="/dokumentasi">Dokumentasi</a></li>
-            <li><a href="/tutorial">Tutorial</a></li>
-            <li><a href="/sewabot">Paket &amp; QRIS</a></li>
-          </ul>
-        </div>
-        <div class="space-y-1.5">
-          <h3 class="text-[10px] font-mono-code font-semibold uppercase tracking-wider text-slate-500">Legal &amp; Dukungan</h3>
-          <ul class="space-y-1">
-            <li><a href="/terms-of-service">Terms of Service</a></li>
-            <li><a href="/privacy-policy">Privacy Policy</a></li>
-            <li><button type="button" onclick="openAnnouncementCenterModal()">Info Update</button></li>
-            <li><button type="button" onclick="contactOwnerViaWhatsApp()">Kontak Owner</button></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-    <div class="mt-5 pt-3.5 border-t border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-1.5 text-[11px] font-mono-code text-slate-500">
+      <div class="mt-4 pt-3 border-t border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-1.5 text-[11px] font-mono-code text-slate-500">
         <p>&copy; 2026 Xu Core. All rights reserved.</p>
         <p class="text-slate-400">Built with Express.js Node</p>
       </div>
-  </div>
-</footer>
+    </div>
+  </footer>
 
-  <!-- --- modal settings profile & penghapusan akun permanen ala whatsapp --- -->
+  <!-- modal settings profile & penghapusan akun permanen ala whatsapp -->
   <div id="profileSettingsModal" onclick="if (event.target === this) closeProfileSettingsModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4">
     <div class="modal-panel-enter w-full max-w-md rounded-2xl bg-[#0c111d]/98 border border-slate-800 shadow-[0_24px_64px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col max-h-[88vh]">
       <div class="px-5 py-4 border-b border-slate-800/90 flex items-center justify-between gap-3 bg-slate-950/70">
@@ -2611,7 +2805,7 @@
       </div>
 
       <div class="flex-1 overflow-y-auto p-5 space-y-5">
-        <!-- --- bagian pratinjau avatar lingkaran & unggah foto maks 5mb --- -->
+        <!-- bagian pratinjau avatar lingkaran & unggah foto maks 5mb -->
         <div class="flex flex-col items-center text-center gap-3">
           <div class="profile-avatar-ring">
             <img id="profileAvatarPreviewImg" src="https://ui-avatars.com/api/?name=User&background=10b981&color=fff" alt="Foto Profil" class="w-20 h-20 rounded-full object-cover bg-slate-950 border-2 border-slate-950" />
@@ -2634,7 +2828,7 @@
           </div>
         </div>
 
-        <!-- --- form ubah nama akun (maks 20 karakter) & handle komunitas --- -->
+        <!-- form ubah nama akun (maks 20 karakter) & handle komunitas -->
         <div class="space-y-3 text-xs">
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
@@ -2659,7 +2853,7 @@
           </button>
         </div>
 
-        <!-- --- zona bahaya: penutupan akun permanen dengan konfirmasi dinamis confirm fullName --- -->
+        <!-- zona bahaya: penutupan akun permanen dengan konfirmasi dinamis confirm fullName -->
         <div class="rounded-xl bg-rose-950/20 border border-rose-500/35 p-4 space-y-3">
           <div class="space-y-1">
             <p class="text-xs font-bold text-rose-300 flex items-center gap-1.5">
@@ -2684,7 +2878,7 @@
     </div>
   </div>
 
-  <!-- --- modal command palette (ctrl + k) ala vercel & linear --- -->
+  <!-- modal command palette (ctrl + k) ala vercel & linear -->
   <div id="commandPaletteModal" onclick="if (event.target === this) closeCommandPalette()" class="fixed inset-0 z-[60] hidden items-start justify-center bg-black/75 backdrop-blur-md pt-16 sm:pt-24 px-3 sm:px-4">
     <div class="cmd-palette-panel w-full max-w-lg rounded-2xl bg-[#0c1018]/98 border border-slate-800 shadow-[0_24px_64px_rgba(0,0,0,0.85)] overflow-hidden">
       <div class="flex items-center gap-2.5 px-4 py-3 border-b border-slate-800/90">
@@ -2704,7 +2898,7 @@
     </div>
   </div>
 
-  <!-- --- modal pusat pemberitahuan & notifikasi berlatar gelap --- -->
+  <!-- modal pusat pemberitahuan & notifikasi berlatar gelap -->
   <div id="announcementCenterModal" onclick="if (event.target === this) closeAnnouncementCenterModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4">
     <div class="modal-panel-enter w-full max-w-[360px] sm:max-w-md rounded-2xl bg-[#0d111a] border border-slate-800/90 shadow-2xl overflow-hidden flex flex-col max-h-[82vh]">
       <div class="relative px-4 pt-4 pb-2.5 text-center border-b border-slate-800/70">
@@ -2742,7 +2936,7 @@
     </div>
   </div>
 
-  <!-- --- modal redeem kode voucher trial / perpanjangan --- -->
+  <!-- modal redeem kode voucher trial / perpanjangan -->
   <div id="voucherRedeemModal" onclick="if (event.target === this) closeVoucherRedeemModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
     <div class="modal-panel-enter w-full max-w-sm rounded-2xl bg-slate-900/95 border border-slate-800 p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -2763,7 +2957,7 @@
     </div>
   </div>
 
-  <!-- --- modal keamanan akun: ganti kata sandi & reset via otp whatsapp --- -->
+  <!-- modal keamanan akun: ganti kata sandi & reset via otp whatsapp -->
   <div id="accountSecurityModal" onclick="if (event.target === this) closeAccountSecurityModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
     <div class="modal-panel-enter w-full max-w-md rounded-2xl bg-slate-900/95 border border-slate-800 p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -2815,7 +3009,7 @@
     </div>
   </div>
 
-  <!-- --- modal pengaturan grup visual dengan preset template welcome 1-klik --- -->
+  <!-- modal pengaturan grup visual dengan preset template welcome 1-klik -->
   <div id="groupVisualConfigModal" onclick="if (event.target === this) toggleModalVisibility('groupVisualConfigModal', false)" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
     <div class="modal-panel-enter w-full max-w-md rounded-2xl bg-slate-900/95 border border-slate-800 p-5 space-y-4 shadow-2xl text-xs">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -2867,7 +3061,7 @@
     </div>
   </div>
 
-  <!-- --- modal konfirmasi hapus sesi bot --- -->
+  <!-- modal konfirmasi hapus sesi bot -->
   <div id="logoutConfirmModal" onclick="if (event.target === this) closeLogoutConfirmationModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
     <div class="modal-panel-enter w-full max-w-md rounded-2xl bg-slate-900/95 border border-slate-800 p-6 space-y-4 shadow-2xl">
       <h3 class="text-base font-bold text-white">Konfirmasi Hapus Sesi Bot</h3>
@@ -2885,7 +3079,7 @@
     </div>
   </div>
 
-  <!-- --- modal konfirmasi hapus user permanen --- -->
+  <!-- modal konfirmasi hapus user permanen -->
   <div id="deleteUserConfirmModal" onclick="if (event.target === this) closeDeleteUserModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
     <div class="modal-panel-enter w-full max-w-sm rounded-2xl bg-slate-900/95 border border-rose-500/30 p-5 space-y-4 shadow-[0_0_40px_rgba(244,63,94,0.15)]">
       <div class="flex items-start gap-3">
@@ -2913,7 +3107,7 @@
     </div>
   </div>
 
-  <!-- --- modal perpanjang langganan selaras katalog sewabot & qris tako --- -->
+  <!-- modal perpanjang langganan selaras katalog sewabot & qris tako -->
   <div id="renewSubscriptionModal" onclick="if (event.target === this) closeRenewModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
     <div class="modal-panel-enter w-full max-w-md rounded-2xl bg-slate-900/95 border border-slate-800 p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -2952,9 +3146,9 @@
     </div>
   </div>
 
-  <!-- bottom navigation bar ramping 7 menu dengan radius tipis rounded-xl -->
+  <!-- navigasi dock bawah dengan sudut kelengkungan tegas modern -->
   <div class="bottom-nav-wrap">
-    <nav id="bottomWorkspaceNav" aria-label="Navigasi Utama" class="bottom-nav-dock pointer-events-auto w-full max-w-[460px] rounded-2xl px-2 py-1.5 flex items-center justify-between gap-1">
+    <nav id="bottomWorkspaceNav" aria-label="Navigasi Utama" class="bottom-nav-dock pointer-events-auto w-full max-w-[460px] rounded-xl px-1.5 py-1 flex items-center justify-between gap-1">
       <button id="navTabDashboard" type="button" onclick="switchWorkspaceTab('dashboard')" title="Home" data-active="true" class="accent-bg min-h-[44px]">
         <span class="bnav-icon-pill">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
@@ -3007,11 +3201,11 @@
     </nav>
   </div>
 
-  <!-- --- toast notifikasi kompak di bawah header --- -->
+  <!-- toast notifikasi kompak di bawah header -->
   <div id="cyberToastContainer" class="fixed top-14 sm:top-16 right-3 left-3 sm:left-auto sm:w-80 z-50 flex flex-col gap-2 pointer-events-none"></div>
-  <!-- --- konteks halaman untuk inisialisasi kondisional app-core.js --- -->
+  <!-- konteks halaman untuk inisialisasi kondisional app-core.js -->
   <script>
-    // --- konfigurasi identitas halaman aktif sebelum memuat skrip global ---
+    // konfigurasi identitas halaman aktif sebelum memuat skrip global
     window.XU_CORE_PAGE_CONTEXT = {
       page: 'dashboard',
       enableCharts: true,
@@ -3026,7 +3220,7 @@
   <script src="/music-player.js" defer></script>
 
 <script>
-  // --- kontrol tema monokrom, sinkronisasi grafik, dan visibilitas footer khusus tab home ---
+  // kontrol tema monokrom, sinkronisasi grafik, dan visibilitas footer khusus tab home
   (function initDashboardMonochromeAndLayout() {
     'use strict';
 
@@ -3048,6 +3242,7 @@
       }
     }
 
+    // menerapkan kontras warna monokrom pada ketiga grafik dashboard
     function applyThemeToChartInstance(chartInstance, themeName) {
       if (!chartInstance || !chartInstance.canvas) return;
       const canvasId = chartInstance.canvas.id || '';
@@ -3110,12 +3305,14 @@
         });
       } else if (canvasId === 'trafficHistoryChart') {
         if (datasets[0]) {
-          datasets[0].backgroundColor = isLight ? '#059669' : '#10b981';
-          datasets[0].borderColor = isLight ? '#047857' : '#10b981';
+          datasets[0].backgroundColor = isLight ? '#09090b' : '#fafafa';
+          datasets[0].borderColor = isLight ? '#09090b' : '#fafafa';
+          datasets[0].borderRadius = 4;
         }
         if (datasets[1]) {
-          datasets[1].backgroundColor = isLight ? '#0284c7' : '#38bdf8';
-          datasets[1].borderColor = isLight ? '#0369a1' : '#38bdf8';
+          datasets[1].backgroundColor = isLight ? '#71717a' : '#71717a';
+          datasets[1].borderColor = isLight ? '#52525b' : '#a1a1aa';
+          datasets[1].borderRadius = 4;
         }
       }
     }
@@ -3190,7 +3387,7 @@
       });
     }
 
-    // --- tampilkan footer hanya saat tab home aktif dan atur jarak bawah halaman lain ---
+    // tampilkan footer hanya saat tab home aktif dan atur jarak bawah halaman lain
     function syncHomeFooterVisibility() {
       const footerEl = document.getElementById('dashboardHomeFooter');
       const dashViewEl = document.getElementById('workspaceDashboardView');
@@ -3360,12 +3557,12 @@
   })();
 </script>
 
-  <!-- --- sinkronisasi visibilitas kontrol bot online, mode profil, dan label tema --- -->
+  <!-- sinkronisasi visibilitas kontrol bot online, mode profil, dan label tema -->
   <script>
     (function initBotControlsAndProfileNavSync() {
       'use strict';
 
-      // --- tampilkan dan aktifkan tombol kontrol bot hanya saat sesi benar-benar online ---
+      // tampilkan dan aktifkan tombol kontrol bot hanya saat sesi benar-benar online
       function syncBotConnectedControlsState() {
         const controlsWrap = document.getElementById('botConnectedControlsWrapper');
         const profileCard = document.getElementById('connectedProfileCard');
@@ -3381,7 +3578,7 @@
           el.disabled = !isBotConnected;
         });
 
-        // --- sinkronkan teks pill mode bot berdasarkan status switch public mode ---
+        // sinkronkan teks pill mode bot berdasarkan status switch public mode
         const publicBtn = document.getElementById('togglePublicModeBtn');
         const modeLabelEl = document.getElementById('botProfileModeLabel');
         if (publicBtn && modeLabelEl) {
@@ -3390,7 +3587,7 @@
         }
       }
 
-      // --- perbarui teks deskripsi tema pada tab profil terpadu ---
+      // perbarui teks deskripsi tema pada tab profil terpadu
       function syncProfileHubThemeText() {
         const themeLabelEl = document.getElementById('profileHubThemeLabel');
         if (!themeLabelEl) return;
@@ -3425,12 +3622,210 @@
     })();
   </script>
 
-  <!-- --- bootstrap aman inisialisasi modul dashboard --- -->
+  <!-- mesin kanvas partikel debu kosmik lambat dan meteor jatuh halus -->
+  <script>
+    (function initXuCosmicBackgroundEngine() {
+      'use strict';
+
+      if (window._xuCosmicEngineBooted) return;
+      window._xuCosmicEngineBooted = true;
+
+      const canvasEl = document.getElementById('xuCosmicCanvas');
+      if (!canvasEl || !canvasEl.getContext) return;
+
+      const ctx = canvasEl.getContext('2d', { alpha: true });
+      const prefersReducedMotion =
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      let viewportW = 0;
+      let viewportH = 0;
+      let dpr = 1;
+      let particles = [];
+      let meteors = [];
+      let rafId = null;
+      let lastFrameMs = 0;
+      let nextMeteorAtMs = performance.now() + 2200;
+
+      // menentukan palet warna bintang dan meteor sesuai tema aktif
+      function getCosmicPalette() {
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        return {
+          starRgb: isLight ? '24, 24, 27' : '250, 250, 250',
+          meteorHeadRgb: isLight ? '9, 9, 11' : '255, 255, 255',
+          meteorTailRgb: isLight ? '82, 82, 91' : '212, 212, 216',
+          alphaBoost: isLight ? 0.55 : 0.9
+        };
+      }
+
+      // membangun daftar partikel debu kosmik sesuai luas layar
+      function seedCosmicParticles() {
+        const area = viewportW * viewportH;
+        const targetCount = Math.max(36, Math.min(85, Math.round(area / 18500)));
+        particles = Array.from({ length: targetCount }, () => ({
+          x: Math.random() * viewportW,
+          y: Math.random() * viewportH,
+          radius: 0.55 + Math.random() * 1.35,
+          vx: (Math.random() - 0.5) * 6.5,
+          vy: -2.2 - Math.random() * 5.2,
+          baseAlpha: 0.16 + Math.random() * 0.48,
+          twinkleSpeed: 0.6 + Math.random() * 1.4,
+          twinklePhase: Math.random() * Math.PI * 2
+        }));
+      }
+
+      // menyelaraskan dimensi kanvas terhadap rasio piksel perangkat
+      function resizeCosmicCanvas() {
+        viewportW = window.innerWidth || document.documentElement.clientWidth || 360;
+        viewportH = window.innerHeight || document.documentElement.clientHeight || 640;
+        dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+
+        canvasEl.width = Math.round(viewportW * dpr);
+        canvasEl.height = Math.round(viewportH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        if (particles.length === 0) {
+          seedCosmicParticles();
+        } else {
+          for (let idx = 0; idx < particles.length; idx += 1) {
+            particles[idx].x = Math.min(viewportW, particles[idx].x);
+            particles[idx].y = Math.min(viewportH, particles[idx].y);
+          }
+        }
+      }
+
+      // memunculkan satu meteor jatuh diagonal dengan ekor halus
+      function spawnShootingMeteor() {
+        if (meteors.length >= 2) return;
+        const fromLeft = Math.random() < 0.72;
+        const angleRad = fromLeft
+          ? (26 + Math.random() * 14) * (Math.PI / 180)
+          : (140 + Math.random() * 14) * (Math.PI / 180);
+        const speedPxPerSec = 520 + Math.random() * 340;
+
+        meteors.push({
+          x: fromLeft ? viewportW * (0.08 + Math.random() * 0.65) : viewportW * (0.28 + Math.random() * 0.68),
+          y: -20 + Math.random() * (viewportH * 0.28),
+          vx: Math.cos(angleRad) * speedPxPerSec,
+          vy: Math.sin(angleRad) * speedPxPerSec,
+          length: 95 + Math.random() * 90,
+          thickness: 1.1 + Math.random() * 0.8,
+          ageSec: 0,
+          maxLifeSec: 0.95 + Math.random() * 0.55
+        });
+      }
+
+      // menggambar satu frame animasi partikel dan meteor berbasis delta time
+      function renderCosmicFrame(nowMs) {
+        if (document.hidden) {
+          rafId = null;
+          return;
+        }
+
+        const dtSec = lastFrameMs ? Math.min(0.05, (nowMs - lastFrameMs) / 1000) : 0.016;
+        lastFrameMs = nowMs;
+
+        const palette = getCosmicPalette();
+        ctx.clearRect(0, 0, viewportW, viewportH);
+
+        for (let i = 0; i < particles.length; i += 1) {
+          const p = particles[i];
+          p.x += p.vx * dtSec;
+          p.y += p.vy * dtSec;
+
+          if (p.y < -4) {
+            p.y = viewportH + 4;
+            p.x = Math.random() * viewportW;
+          }
+          if (p.x < -4) p.x = viewportW + 4;
+          else if (p.x > viewportW + 4) p.x = -4;
+
+          const twinkle = 0.65 + 0.35 * Math.sin(nowMs * 0.001 * p.twinkleSpeed + p.twinklePhase);
+          const alpha = Math.min(0.85, p.baseAlpha * twinkle * palette.alphaBoost);
+
+          ctx.fillStyle = `rgba(${palette.starRgb}, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (!prefersReducedMotion && nowMs >= nextMeteorAtMs) {
+          spawnShootingMeteor();
+          nextMeteorAtMs = nowMs + 3600 + Math.random() * 4200;
+        }
+
+        for (let j = meteors.length - 1; j >= 0; j -= 1) {
+          const m = meteors[j];
+          m.ageSec += dtSec;
+          m.x += m.vx * dtSec;
+          m.y += m.vy * dtSec;
+
+          const progress = m.ageSec / m.maxLifeSec;
+          if (progress >= 1 || m.x < -220 || m.x > viewportW + 220 || m.y > viewportH + 220) {
+            meteors.splice(j, 1);
+            continue;
+          }
+
+          const fadeAlpha = progress < 0.18
+            ? progress / 0.18
+            : (progress > 0.7 ? Math.max(0, (1 - progress) / 0.3) : 1);
+          const finalAlpha = fadeAlpha * 0.85 * palette.alphaBoost;
+
+          const speedMag = Math.hypot(m.vx, m.vy) || 1;
+          const tailX = m.x - (m.vx / speedMag) * m.length;
+          const tailY = m.y - (m.vy / speedMag) * m.length;
+
+          const grad = ctx.createLinearGradient(m.x, m.y, tailX, tailY);
+          grad.addColorStop(0, `rgba(${palette.meteorHeadRgb}, ${finalAlpha.toFixed(3)})`);
+          grad.addColorStop(0.35, `rgba(${palette.meteorTailRgb}, ${(finalAlpha * 0.45).toFixed(3)})`);
+          grad.addColorStop(1, `rgba(${palette.meteorTailRgb}, 0)`);
+
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = m.thickness;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(m.x, m.y);
+          ctx.lineTo(tailX, tailY);
+          ctx.stroke();
+
+          ctx.fillStyle = `rgba(${palette.meteorHeadRgb}, ${finalAlpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, m.thickness * 1.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (!prefersReducedMotion) {
+          rafId = requestAnimationFrame(renderCosmicFrame);
+        }
+      }
+
+      // menjalankan animasi hanya saat tab browser aktif
+      function startCosmicLoop() {
+        if (rafId !== null || document.hidden) return;
+        lastFrameMs = 0;
+        rafId = requestAnimationFrame(renderCosmicFrame);
+      }
+
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(resizeCosmicCanvas, 150);
+      }, { passive: true });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) startCosmicLoop();
+      });
+
+      resizeCosmicCanvas();
+      startCosmicLoop();
+    })();
+  </script>
+
+  <!-- bootstrap aman inisialisasi modul dashboard -->
   <script>
     (function bootstrapDashboardPage() {
       'use strict';
 
-      // --- jalankan inisialisasi dashboard saat dom siap dengan proteksi error ---
+      // jalankan inisialisasi dashboard saat dom siap dengan proteksi error
       function runSafeDashboardBoot() {
         try {
           if (window.XuCoreApp && typeof window.XuCoreApp.initPage === 'function') {
@@ -3449,7 +3844,7 @@
     })();
   </script>
 
-  <!-- --- proteksi anti-devtools dan pemblokiran inspeksi kode front-end --- -->
+  <!-- proteksi anti-devtools dan pemblokiran inspeksi kode front-end -->
   <script>
     (function initAntiInspectGuard() {
       'use strict';
@@ -3459,7 +3854,7 @@
       const DEBUGGER_DELAY_THRESHOLD_MS = 120;
       let isGuardTriggered = false;
 
-      // --- eksekusi pengalihan halaman saat devtools terdeteksi ---
+      // eksekusi pengalihan halaman saat devtools terdeteksi
       function triggerPreventiveAction() {
         if (isGuardTriggered) return;
         isGuardTriggered = true;
@@ -3471,13 +3866,13 @@
         window.location.replace(REDIRECT_TARGET_URL);
       }
 
-      // --- blokir menu klik kanan bawaan browser ---
+      // blokir menu klik kanan bawaan browser
       document.addEventListener('contextmenu', (event) => {
         event.preventDefault();
         return false;
       });
 
-      // --- blokir pintasan keyboard inspeksi elemen dan view source ---
+      // blokir pintasan keyboard inspeksi elemen dan view source
       document.addEventListener('keydown', (event) => {
         const pressedKey = String(event.key || '').toUpperCase();
         const isCtrlOrMeta = event.ctrlKey || event.metaKey;
@@ -3498,7 +3893,7 @@
         return true;
       });
 
-      // --- deteksi pembukaan devtools melalui selisih dimensi viewport desktop ---
+      // deteksi pembukaan devtools melalui selisih dimensi viewport desktop
       function detectDevToolsByViewport() {
         const widthDiff = Math.abs(window.outerWidth - window.innerWidth);
         const heightDiff = Math.abs(window.outerHeight - window.innerHeight);
@@ -3509,7 +3904,7 @@
         }
       }
 
-      // --- deteksi jeda eksekusi debugger ---
+      // deteksi jeda eksekusi debugger
       function detectDevToolsByDebugger() {
         const startTimeMs = performance.now();
         (function () {}).constructor('debugger')();

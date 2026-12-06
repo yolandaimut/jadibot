@@ -1757,24 +1757,7 @@ function setupGlobalHotkeys() {
       closeClearChatConfirmModal();
       closePinnedMessagesModal();
       closeChatMediaLightbox();
-      closeChatAlbumViewer();
-      closeExtendedEmojiPicker();
       closeProfileSettingsModal();
-      document.getElementById('chatMediaComposerModal')?.classList.add('hidden');
-      return;
-    }
-
-    // navigasi media di lightbox seperti WhatsApp: panah kiri/kanan saat viewer terbuka
-    const isAnyMediaViewerOpen = Boolean(getEl('chatMediaLightboxModal') && !getEl('chatMediaLightboxModal').classList.contains('hidden'));
-    const isAlbumViewerOpen = Boolean(getEl('chatAlbumViewerModal') && !getEl('chatAlbumViewerModal').classList.contains('hidden'));
-    if (isAnyMediaViewerOpen && (key === 'arrowleft' || key === 'arrowright')) {
-      event.preventDefault();
-      stepChatMediaLightbox(key === 'arrowright' ? 1 : -1);
-      return;
-    }
-    if (isAlbumViewerOpen && (key === 'arrowleft' || key === 'arrowright')) {
-      event.preventDefault();
-      stepAlbumViewer(key === 'arrowright' ? 1 : -1);
       return;
     }
 
@@ -3470,10 +3453,108 @@ function animateMetricCounter(elementId, newValue) {
   targetElement.textContent = (parseInt(newValue, 10) || 0).toLocaleString('id-ID');
 }
 
+// menyimpan tipe mesin bot aktif pada sesi dashboard
+let currentActiveBotType = 'xu_bot';
+
+// menyelaraskan tampilan pemilih tipe bot dan panel kelola sesuai tipe aktif
+function syncBotTypeWorkspaceUI(botType = 'xu_bot', privateConfig = null) {
+  const normalizedType = botType === 'private_bot' ? 'private_bot' : 'xu_bot';
+  const isPrivate = normalizedType === 'private_bot';
+  currentActiveBotType = normalizedType;
+
+  const pillEl = getEl('botEngineActivePill');
+  const xuBtn = getEl('botTypeBtnXu');
+  const privBtn = getEl('botTypeBtnPrivate');
+  const hintEl = getEl('botEngineModeHint');
+  const privPanel = getEl('privateBotManagePanel');
+  const catalogCard = getEl('featureCatalogContainer')?.closest('.saas-glass-card');
+
+  if (pillEl) pillEl.textContent = isPrivate ? 'PRIVATE BOT' : 'XU BOT';
+
+  const activeCls = 'py-1.5 px-2.5 rounded-md text-xs font-bold accent-bg transition-all';
+  const inactiveCls = 'py-1.5 px-2.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition-all';
+  if (xuBtn) xuBtn.className = isPrivate ? inactiveCls : activeCls;
+  if (privBtn) privBtn.className = isPrivate ? activeCls : inactiveCls;
+
+  if (hintEl) {
+    hintEl.textContent = isPrivate
+      ? 'Mode Private Bot aktif (private/client.js). Ganti ke Xu Bot kapan saja tanpa pairing ulang.'
+      : 'Mode Xu Bot aktif (plugin & AI Persona). Ganti ke Private Bot kapan saja tanpa pairing ulang.';
+  }
+
+  if (privPanel) privPanel.classList.toggle('hidden', !isPrivate);
+  if (catalogCard) catalogCard.classList.toggle('hidden', isPrivate);
+
+  if (privateConfig && typeof privateConfig === 'object') {
+    const setValIfIdle = (id, val) => {
+      const el = getEl(id);
+      if (el && document.activeElement !== el) el.value = val;
+    };
+    setValIfIdle('privPrefixInput', privateConfig.prefix || '#');
+    setValIfIdle('privStoreNameInput', privateConfig.storename || 'XU STORE');
+    setValIfIdle('privForwardTargetInput', privateConfig.target || '');
+    setValIfIdle('privPaymentTextInput', privateConfig.paymentText || '');
+
+    if (getEl('privSelfCheck')) getEl('privSelfCheck').checked = Boolean(privateConfig.self);
+    if (getEl('privOnlineCheck')) getEl('privOnlineCheck').checked = privateConfig.online !== false;
+    if (getEl('privAntideleteCheck')) getEl('privAntideleteCheck').checked = Boolean(privateConfig.antidelete);
+    if (getEl('privAnticallCheck')) getEl('privAnticallCheck').checked = Boolean(privateConfig.anticall);
+    if (getEl('privAutoreadswCheck')) getEl('privAutoreadswCheck').checked = Boolean(privateConfig.autoreadsw);
+    if (getEl('privAutoreactCheck')) getEl('privAutoreactCheck').checked = Boolean(privateConfig.autoreact);
+    if (getEl('privAntivirtexCheck')) getEl('privAntivirtexCheck').checked = Boolean(privateConfig.antivirtex);
+    if (getEl('privForwardCheck')) getEl('privForwardCheck').checked = Boolean(privateConfig.forward);
+  }
+}
+
+// mengganti tipe bot dan otomatis melakukan soft restart jika bot sedang online
+function selectBotEngineType(nextType) {
+  const normalizedType = nextType === 'private_bot' ? 'private_bot' : 'xu_bot';
+  if (normalizedType === currentActiveBotType) return;
+
+  syncBotTypeWorkspaceUI(normalizedType);
+  socketClient.emit('bot:type:update', {
+    botType: normalizedType,
+    autoRestart: true
+  });
+
+  const label = normalizedType === 'private_bot' ? 'Private Bot' : 'Xu Bot';
+  showCyberToast(
+    `Beralih ke ${label}`,
+    currentConnectionStatus === 'CONNECTED'
+      ? 'Menjalankan soft restart koneksi tanpa pairing ulang...'
+      : 'Tipe bot tersimpan. Sesi berikutnya akan berjalan dalam mode ini.',
+    'info'
+  );
+}
+
+// menyimpan pengaturan internal private bot ke database dan memori aktif
+function savePrivateBotConfigForm() {
+  socketClient.emit('settings:update', {
+    botType: 'private_bot',
+    privateConfig: {
+      prefix: String(getEl('privPrefixInput')?.value || '#').trim() || '#',
+      storename: String(getEl('privStoreNameInput')?.value || 'XU STORE').trim(),
+      target: String(getEl('privForwardTargetInput')?.value || '').trim(),
+      paymentText: String(getEl('privPaymentTextInput')?.value || '').trim(),
+      self: Boolean(getEl('privSelfCheck')?.checked),
+      online: Boolean(getEl('privOnlineCheck')?.checked),
+      antidelete: Boolean(getEl('privAntideleteCheck')?.checked),
+      anticall: Boolean(getEl('privAnticallCheck')?.checked),
+      autoreadsw: Boolean(getEl('privAutoreadswCheck')?.checked),
+      autoreact: Boolean(getEl('privAutoreactCheck')?.checked),
+      antivirtex: Boolean(getEl('privAntivirtexCheck')?.checked),
+      forward: Boolean(getEl('privForwardCheck')?.checked)
+    }
+  });
+}
+
+// mengisi seluruh form pengaturan xu bot dan private bot dari snapshot database
 function populateSettingsForm(settingsObj) {
   if (!settingsObj) return;
   currentDisabledCategories = Array.isArray(settingsObj.disabledCategories) ? settingsObj.disabledCategories : [];
   currentGroupConfigsMap = settingsObj.groupConfigs && typeof settingsObj.groupConfigs === 'object' ? settingsObj.groupConfigs : {};
+
+  syncBotTypeWorkspaceUI(settingsObj.botType || 'xu_bot', settingsObj.privateConfig || null);
 
   const serializedAutoReplies = serializeAutoReplyArrayToLines(settingsObj.autoReplies || []);
   const customMsgs = settingsObj.customMessages || {};
@@ -5141,10 +5222,7 @@ function captureVideoFrameAsPosterDataUrl(videoSourceUrl, isCrossOrigin = false,
 // hidrasi poster untuk video lama yang belum memiliki posterUrl lalu simpan ke indexeddb
 function hydrateMissingVideoPosters(rootEl = document) {
   const posterImages = rootEl.querySelectorAll('img[data-video-poster-src]');
-  // jangan buat poster untuk semua video sekaligus: risiko puluhan <video> decode
-  // bersamaan (main thread macet). Ambil 6 pertama, sisanya saat media terlihat.
-  const limitedPosters = Array.from(posterImages).slice(0, 6);
-  limitedPosters.forEach(async (imgEl) => {
+  posterImages.forEach(async (imgEl) => {
     const videoUrl = imgEl.getAttribute('data-video-poster-src') || '';
     if (!videoUrl) return;
 
@@ -5159,7 +5237,6 @@ function hydrateMissingVideoPosters(rootEl = document) {
     }
 
     if (pendingVideoPosterJobs.has(videoUrl)) return;
-    if (pendingVideoPosterJobs.size >= 3) return; // batasi decoding paralel agar UI tetap responsif
     pendingVideoPosterJobs.add(videoUrl);
 
     const generatedPoster = await captureVideoFrameAsPosterDataUrl(videoUrl, true, 360);
@@ -5174,37 +5251,6 @@ function hydrateMissingVideoPosters(rootEl = document) {
       });
     }
   });
-}
-
-// hidrasi poster hanya untuk media yang benar-benar terlihat (hemat decode & data)
-let posterVisibilityObserver = null;
-
-function hydrateVisibleVideoPosters(rootEl = document) {
-  const posterImages = Array.from(rootEl.querySelectorAll('img[data-video-poster-src]'));
-  if (posterImages.length === 0) return;
-
-  if (typeof IntersectionObserver !== 'function') {
-    hydrateMissingVideoPosters(rootEl);
-    return;
-  }
-
-  if (!posterVisibilityObserver) {
-    posterVisibilityObserver = new IntersectionObserver((entries) => {
-      const visibleNodes = [];
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        visibleNodes.push(entry.target);
-        posterVisibilityObserver.unobserve(entry.target);
-      }
-      for (const node of visibleNodes) {
-        const videoUrl = node.getAttribute('data-video-poster-src') || '';
-        if (!videoUrl) continue;
-        hydrateMissingVideoPosters({ querySelectorAll: () => [node] });
-      }
-    }, { rootMargin: '240px 0px' });
-  }
-
-  posterImages.forEach((imgEl) => posterVisibilityObserver.observe(imgEl));
 }
 
 // modul stiker hibrida via supabase storage & sinkronisasi localStorage
@@ -5428,9 +5474,7 @@ async function deleteCommunityStickerItem(stickerId, event) {
   }
 }
 
-// render grid stiker pada bottom sheet chat.html dengan dimensi persegi terkunci.
-// URL stiker dipindah ke atribut data agar tidak perlu escaping string inline, dan
-// setiap tile diberi containment layout/paint supaya scroll tetap mulus.
+// render grid stiker pada bottom sheet chat.html dengan dimensi persegi terkunci
 function renderCommunityStickerGrid() {
   const gridEl = getEl('stickerGridContainer');
   const countEl = getEl('stickerCountBadge');
@@ -5438,18 +5482,18 @@ function renderCommunityStickerGrid() {
   if (!gridEl) return;
 
   const createTileHtml = `
-    <button type="button" onclick="getEl('stickerMultiFileInput')?.click()" class="w-full aspect-square min-w-0 rounded-2xl bg-slate-900/70 hover:bg-slate-800 border-2 border-dashed border-slate-700 hover:border-[var(--accent-main)] flex flex-col items-center justify-center gap-1.5 text-slate-300 hover:text-white transition-all active:scale-95">
+    <button type="button" onclick="getEl('stickerMultiFileInput')?.click()" class="w-full aspect-square min-w-0 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border-2 border-dashed border-slate-700 hover:border-[var(--accent-main)] flex flex-col items-center justify-center gap-1.5 text-slate-300 hover:text-white transition-all active:scale-95">
       <svg class="w-6 h-6 accent-text" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
       <span class="text-[11px] font-bold">Buat</span>
     </button>
   `;
 
   const stickerTilesHtml = communityStickersCache.map((stickerItem) => `
-    <div class="xu-sticker-tile group" role="button" tabindex="0" data-sticker-url="${escapeHtmlString(stickerItem.url || '')}"
-      onclick="sendCommunityStickerMessage(this.dataset.stickerUrl)"
-      onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); sendCommunityStickerMessage(this.dataset.stickerUrl); }">
-      <img src="${escapeHtmlString(stickerItem.url || '')}" alt="Stiker" loading="lazy" decoding="async" draggable="false" />
-      <button type="button" data-sticker-id="${escapeHtmlString(stickerItem.id || '')}" onclick="event.stopPropagation(); deleteCommunityStickerItem(this.dataset.stickerId, event)" title="Hapus Stiker" aria-label="Hapus Stiker" class="xu-sticker-delete">✕</button>
+    <div onclick="sendCommunityStickerMessage('${escapeHtmlString(stickerItem.url)}')" role="button" tabindex="0" class="group relative w-full aspect-square min-w-0 rounded-2xl bg-slate-900/75 hover:bg-slate-800/90 border border-slate-800 hover:border-[var(--accent-border)] p-1.5 flex items-center justify-center cursor-pointer transition-all active:scale-95 overflow-hidden">
+      <img src="${escapeHtmlString(stickerItem.url)}" alt="Stiker" loading="lazy" class="w-full h-full max-w-full max-h-full object-contain rounded-xl select-none pointer-events-none" />
+      <button type="button" data-sticker-id="${escapeHtmlString(stickerItem.id || '')}" onclick="deleteCommunityStickerItem(this.dataset.stickerId, event)" title="Hapus Stiker" aria-label="Hapus Stiker" class="absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full bg-slate-950/90 hover:bg-rose-500 border border-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-[10px] opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-all">
+        ✕
+      </button>
     </div>
   `).join('');
 
@@ -5683,8 +5727,6 @@ function scrollInputEmojiCategory(sectionId) {
   const container = getEl('emojiSheetGridContainer');
   const target = getEl(sectionId);
   if (!container || !target) return;
-  // kategori yang belum dihidrasi harus dibangun dulu agar posisi target akurat
-  hydrateEmojiSection(target);
   container.scrollTo({ top: Math.max(0, target.offsetTop - container.offsetTop), behavior: 'smooth' });
 }
 
@@ -5720,86 +5762,13 @@ function renderRecentEmojiSectionOnly() {
   const grid = getEl('emojiSheetRecentGrid');
   if (!grid) return;
   grid.innerHTML = recentList.map((emojiChar) => `
-    <button type="button" data-emoji-char="${escapeHtmlString(emojiChar)}" onclick="insertEmojiIntoChatInput(this.dataset.emojiChar)" class="xu-emoji-btn">
+    <button type="button" data-emoji-char="${escapeHtmlString(emojiChar)}" onclick="insertEmojiIntoChatInput(this.dataset.emojiChar)" class="aspect-square rounded-lg hover:bg-slate-800/90 flex items-center justify-center transition-transform active:scale-90">
       ${renderAppleStyleEmojiHtml(emojiChar, 'w-6 h-6', 'text-xl', '', false)}
     </button>
   `).join('');
 }
 
-// ============================================================================
-// PANEL EMOJI: RENDER BERTAHAP (penyebab utama scroll patah di panel emoji)
-// Sebelumnya ~1800 tombol + 1800 request <img> dibangun sekaligus saat panel
-// dibuka sehingga main thread tersendat dan momentum scroll terputus.
-// Sekarang tiap kategori dibangun hanya ketika mendekati viewport.
-// ============================================================================
-
-const emojiSectionHydrationMap = new Map();
-// satu observer per kontainer scroll: panel input dan sheet reaksi punya root berbeda
-const emojiSectionObservers = new WeakMap();
-
-function ensureEmojiSectionObserver(rootEl) {
-  if (typeof IntersectionObserver !== 'function' || !rootEl) return null;
-  const existingObserver = emojiSectionObservers.get(rootEl);
-  if (existingObserver) return existingObserver;
-
-  const observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      hydrateEmojiSection(entry.target);
-      observer.unobserve(entry.target);
-    }
-  }, { root: rootEl, rootMargin: '320px 0px', threshold: 0 });
-
-  emojiSectionObservers.set(rootEl, observer);
-  return observer;
-}
-
-// bangun tile satu kategori emoji saat kategori tersebut sudah dekat viewport
-function hydrateEmojiSection(sectionEl) {
-  if (!sectionEl || sectionEl.dataset.hydrated === '1') return;
-  const sectionKey = sectionEl.id;
-  const group = emojiSectionHydrationMap.get(sectionKey);
-  if (!group) return;
-
-  const gridInner = sectionEl.querySelector('[data-emoji-grid]');
-  if (!gridInner) return;
-
-  // panel reaksi memakai aksi berbeda dari panel input
-  const isReactionPicker = sectionEl.dataset.emojiSource === 'extended';
-  const tileSizeClass = isReactionPicker ? 'w-7 h-7' : 'w-6 h-6';
-  const tileTextClass = isReactionPicker ? 'text-2xl' : 'text-xl';
-  const clickHandler = isReactionPicker
-    ? 'triggerFloatingEmojiReaction(this.dataset.emojiChar)'
-    : 'insertEmojiIntoChatInput(this.dataset.emojiChar)';
-
-  // bangun per potongan 96 tile dalam rAF agar satu kategori besar pun tidak
-  // memblokir main thread lebih dari satu frame saat di-scroll cepat
-  const chunkSize = 96;
-  let cursor = 0;
-  gridInner.innerHTML = '';
-  sectionEl.dataset.hydrated = '1';
-
-  const renderChunk = () => {
-    if (!sectionEl.isConnected) return;
-    const slice = group.items.slice(cursor, cursor + chunkSize);
-    const fragmentHtml = slice.map((entry) => `
-      <button type="button" data-emoji-char="${escapeHtmlString(entry.char)}" onclick="${clickHandler}" class="xu-emoji-btn" aria-label="${escapeHtmlString(entry.name || entry.char)}">
-        ${renderAppleStyleEmojiHtml(entry.char, tileSizeClass, tileTextClass, entry.image, true)}
-      </button>
-    `).join('');
-    gridInner.insertAdjacentHTML('beforeend', fragmentHtml);
-    cursor += chunkSize;
-    if (cursor < group.items.length) {
-      requestAnimationFrame(renderChunk);
-    } else {
-      sectionEl.style.minHeight = '';
-    }
-  };
-
-  renderChunk();
-}
-
-// merender kerangka kategori emoji lalu menghidrasi isinya secara bertahap
+// merender katalog emoji apple kompak 8 kolom dan bar kategori di bawah panel
 async function renderInputEmojiPickerGrid() {
   const gridEl = getEl('emojiSheetGridContainer');
   const catBarEl = getEl('emojiSheetCategoryBar');
@@ -5825,21 +5794,13 @@ async function renderInputEmojiPickerGrid() {
   }
 
   const recentList = readRecentChatEmojis();
-  // hanya bersihkan milik panel input; kategori sheet reaksi memakai prefix berbeda
-  for (const existingKey of Array.from(emojiSectionHydrationMap.keys())) {
-    if (existingKey.startsWith('emojiCatSec_')) emojiSectionHydrationMap.delete(existingKey);
-  }
-  appleEmojiCatalogCache.forEach((group, idx) => {
-    emojiSectionHydrationMap.set(`emojiCatSec_${idx}`, group);
-  });
-
   const recentHtml = `
-    <section id="emojiCatSec_recent" class="xu-emoji-section ${recentList.length === 0 ? 'hidden' : ''}">
-      <h4>Terbaru</h4>
-      <div id="emojiSheetRecentSection" class="${recentList.length === 0 ? 'hidden' : ''}">
+    <section id="emojiCatSec_recent" class="${recentList.length === 0 ? 'hidden' : ''} space-y-1">
+      <div id="emojiSheetRecentSection" class="${recentList.length === 0 ? 'hidden' : ''} space-y-1">
+        <h4 class="text-[11px] font-bold text-slate-400 px-1 sticky top-0 py-0.5 bg-[#0b101d]/95 backdrop-blur-sm z-10">Terbaru</h4>
         <div id="emojiSheetRecentGrid" class="grid grid-cols-8 sm:grid-cols-10 gap-0.5">
           ${recentList.map((emojiChar) => `
-            <button type="button" data-emoji-char="${escapeHtmlString(emojiChar)}" onclick="insertEmojiIntoChatInput(this.dataset.emojiChar)" class="xu-emoji-btn">
+            <button type="button" data-emoji-char="${escapeHtmlString(emojiChar)}" onclick="insertEmojiIntoChatInput(this.dataset.emojiChar)" class="aspect-square rounded-lg hover:bg-slate-800/90 flex items-center justify-center transition-transform active:scale-90">
               ${renderAppleStyleEmojiHtml(emojiChar, 'w-6 h-6', 'text-xl', '', false)}
             </button>
           `).join('')}
@@ -5848,27 +5809,23 @@ async function renderInputEmojiPickerGrid() {
     </section>
   `;
 
-  // kerangka ringan: hanya judul + grid kosong, tile dibuat saat kategori mendekat
-  const categoriesHtml = appleEmojiCatalogCache.map((group, idx) => `
-    <section id="emojiCatSec_${idx}" class="xu-emoji-section" data-hydrated="0" style="min-height:${Math.max(60, Math.ceil(group.items.length / 8) * 32 + 22)}px">
-      <h4>${escapeHtmlString(group.category)}</h4>
-      <div data-emoji-grid class="grid grid-cols-8 sm:grid-cols-10 gap-0.5"></div>
-    </section>
-  `).join('');
+  const categoriesHtml = appleEmojiCatalogCache.map((group, idx) => {
+    const tilesHtml = group.items.map((entry) => `
+      <button type="button" data-emoji-char="${escapeHtmlString(entry.char)}" onclick="insertEmojiIntoChatInput(this.dataset.emojiChar)" class="aspect-square rounded-lg hover:bg-slate-800/90 flex items-center justify-center transition-transform active:scale-90">
+        ${renderAppleStyleEmojiHtml(entry.char, 'w-6 h-6', 'text-xl', entry.image, true)}
+      </button>
+    `).join('');
+
+    return `
+      <section id="emojiCatSec_${idx}" class="space-y-1">
+        <h4 class="text-[11px] font-bold text-slate-400 px-1 sticky top-0 py-0.5 bg-[#0b101d]/95 backdrop-blur-sm z-10">${escapeHtmlString(group.category)}</h4>
+        <div class="grid grid-cols-8 sm:grid-cols-10 gap-0.5">${tilesHtml}</div>
+      </section>
+    `;
+  }).join('');
 
   gridEl.innerHTML = `${recentHtml}${categoriesHtml}`;
   gridEl.setAttribute('data-rendered', '1');
-
-  const observer = ensureEmojiSectionObserver(gridEl);
-  const sectionEls = Array.from(gridEl.querySelectorAll('.xu-emoji-section'));
-  const immediateSections = sectionEls.slice(0, 2);
-  immediateSections.forEach(hydrateEmojiSection);
-
-  if (observer) {
-    sectionEls.slice(2).forEach((sectionEl) => observer.observe(sectionEl));
-  } else {
-    sectionEls.slice(2).forEach(hydrateEmojiSection);
-  }
 
   if (catBarEl) {
     const catIcons = [
@@ -6028,46 +5985,27 @@ function bindStickerSheetExpandBehavior() {
   if (!sheetEl || sheetEl.dataset.expandBound === '1') return;
   sheetEl.dataset.expandBound = '1';
 
-  // Perluasan otomatis HANYA dievaluasi setelah jari berhenti (scroll idle).
-  // Versi lama mengubah tinggi panel di tengah momentum scroll, memaksa reflow
-  // seluruh linimasa chat pada tiap frame sehingga terasa patah-patah.
+  // otomatis memperluas panel ke batas maksimal saat daftar emoji atau stiker di-scroll ke atas
   const autoExpandOnScroll = (scrollEl) => {
     if (!scrollEl) return;
-    let idleTimer = null;
-    let pendingRaf = 0;
-
-    const evaluateAfterSettle = () => {
-      pendingRaf = 0;
-      if (!isStickerSheetOpen || isStickerSheetExpanded) return;
-      idleTimer = setTimeout(() => {
-        if (!isStickerSheetOpen || isStickerSheetExpanded) return;
-        // hanya perluas bila pengguna memang sengaja menarik ke atas
-        if (scrollEl.scrollTop > 24) setStickerSheetExpanded(true);
-      }, 180);
-    };
-
     scrollEl.addEventListener('scroll', () => {
       if (!isStickerSheetOpen || isStickerSheetExpanded) return;
-      if (idleTimer) clearTimeout(idleTimer);
-      if (pendingRaf) return;
-      pendingRaf = requestAnimationFrame(evaluateAfterSettle);
+      if (scrollEl.scrollTop > 18) {
+        setStickerSheetExpanded(true);
+      }
     }, { passive: true });
 
     let touchStartY = 0;
-    let lastTouchY = 0;
     scrollEl.addEventListener('touchstart', (ev) => {
       touchStartY = ev.touches?.[0]?.clientY || 0;
-      lastTouchY = touchStartY;
     }, { passive: true });
     scrollEl.addEventListener('touchmove', (ev) => {
-      lastTouchY = ev.touches?.[0]?.clientY || 0;
-    }, { passive: true });
-    scrollEl.addEventListener('touchend', () => {
       if (!isStickerSheetOpen) return;
-      const deltaY = lastTouchY - touchStartY;
-      if (deltaY < -60 && !isStickerSheetExpanded) {
+      const currentY = ev.touches?.[0]?.clientY || 0;
+      const deltaY = currentY - touchStartY;
+      if (deltaY < -28 && !isStickerSheetExpanded) {
         setStickerSheetExpanded(true);
-      } else if (deltaY > 90 && isStickerSheetExpanded && scrollEl.scrollTop <= 2) {
+      } else if (deltaY > 56 && isStickerSheetExpanded && scrollEl.scrollTop <= 2) {
         setStickerSheetExpanded(false);
       }
     }, { passive: true });
@@ -6711,430 +6649,141 @@ async function submitMediaComposerSend(event) {
   }
 }
 
-// ============================================================================
-// ALBUM & VIEWER MEDIA GAYA WHATSAPP
-// Grid album mengikuti tata letak WhatsApp (1 penuh, 2 sejajar, 3 besar+kecil,
-// 4 kotak, sisanya lencana +N) dan viewer memakai pager horizontal + thumbnail
-// strip + pinch-zoom, bukan lagi scroll vertikal per slide.
-// ============================================================================
-
+// state pelacak item media aktif pada galeri album layar penuh
 let activeAlbumViewerItems = [];
 let activeAlbumViewerIndex = 0;
 let activeAlbumViewerSummary = '';
-let activeAlbumViewerCaption = '';
-let albumViewerScrollRaf = 0;
-let albumViewerOpening = false;
 
-// durasi video dalam format 0:07 / 1:24 untuk lencana di atas tile
-function formatMediaDurationBadge(rawSeconds) {
-  const totalSeconds = Math.max(0, Math.round(Number(rawSeconds) || 0));
-  if (!totalSeconds) return '';
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = String(totalSeconds % 60).padStart(2, '0');
-  return `${minutes}:${seconds}`;
-}
-
-// bangun satu tile album; semua data berat ditaruh di atribut agar tidak perlu escaping JS inline
-function buildAlbumTileHtml(item, index, totalItems, options = {}) {
-  const { isOverlayTile = false, extraCount = 0, messageId = '' } = options;
-  const isVideo = String(item?.type || '').toLowerCase() === 'video';
-  const posterSrc = isVideo
-    ? (String(item?.posterUrl || '').trim() || videoPosterMemoryMap.get(item.url) || '')
-    : String(item?.url || '');
-  const durationLabel = isVideo ? formatMediaDurationBadge(item?.duration || item?.seconds) : '';
-
-  const imageHtml = posterSrc
-    ? `<img src="${escapeHtmlString(posterSrc)}" alt="${isVideo ? 'Video' : 'Foto'}" loading="lazy" decoding="async" draggable="false" />`
-    : `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-video-poster-src="${escapeHtmlString(item.url)}" alt="Video" loading="lazy" decoding="async" draggable="false" class="opacity-0 transition-opacity duration-200" />`;
-
-  const videoPillHtml = isVideo && !isOverlayTile
-    ? `<span class="wa-album-video-pill"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>${durationLabel || 'Video'}</span>`
-    : '';
-  const playIconHtml = isVideo && isOverlayTile
-    ? '<span class="absolute inset-0 flex items-center justify-center"><svg class="w-7 h-7 text-white/95 drop-shadow" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>'
-    : '';
-  const overlayHtml = isOverlayTile
-    ? `<span class="wa-album-overlay">+${extraCount}</span>`
-    : '';
-
-  return `
-    <button type="button" class="wa-album-tile" data-album-open="${index}" data-album-total="${totalItems}" data-album-msg-id="${escapeHtmlString(messageId)}"
-      onclick="openChatAlbumViewer(this.dataset.albumMsgId, event, Number(this.dataset.albumOpen) || 0)"
-      aria-label="${isVideo ? 'Buka video' : 'Buka foto'} ${index + 1} dari ${totalItems}">
-      ${imageHtml}
-      ${videoPillHtml}
-      ${playIconHtml}
-      ${overlayHtml}
-    </button>
-  `;
-}
-
-// membangun grid album ringkas di dalam gelembung chat dengan tata letak WhatsApp
+// membangun grid album ringkas di dalam gelembung chat dengan lencana +N
 function buildChatAlbumGridHtml(msg, senderName, senderAvatar, timeLabel) {
   const items = Array.isArray(msg.mediaItems) ? msg.mediaItems.filter((it) => it?.url) : [];
   if (items.length === 0) return '';
 
-  const totalItems = items.length;
-  const isMoreThanFour = totalItems > 4;
-  const visibleItems = isMoreThanFour ? items.slice(0, 4) : items;
-  const extraCount = isMoreThanFour ? totalItems - 3 : 0;
-  const layoutCount = Math.min(4, visibleItems.length);
+  const visibleItems = items.slice(0, 4);
+  const extraCount = items.length > 4 ? items.length - 3 : 0;
+  const gridColsClass = visibleItems.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
 
   const tilesHtml = visibleItems.map((item, idx) => {
-    const isOverlayTile = isMoreThanFour && idx === 3;
-    return buildAlbumTileHtml(item, idx, totalItems, { isOverlayTile, extraCount, messageId: msg.id });
+    const isFullWidthFirst = visibleItems.length === 3 && idx === 0;
+    const isVideo = item.type === 'video';
+    const showPlusOverlay = extraCount > 0 && idx === 3;
+    const posterSrc = isVideo
+      ? (String(item.posterUrl || '').trim() || videoPosterMemoryMap.get(item.url) || '')
+      : item.url;
+
+    const imgMarkup = isVideo && !posterSrc
+      ? `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-video-poster-src="${escapeHtmlString(item.url)}" alt="Video" decoding="async" class="w-full h-full object-cover opacity-0 transition-opacity duration-200" />`
+      : `<img src="${escapeHtmlString(posterSrc)}" alt="Media" decoding="async" class="w-full h-full object-cover" />`;
+
+    const videoBadge = isVideo && !showPlusOverlay
+      ? '<span class="absolute inset-0 bg-black/25 flex items-center justify-center"><span class="w-8 h-8 rounded-full bg-black/65 border border-white/25 text-white flex items-center justify-center"><svg class="w-3.5 h-3.5 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></span>'
+      : '';
+
+    const plusOverlay = showPlusOverlay
+      ? `<span class="absolute inset-0 bg-black/60 backdrop-blur-[1px] flex items-center justify-center font-heading-modern text-xl font-extrabold text-white">+${extraCount}</span>`
+      : '';
+
+    return `
+      <div class="relative ${isFullWidthFirst ? 'col-span-2 aspect-[2/1]' : 'aspect-square'} overflow-hidden bg-slate-900">
+        ${imgMarkup}
+        ${videoBadge}
+        ${plusOverlay}
+      </div>
+    `;
   }).join('');
 
   return `
-    <div data-album-msg-id="${escapeHtmlString(msg.id)}" class="wa-album wa-album-count-${layoutCount}${isMoreThanFour ? ' wa-album-more' : ''}" role="group" aria-label="Album ${totalItems} media">
+    <div data-album-msg-id="${escapeHtmlString(msg.id)}" onclick="openChatAlbumViewer(this.dataset.albumMsgId, event)" class="grid ${gridColsClass} gap-0.5 w-[186px] sm:w-[210px] rounded-[12px] overflow-hidden cursor-pointer select-none">
       ${tilesHtml}
     </div>
   `;
 }
 
-// memastikan viewer album punya daftar item yang valid (dipakai juga oleh lightbox tunggal)
-function resolveAlbumViewerSource(messageId) {
-  if (!messageId) return null;
-  if (activeChatRoomType === 'wa') {
-    const activeWaChat = waLiveInboxCache.find((chat) => chat.jid === activeChatRoomTargetId);
-    return (activeWaChat?.messages || []).find((m) => m.id === messageId) || null;
-  }
-  return getActiveRoomMessagesList().find((m) => m.id === messageId) || null;
-}
-
-// memperbarui teks posisi ("2/5 • 4 foto") dan thumbnail aktif tanpa membangun ulang seluruh viewer
-function syncAlbumViewerChrome() {
-  const totalItems = activeAlbumViewerItems.length;
-  if (totalItems === 0) return;
-  const currentIndex = Math.max(0, Math.min(totalItems - 1, activeAlbumViewerIndex));
-
-  const subtitleEl = getEl('albumViewerSubtitle');
-  if (subtitleEl) {
-    subtitleEl.textContent = `${currentIndex + 1}/${totalItems}${activeAlbumViewerSummary ? ` • ${activeAlbumViewerSummary}` : ''}`;
-  }
-
-  const captionEl = getEl('albumViewerCaption');
-  if (captionEl) {
-    captionEl.textContent = activeAlbumViewerCaption || '';
-    captionEl.classList.toggle('hidden', !activeAlbumViewerCaption);
-  }
-
-  const thumbStrip = getEl('albumViewerThumbStrip');
-  if (thumbStrip) {
-    thumbStrip.classList.toggle('hidden', totalItems <= 1);
-    thumbStrip.querySelectorAll('[data-album-thumb]').forEach((thumbEl) => {
-      thumbEl.classList.toggle('is-active', Number(thumbEl.dataset.albumThumb) === currentIndex);
-    });
-    const activeThumb = thumbStrip.querySelector(`[data-album-thumb="${currentIndex}"]`);
-    if (activeThumb && typeof activeThumb.scrollIntoView === 'function') {
-      activeThumb.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-    }
-  }
-
-  const currentItem = activeAlbumViewerItems[currentIndex];
-  const zoomBtn = getEl('albumViewerZoomBtn');
-  if (zoomBtn) {
-    const canZoom = Boolean(currentItem) && String(currentItem.type || '').toLowerCase() !== 'video';
-    zoomBtn.classList.toggle('opacity-40', !canZoom);
-    zoomBtn.classList.toggle('pointer-events-none', !canZoom);
-  }
-}
-
-// menerapkan / melepas zoom pada slide album aktif (double tap, pinch, atau tombol)
-function setAlbumSlideZoom(slideEl, targetScale = 1, originX = 0.5, originY = 0.5, offsetX = 0, offsetY = 0) {
-  if (!slideEl) return;
-  const stageEl = slideEl.querySelector('.wa-viewer-stage');
-  if (!stageEl) return;
-  const safeScale = Math.max(1, Math.min(4, Number(targetScale) || 1));
-
-  // saat kembali ke skala 1, offset wajib nol agar gambar tidak "nyangkut" tergeser
-  const maxOffsetX = (safeScale - 1) * (slideEl.clientWidth || window.innerWidth || 0) / 2;
-  const maxOffsetY = (safeScale - 1) * (slideEl.clientHeight || window.innerHeight || 0) / 2;
-  const safeOffsetX = safeScale > 1 ? Math.max(-maxOffsetX, Math.min(maxOffsetX, Number(offsetX) || 0)) : 0;
-  const safeOffsetY = safeScale > 1 ? Math.max(-maxOffsetY, Math.min(maxOffsetY, Number(offsetY) || 0)) : 0;
-
-  stageEl.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
-  stageEl.style.transformOrigin = `${Math.round(originX * 100)}% ${Math.round(originY * 100)}%`;
-  stageEl.style.transform = `translate3d(${Math.round(safeOffsetX)}px, ${Math.round(safeOffsetY)}px, 0) scale(${safeScale})`;
-  stageEl.classList.toggle('is-zoomed', safeScale > 1);
-  stageEl.dataset.zoomScale = String(safeScale);
-  stageEl.dataset.panX = String(Math.round(safeOffsetX));
-  stageEl.dataset.panY = String(Math.round(safeOffsetY));
-  slideEl.dataset.zoomed = safeScale > 1 ? '1' : '0';
-}
-
-function getActiveAlbumSlideEl() {
-  const pagerEl = getEl('albumViewerListContainer');
-  if (!pagerEl) return null;
-  return pagerEl.querySelector(`[data-album-slide="${activeAlbumViewerIndex}"]`);
-}
-
-function toggleAlbumViewerZoom() {
-  const slideEl = getActiveAlbumSlideEl();
-  if (!slideEl) {
-    // fallback: pager belum punya querySelector (mis. DOM minimal) — pakai slide pertama
-    const pagerEl = getEl('albumViewerListContainer');
-    if (!pagerEl) return;
-    setAlbumSlideZoom(pagerEl, 2.2);
-    return;
-  }
-  const stageEl = slideEl.querySelector('.wa-viewer-stage');
-  const currentScale = Number(stageEl?.dataset.zoomScale || 1);
-  setAlbumSlideZoom(slideEl, currentScale > 1 ? 1 : 2.2);
-}
-
-// membuka galeri album layar penuh dengan pager horizontal & posisi awal sesuai tile yang diketuk
-function openChatAlbumViewer(messageId, clickEvent, startIndex = 0) {
+// membuka galeri album layar penuh tanpa caption di atas dan berpindah lewat scroll vertikal
+function openChatAlbumViewer(messageId, clickEvent) {
   if (clickEvent) clickEvent.stopPropagation();
   if (!messageId) return;
 
-  const foundMsg = resolveAlbumViewerSource(messageId);
+  let foundMsg = null;
+  if (activeChatRoomType === 'wa') {
+    const activeWaChat = waLiveInboxCache.find((chat) => chat.jid === activeChatRoomTargetId);
+    foundMsg = (activeWaChat?.messages || []).find((m) => m.id === messageId) || null;
+  } else {
+    foundMsg = getActiveRoomMessagesList().find((m) => m.id === messageId) || null;
+  }
+
   const items = Array.isArray(foundMsg?.mediaItems) ? foundMsg.mediaItems.filter((it) => it?.url) : [];
   if (!foundMsg || items.length === 0) return;
-
-  // penjaga ganda: cegah klik ganda saat animasi buka berjalan
-  if (albumViewerOpening) return;
-  albumViewerOpening = true;
-  setTimeout(() => { albumViewerOpening = false; }, 260);
 
   const isMine = activeChatRoomType === 'wa'
     ? Boolean(foundMsg.fromMe)
     : foundMsg.userId === currentGoogleUserId;
   const senderLabel = isMine ? 'Anda' : (foundMsg.name || foundMsg.senderName || 'Member');
 
-  const photoCount = items.filter((i) => String(i.type || '').toLowerCase() !== 'video').length;
-  const videoCount = items.filter((i) => String(i.type || '').toLowerCase() === 'video').length;
-  const summaryParts = [];
-  if (photoCount > 0) summaryParts.push(`${photoCount} foto`);
-  if (videoCount > 0) summaryParts.push(`${videoCount} video`);
+  const photoCount = items.filter((i) => i.type !== 'video').length;
+  const videoCount = items.filter((i) => i.type === 'video').length;
+  const parts = [];
+  if (photoCount > 0) parts.push(`${photoCount} foto`);
+  if (videoCount > 0) parts.push(`${videoCount} video`);
 
   activeAlbumViewerItems = items;
-  activeAlbumViewerIndex = Math.max(0, Math.min(items.length - 1, Number(startIndex) || 0));
-  activeAlbumViewerSummary = summaryParts.join(' • ') || `${items.length} media`;
-  activeAlbumViewerCaption = String(foundMsg.text || '').trim();
+  activeAlbumViewerIndex = 0;
+  activeAlbumViewerSummary = parts.join(' • ') || `${items.length} media`;
 
   if (getEl('albumViewerSenderTitle')) getEl('albumViewerSenderTitle').textContent = senderLabel;
+  if (getEl('albumViewerSubtitle')) {
+    getEl('albumViewerSubtitle').textContent = `1/${items.length} • ${activeAlbumViewerSummary}`;
+  }
 
-  const pagerEl = getEl('albumViewerListContainer');
-  if (pagerEl) {
-    pagerEl.innerHTML = items.map((item, idx) => {
-      const isVideo = String(item.type || '').toLowerCase() === 'video';
+  const listEl = getEl('albumViewerListContainer');
+  if (listEl) {
+    listEl.innerHTML = items.map((item, idx) => {
+      const isVideo = item.type === 'video';
       const posterSrc = isVideo
         ? (String(item.posterUrl || '').trim() || videoPosterMemoryMap.get(item.url) || '')
         : '';
 
-      // slide video memakai preload none agar membuka galeri tidak mengunduh semua video sekaligus
       const mediaMarkup = isVideo
-        ? `<video data-album-slide-video="${idx}" src="${escapeHtmlString(item.url)}" ${posterSrc ? `poster="${escapeHtmlString(posterSrc)}"` : ''} controls playsinline preload="none" onplay="window.XuCoreMusic?.pauseForExternalMedia?.()" class="max-w-full max-h-full object-contain bg-black"></video>`
-        : `<img src="${escapeHtmlString(item.url)}" alt="Foto ${idx + 1}" loading="${idx === activeAlbumViewerIndex ? 'eager' : 'lazy'}" decoding="async" draggable="false" class="max-w-full max-h-full object-contain select-none" />`;
+        ? `<video data-album-slide-video="${idx}" src="${escapeHtmlString(item.url)}" ${posterSrc ? `poster="${escapeHtmlString(posterSrc)}"` : ''} controls playsinline preload="metadata" onplay="window.XuCoreMusic?.pauseForExternalMedia?.()" class="w-full h-full object-contain bg-black"></video>`
+        : `<img src="${escapeHtmlString(item.url)}" alt="Foto ${idx + 1}" decoding="async" class="w-full h-full object-contain select-none" />`;
 
       return `
-        <div data-album-slide="${idx}" data-zoomed="0" class="wa-viewer-slide" style="width:100%;height:100%;">
-          <div class="wa-viewer-stage" data-zoom-scale="1" ondblclick="handleAlbumSlideDoubleTap(event)" onwheel="handleAlbumSlideWheel(event)" ontouchstart="handleAlbumSlideTouchStart(event)" ontouchmove="handleAlbumSlideTouchMove(event)" ontouchend="handleAlbumSlideTouchEnd(event)">
-            ${mediaMarkup}
-          </div>
+        <div data-album-slide="${idx}" class="relative w-full h-full shrink-0 snap-start snap-always flex items-center justify-center bg-black overflow-hidden">
+          ${mediaMarkup}
         </div>
       `;
     }).join('');
+
+    listEl.scrollTop = 0;
   }
 
-  const thumbStrip = getEl('albumViewerThumbStrip');
-  if (thumbStrip) {
-    thumbStrip.innerHTML = items.map((item, idx) => {
-      const isVideo = String(item.type || '').toLowerCase() === 'video';
-      const thumbSrc = isVideo
-        ? (String(item.posterUrl || '').trim() || videoPosterMemoryMap.get(item.url) || '')
-        : item.url;
-      return `
-        <button type="button" class="wa-viewer-thumb${idx === activeAlbumViewerIndex ? ' is-active' : ''}" data-album-thumb="${idx}" onclick="jumpAlbumViewerToIndex(${idx})" aria-label="Lihat media ${idx + 1}">
-          ${thumbSrc ? `<img src="${escapeHtmlString(thumbSrc)}" alt="" loading="lazy" decoding="async" />` : `<span class="flex items-center justify-center w-full h-full text-white/80"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>`}
-        </button>
-      `;
-    }).join('');
-  }
-
-  syncAlbumViewerChrome();
-  toggleAlbumViewerChrome(true);
   toggleModalVisibility('chatAlbumViewerModal', true);
-
-  // posisi awal harus diset setelah modal tampil agar clientWidth sudah benar
-  requestAnimationFrame(() => {
-    if (pagerEl) {
-      pagerEl.scrollLeft = activeAlbumViewerIndex * pagerEl.clientWidth;
-    }
-    hydrateMissingVideoPosters(getEl('albumViewerThumbStrip') || document);
-  });
 }
 
-// lompat ke indeks media tertentu dari thumbnail strip
-function jumpAlbumViewerToIndex(targetIndex) {
-  const pagerEl = getEl('albumViewerListContainer');
-  if (!pagerEl) return;
-  const nextIndex = Math.max(0, Math.min(activeAlbumViewerItems.length - 1, Number(targetIndex) || 0));
-  pagerEl.scrollTo({ left: nextIndex * pagerEl.clientWidth, behavior: 'smooth' });
-}
-
-// geser viewer album satu langkah (dipakai tombol & panah keyboard)
-function stepAlbumViewer(direction = 1) {
-  jumpAlbumViewerToIndex(activeAlbumViewerIndex + (direction >= 0 ? 1 : -1));
-}
-
-// memperbarui indikator nomor media aktif dengan rAF agar scroll tetap 60fps
+// memperbarui indikator nomor foto aktif dan menjeda video lama saat di-scroll vertikal
 function handleAlbumViewerScroll() {
-  if (albumViewerScrollRaf) return;
-  albumViewerScrollRaf = requestAnimationFrame(() => {
-    albumViewerScrollRaf = 0;
-    const pagerEl = getEl('albumViewerListContainer');
-    if (!pagerEl || activeAlbumViewerItems.length === 0) return;
+  const listEl = getEl('albumViewerListContainer');
+  if (!listEl || activeAlbumViewerItems.length === 0) return;
 
-    const slideWidth = pagerEl.clientWidth || window.innerWidth || 1;
-    const nextIndex = Math.max(
-      0,
-      Math.min(activeAlbumViewerItems.length - 1, Math.round(pagerEl.scrollLeft / slideWidth))
-    );
+  const slideHeight = listEl.clientHeight || window.innerHeight || 1;
+  const nextIndex = Math.max(
+    0,
+    Math.min(activeAlbumViewerItems.length - 1, Math.round(listEl.scrollTop / slideHeight))
+  );
 
-    if (nextIndex === activeAlbumViewerIndex) return;
-    activeAlbumViewerIndex = nextIndex;
+  if (nextIndex === activeAlbumViewerIndex) return;
+  activeAlbumViewerIndex = nextIndex;
 
-    // reset zoom slide sebelumnya & jeda video yang tidak lagi terlihat
-    pagerEl.querySelectorAll('[data-album-slide]').forEach((slideEl) => {
-      if (Number(slideEl.dataset.albumSlide) !== nextIndex) {
-        setAlbumSlideZoom(slideEl, 1);
-      }
-    });
-    pagerEl.querySelectorAll('video[data-album-slide-video]').forEach((vidEl) => {
-      if (Number(vidEl.getAttribute('data-album-slide-video')) !== nextIndex && !vidEl.paused) {
-        vidEl.pause();
-      }
-    });
-
-    syncAlbumViewerChrome();
-  });
-}
-
-// sembunyikan/tampilkan kontrol viewer (tap tunggal) supaya foto terlihat penuh
-function toggleAlbumViewerChrome(forceVisible) {
-  const headEl = getEl('albumViewerHead');
-  const footEl = getEl('albumViewerFoot');
-  if (!headEl) return;
-  const shouldHide = typeof forceVisible === 'boolean' ? !forceVisible : !headEl.classList.contains('is-hidden');
-  headEl.classList.toggle('is-hidden', shouldHide);
-  footEl?.classList.toggle('is-hidden', shouldHide);
-}
-
-// double tap / double click untuk zoom cepat seperti WA
-function handleAlbumSlideDoubleTap(event) {
-  const stageEl = event.currentTarget;
-  const slideEl = stageEl?.closest('[data-album-slide]');
-  if (!slideEl) return;
-  const rect = stageEl.getBoundingClientRect();
-  const originX = rect.width ? (event.clientX - rect.left) / rect.width : 0.5;
-  const originY = rect.height ? (event.clientY - rect.top) / rect.height : 0.5;
-  const currentScale = Number(stageEl.dataset.zoomScale || 1);
-  setAlbumSlideZoom(slideEl, currentScale > 1 ? 1 : 2.4, originX, originY);
-}
-
-// wheel + ctrl (trackpad pinch) untuk zoom tanpa mengganggu scroll halaman
-function handleAlbumSlideWheel(event) {
-  if (!event.ctrlKey) return;
-  event.preventDefault();
-  const stageEl = event.currentTarget;
-  const slideEl = stageEl?.closest('[data-album-slide]');
-  if (!slideEl) return;
-  const rect = stageEl.getBoundingClientRect();
-  const originX = rect.width ? (event.clientX - rect.left) / rect.width : 0.5;
-  const originY = rect.height ? (event.clientY - rect.top) / rect.height : 0.5;
-  const currentScale = Number(stageEl.dataset.zoomScale || 1);
-  setAlbumSlideZoom(slideEl, currentScale + (event.deltaY < 0 ? 0.25 : -0.25), originX, originY);
-}
-
-// state gesture per slide agar pinch & swipe-down tidak bertabrakan
-const albumSlideGestureState = new WeakMap();
-
-function handleAlbumSlideTouchStart(event) {
-  const stageEl = event.currentTarget;
-  const slideEl = stageEl?.closest('[data-album-slide]');
-  if (!slideEl) return;
-  const touches = event.touches || [];
-  albumSlideGestureState.set(stageEl, {
-    startX: touches[0]?.clientX || 0,
-    startY: touches[0]?.clientY || 0,
-    startDistance: touches.length > 1 ? Math.hypot(
-      touches[0].clientX - touches[1].clientX,
-      touches[0].clientY - touches[1].clientY
-    ) : 0,
-    startScale: Number(stageEl.dataset.zoomScale || 1),
-    moved: false
-  });
-}
-
-function handleAlbumSlideTouchMove(event) {
-  const stageEl = event.currentTarget;
-  const slideEl = stageEl?.closest('[data-album-slide]');
-  const gesture = albumSlideGestureState.get(stageEl);
-  if (!slideEl || !gesture) return;
-  const touches = event.touches || [];
-
-  // pinch zoom dua jari
-  if (touches.length > 1 && gesture.startDistance > 0) {
-    const distance = Math.hypot(
-      touches[0].clientX - touches[1].clientX,
-      touches[0].clientY - touches[1].clientY
-    );
-    const scale = gesture.startScale * (distance / gesture.startDistance);
-    setAlbumSlideZoom(slideEl, scale);
-    gesture.moved = true;
-    return;
+  if (getEl('albumViewerSubtitle')) {
+    getEl('albumViewerSubtitle').textContent = `${nextIndex + 1}/${activeAlbumViewerItems.length} • ${activeAlbumViewerSummary}`;
   }
 
-  // pan saat sedang zoom (geser gambar mengikuti jari)
-  const currentScale = Number(stageEl.dataset.zoomScale || 1);
-  if (currentScale > 1) {
-    gesture.moved = true;
-    const nextOffsetX = (Number(stageEl.dataset.panX) || 0) + ((touches[0]?.clientX || 0) - (gesture.lastX ?? gesture.startX));
-    const nextOffsetY = (Number(stageEl.dataset.panY) || 0) + ((touches[0]?.clientY || 0) - (gesture.lastY ?? gesture.startY));
-    gesture.lastX = touches[0]?.clientX || 0;
-    gesture.lastY = touches[0]?.clientY || 0;
-    setAlbumSlideZoom(slideEl, currentScale, 0.5, 0.5, nextOffsetX, nextOffsetY);
-    return;
-  }
-
-  // swipe-down untuk menutup (hanya jika gerakan dominan vertikal ke bawah)
-  const deltaY = (touches[0]?.clientY || 0) - gesture.startY;
-  const deltaX = Math.abs((touches[0]?.clientX || 0) - gesture.startX);
-  if (deltaY > 12 && deltaY > deltaX) {
-    gesture.moved = true;
-    stageEl.style.transition = 'none';
-    stageEl.style.transform = `translateY(${Math.min(160, deltaY)}px) scale(${Math.max(0.82, 1 - deltaY / 900)})`;
-    stageEl.dataset.swipeDown = '1';
-  }
-}
-
-function handleAlbumSlideTouchEnd(event) {
-  const stageEl = event.currentTarget;
-  const slideEl = stageEl?.closest('[data-album-slide]');
-  const gesture = albumSlideGestureState.get(stageEl);
-  if (!stageEl || !slideEl) return;
-  albumSlideGestureState.delete(stageEl);
-
-  if (stageEl.dataset.swipeDown === '1') {
-    const translateMatch = /translateY\(([-\d.]+)px\)/.exec(stageEl.style.transform || '');
-    const translatedPx = translateMatch ? Number(translateMatch[1]) : 0;
-    delete stageEl.dataset.swipeDown;
-    if (translatedPx > 110) {
-      closeChatAlbumViewer();
-      return;
+  listEl.querySelectorAll('video[data-album-slide-video]').forEach((vidEl) => {
+    const vidIndex = Number(vidEl.getAttribute('data-album-slide-video'));
+    if (vidIndex !== nextIndex && !vidEl.paused) {
+      vidEl.pause();
     }
-    stageEl.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
-    stageEl.style.transform = `scale(${Number(stageEl.dataset.zoomScale || 1)})`;
-  }
-
-  if (gesture && !gesture.moved) {
-    // tap tunggal di area gambar: sembunyikan / tampilkan header+footer seperti WhatsApp
-    const targetTag = String(event.target?.tagName || '').toLowerCase();
-    if (targetTag === 'video') return;
-    toggleAlbumViewerChrome();
-  }
+  });
 }
 
 // mengunduh foto atau video yang sedang aktif tampil di layar penuh album
@@ -7145,12 +6794,11 @@ async function downloadActiveAlbumMedia() {
   const btn = getEl('albumViewerDownloadBtn');
   if (btn) btn.disabled = true;
 
-  const isVideo = String(currentItem.type || '').toLowerCase() === 'video';
   try {
     const response = await fetch(currentItem.url);
     if (!response.ok) throw new Error('Gagal mengunduh media.');
     const blob = await response.blob();
-    const ext = isVideo ? 'mp4' : 'jpg';
+    const ext = currentItem.type === 'video' ? 'mp4' : 'jpg';
     const blobUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = blobUrl;
@@ -7169,29 +6817,15 @@ async function downloadActiveAlbumMedia() {
 
 // menutup galeri album layar penuh dan menghentikan pemutaran video aktif
 function closeChatAlbumViewer() {
-  const pagerEl = getEl('albumViewerListContainer');
-  if (pagerEl) {
-    pagerEl.querySelectorAll('video').forEach((vidEl) => {
+  const listEl = getEl('albumViewerListContainer');
+  if (listEl) {
+    listEl.querySelectorAll('video').forEach((vidEl) => {
       try { vidEl.pause(); } catch {}
     });
-    pagerEl.scrollLeft = 0;
-    pagerEl.innerHTML = '';
-  }
-  const thumbStrip = getEl('albumViewerThumbStrip');
-  if (thumbStrip) thumbStrip.innerHTML = '';
-  const captionEl = getEl('albumViewerCaption');
-  if (captionEl) {
-    captionEl.textContent = '';
-    captionEl.classList.add('hidden');
-  }
-  if (albumViewerScrollRaf) {
-    cancelAnimationFrame(albumViewerScrollRaf);
-    albumViewerScrollRaf = 0;
+    listEl.innerHTML = '';
   }
   activeAlbumViewerItems = [];
   activeAlbumViewerIndex = 0;
-  activeAlbumViewerCaption = '';
-  albumViewerOpening = false;
   toggleModalVisibility('chatAlbumViewerModal', false);
 }
 
@@ -7291,9 +6925,6 @@ function jumpToChatMessageInstant(targetMessageId) {
   const targetRow = document.querySelector(`[data-community-msg-id="${CSS.escape(targetMessageId)}"]`);
   if (!targetRow) return false;
 
-  // content-visibility pada baris chat bisa membuat posisi belum terhitung;
-  // paksa layout untuk baris target sebelum discroll agar tidak meleset.
-  if (typeof targetRow.getBoundingClientRect === 'function') void targetRow.getBoundingClientRect();
   targetRow.scrollIntoView({ behavior: 'instant', block: 'center' });
   const bubbleTarget = targetRow.querySelector('[data-bubble-msg-id]') || targetRow;
 
@@ -7687,7 +7318,7 @@ function buildMessageReactionBadgesHtml(msg) {
   let totalReactions = 0;
 
   for (const reactionItem of reactionsList) {
-    const emojiChar = String(reactionItem?.emoji || '');
+    const emojiChar = String(reactionItem.emoji || '');
     if (!emojiChar) continue;
     groupedCounts.set(emojiChar, (groupedCounts.get(emojiChar) || 0) + 1);
     totalReactions += 1;
@@ -7699,19 +7330,27 @@ function buildMessageReactionBadgesHtml(msg) {
   if (totalReactions === 0) return '';
 
   const uniqueEntries = Array.from(groupedCounts.entries());
+  const isSingleReaction = totalReactions === 1 && uniqueEntries.length === 1;
+  const borderClass = userReactedAny ? 'border-slate-500/80' : 'border-slate-700/80';
+
+  if (isSingleReaction) {
+    const [singleEmoji] = uniqueEntries[0];
+    return `
+      <button type="button" data-msg-id="${escapeHtmlString(msg.id)}" onclick="openReactionDetailSheet(this.dataset.msgId, 'all', event)" class="w-6 h-6 p-0 rounded-full bg-[#141c2b] hover:bg-[#1c2638] border ${borderClass} ring-2 ring-[#050810] inline-flex items-center justify-center shadow-md transition-transform active:scale-90">
+        ${renderAppleStyleEmojiHtml(singleEmoji, 'w-3.5 h-3.5', 'text-[13px]')}
+      </button>
+    `;
+  }
+
   const emojisHtml = uniqueEntries
     .slice(0, 3)
-    .map(([emojiChar]) => renderAppleStyleEmojiHtml(emojiChar, 'w-[15px] h-[15px]', 'text-[13px]'))
+    .map(([emojiChar]) => renderAppleStyleEmojiHtml(emojiChar, 'w-3.5 h-3.5', 'text-[13px]'))
     .join('');
-  const countHtml = uniqueEntries.length > 1 || totalReactions > 1
-    ? `<span class="text-[10.5px] font-semibold leading-none tabular-nums">${totalReactions}</span>`
-    : '';
 
-  // pil reaksi ala WhatsApp: emoji + jumlah, ring mengikuti warna latar chat, plus garis hijau bila milik sendiri
   return `
-    <button type="button" data-msg-id="${escapeHtmlString(msg.id)}" onclick="openReactionDetailSheet(this.dataset.msgId, 'all', event)" class="wa-reaction-pill${userReactedAny ? ' is-mine' : ''}" aria-label="${totalReactions} reaksi">
-      <span class="wa-reaction-emoji-row">${emojisHtml}</span>
-      ${countHtml}
+    <button type="button" data-msg-id="${escapeHtmlString(msg.id)}" onclick="openReactionDetailSheet(this.dataset.msgId, 'all', event)" class="h-6 px-1.5 rounded-full bg-[#141c2b] hover:bg-[#1c2638] border ${borderClass} ring-2 ring-[#050810] inline-flex items-center justify-center gap-1 shadow-md transition-transform active:scale-90">
+      <span class="inline-flex items-center gap-0.5">${emojisHtml}</span>
+      <span class="text-[10px] font-mono-code font-semibold text-slate-200 leading-none">${totalReactions}</span>
     </button>
   `;
 }
@@ -7722,10 +7361,7 @@ let activeChatRoomTargetId = '';
 let activeChatHomeFilter = 'all';
 let dmRoomsListCache = [];
 let activeDmMessagesCache = [];
-let activeLightboxMediaMeta = { type: 'image', url: '', senderName: 'Member', caption: '' };
-// antrean media satu chat untuk navigasi kiri/kanan di lightbox ala WhatsApp
-let activeLightboxQueue = [];
-let activeLightboxQueueIndex = 0;
+let activeLightboxMediaMeta = { type: 'image', url: '', senderName: 'Member' };
 
 // ubah filter pill di beranda chat
 function setChatHomeFilter(filterKey) {
@@ -7981,46 +7617,18 @@ function hideChatRoomLoaderNow() {
 
 function attachRoomMediaScrollSettlers(viewport, shouldLockToBottom = true) {
   if (!viewport || !shouldLockToBottom) return;
-
-  // Satu observer untuk seluruh media, bukan satu listener per gambar.
-  // Versi lama memasang listener 'load' pada setiap <img>, dan pada room dengan
-  // banyak media setiap gambar yang selesai memicu reflow + scroll correction.
-  const pendingMedia = Array.from(viewport.querySelectorAll('img, video')).filter((mediaEl) => {
+  const mediaElements = viewport.querySelectorAll('img, video');
+  mediaElements.forEach((mediaEl) => {
     const isVideo = mediaEl.tagName === 'VIDEO';
-    return isVideo ? mediaEl.readyState < 1 : !mediaEl.complete;
-  });
-  if (pendingMedia.length === 0) return;
-
-  let settledCount = 0;
-  const settleOnce = () => {
-    settledCount += 1;
-    if (settledCount !== pendingMedia.length) return;
-    const distanceFromBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
-    if (distanceFromBottom < 420) forceScrollChatToBottomInstant();
-  };
-
-  if (typeof IntersectionObserver === 'function') {
-    const mediaObserver = new IntersectionObserver((entries) => {
-      let shouldSettle = false;
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        const mediaEl = entry.target;
-        const isVideo = mediaEl.tagName === 'VIDEO';
-        const isReady = isVideo ? mediaEl.readyState >= 1 : mediaEl.complete;
-        if (!isReady) continue;
-        mediaObserver.unobserve(mediaEl);
-        shouldSettle = true;
+    const isAlreadyReady = isVideo ? mediaEl.readyState >= 1 : mediaEl.complete;
+    if (isAlreadyReady) return;
+    const onMediaReady = () => {
+      const distanceFromBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+      if (distanceFromBottom < 420) {
+        forceScrollChatToBottomInstant();
       }
-      if (shouldSettle) settleOnce();
-    }, { root: viewport, rootMargin: '200px 0px' });
-
-    pendingMedia.forEach((mediaEl) => mediaObserver.observe(mediaEl));
-    return;
-  }
-
-  pendingMedia.forEach((mediaEl) => {
-    const isVideo = mediaEl.tagName === 'VIDEO';
-    mediaEl.addEventListener(isVideo ? 'loadedmetadata' : 'load', settleOnce, { once: true });
+    };
+    mediaEl.addEventListener(isVideo ? 'loadedmetadata' : 'load', onMediaReady, { once: true });
   });
 }
 
@@ -8439,8 +8047,9 @@ function renderChatHomeView(forceRender = false) {
       const selectedAvatarOverlay = isSelected
         ? '<span class="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full accent-bg border-2 border-[#050810] text-slate-950 flex items-center justify-center shadow-md"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg></span>'
         : '';
-      // baris daftar chat gaya WhatsApp: tanpa kartu, garis pemisah tipis, avatar besar
-      const cardToneClass = isSelected ? 'is-selected' : '';
+      const cardToneClass = isSelected
+        ? 'bg-slate-800/90 accent-border ring-1 ring-[var(--accent-main)]'
+        : 'bg-slate-900/70 hover:bg-slate-900 border-slate-800/85 hover:border-slate-700';
 
       return `
         <button
@@ -8453,24 +8062,26 @@ function renderChatHomeView(forceRender = false) {
           ontouchstart="startHomeChatLongPress(this.dataset.roomType, this.dataset.targetId, this.dataset.chatTitle, event)"
           ontouchend="cancelHomeChatLongPress()"
           ontouchmove="cancelHomeChatLongPress()"
-          class="wa-chat-row${cardToneClass ? ` ${cardToneClass}` : ''}">
+          class="w-full text-left rounded-3xl border px-3.5 py-3 flex items-center gap-3 select-none transition-all active:scale-[0.99] ${cardToneClass}">
           <div class="relative shrink-0">
             ${row.avatarHtml}
             ${selectedAvatarOverlay}
           </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-baseline justify-between gap-2">
-              <p class="wa-chat-row-title truncate">${escapeHtmlString(row.title)}</p>
-              <span class="wa-chat-row-time shrink-0 ${row.unreadCount > 0 ? 'is-unread' : ''}">${row.timestamp ? escapeHtmlString(formatWibTimeOnly(row.timestamp)) : ''}</span>
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <p class="text-sm font-bold text-white truncate">${escapeHtmlString(row.title)}</p>
+                ${row.sourceBadgeHtml}
+              </div>
+              <span class="text-[10px] font-mono-code text-slate-500 shrink-0">${row.timestamp ? escapeHtmlString(formatWibTimeOnly(row.timestamp)) : ''}</span>
             </div>
-            <div class="flex items-center justify-between gap-2 mt-0.5">
-              <p class="wa-chat-row-preview truncate">${escapeHtmlString(row.subtitle)}</p>
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs text-slate-400 truncate">${escapeHtmlString(row.subtitle)}</p>
               <div class="flex items-center gap-1.5 shrink-0">
                 ${pinIconHtml}
                 ${unreadPill}
               </div>
             </div>
-            <div class="mt-1">${row.sourceBadgeHtml}</div>
           </div>
         </button>
       `;
@@ -8516,70 +8127,7 @@ function renderChatHomeView(forceRender = false) {
   }
 }
 
-// ============================================================================
-// LAPIS UI WHATSAPP: centang, baris meta, haptic, dan status pengiriman
-// Dipakai bersama oleh linimasa community/DM dan linimasa bot WhatsApp agar
-// tampilan gelembung konsisten dengan aplikasi WhatsApp.
-// ============================================================================
-
-// getar halus saat tekan-lama (WhatsApp memberi umpan balik haptic; abaikan bila tak didukung)
-function triggerHapticFeedback(durationMs = 12) {
-  try {
-    if (navigator.vibrate) navigator.vibrate(durationMs);
-  } catch {
-    // sebagian browser memblokir vibrate tanpa interaksi pengguna; bukan error fatal
-  }
-}
-
-// status centang: none (belum ada centang), sent (1 centang), delivered (2 centang), read (2 centang biru)
-function resolveMessageDeliveryState(msg) {
-  if (!msg) return 'sent';
-  if (msg.pending || msg.isPending || msg.status === 'sending') return 'none';
-  if (msg.status === 'read' || msg.readAt || (Array.isArray(msg.readBy) && msg.readBy.length > 0)) return 'read';
-  if (msg.status === 'delivered' || msg.deliveredAt) return 'delivered';
-  return 'sent';
-}
-
-// ikon centang WhatsApp: satu centang untuk terkirim, dua centang untuk diterima/dibaca
-function buildWaTicksHtml(state = 'sent', extraClass = '') {
-  if (state === 'none') {
-    return `<span class="wa-ticks is-sent ${extraClass}" aria-hidden="true"><svg viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 6.2l2.6 2.9L9 3.2"/></svg></span>`;
-  }
-  if (state === 'read' || state === 'delivered') {
-    return `<span class="wa-ticks ${state === 'read' ? 'is-read' : 'is-sent'} ${extraClass}" aria-hidden="true"><svg viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.4 6.2l2.6 2.9 5-6.3"/><path d="M7.4 6.4l2.4 2.7 5.4-6.4"/></svg></span>`;
-  }
-  return `<span class="wa-ticks is-sent ${extraClass}" aria-hidden="true"><svg viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 6.2l2.6 2.9L9 3.2"/></svg></span>`;
-}
-
-// baris meta gelembung: jam, centang (hanya pesan sendiri), jumlah dibaca, dan aksi
-function buildWaMetaRowHtml({
-  msg,
-  timeLabel,
-  isMine = false,
-  showReactButton = false,
-  showReplyButton = false,
-  viewsHtml = '',
-  extraClass = ''
-}) {
-  const deliveryState = resolveMessageDeliveryState(msg);
-  const ticksHtml = isMine ? buildWaTicksHtml(deliveryState) : '';
-  const reactButtonHtml = showReactButton
-    ? `<button type="button" data-msg-id="${escapeHtmlString(msg?.id || '')}" onclick="openMessageActionPopup(this.dataset.msgId, this, event)" title="Reaksi" aria-label="Beri reaksi" class="wa-meta-btn"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></button>`
-    : '';
-  const replyButtonHtml = showReplyButton
-    ? `<button type="button" data-msg-id="${escapeHtmlString(msg?.id || '')}" onclick="setCommunityReplyTarget(this.dataset.msgId)" title="Balas" aria-label="Balas pesan" class="wa-meta-btn"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h9a7 7 0 017 7v3"/></svg></button>`
-    : '';
-
-  return `
-    <div class="wa-meta-row ${extraClass}">
-      ${viewsHtml}
-      <span class="wa-meta-time">${escapeHtmlString(timeLabel)}</span>
-      ${ticksHtml}
-      ${(reactButtonHtml || replyButtonHtml) ? `<span class="wa-bubble-actions">${replyButtonHtml}${reactButtonHtml}</span>` : ''}
-    </div>
-  `;
-}
-
+// membangun elemen svg ekor melengkung gaya whatsapp untuk pesan pertama di tiap kelompok
 function buildChatBubbleTailHtml(isMine) {
   const sideClass = isMine ? 'chat-bubble-tail-mine' : 'chat-bubble-tail-other';
   return `<svg class="chat-bubble-tail ${sideClass}" viewBox="0 0 11 15" fill="none" aria-hidden="true"><path d="M0.5 1 H9.4 C10.3 1 10.5 2 9.9 2.7 C6.8 5.9 3.6 9.5 1.5 14.2 L0.5 14.2 Z" fill="var(--bubble-bg)" /><path d="M2 0.5 H9.4 C10.4 0.5 10.8 1.8 10.0 2.7 C6.9 5.9 3.6 9.5 1.5 14.2" stroke="var(--bubble-border)" stroke-width="1" stroke-linecap="round" /></svg>`;
@@ -8639,8 +8187,8 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
       lastDayLabel = dayLabel;
       previousSenderKey = '';
       blocks.push(`
-        <div class="flex justify-center my-3">
-          <span class="wa-day-chip px-3 py-1 rounded-md">${escapeHtmlString(dayLabel)}</span>
+        <div class="flex justify-center my-2.5">
+          <span class="px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[10px] font-mono-code font-semibold text-slate-400 shadow-sm">${escapeHtmlString(dayLabel)}</span>
         </div>
       `);
     }
@@ -8673,37 +8221,37 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
       `;
     } else if (msgType === 'album' && Array.isArray(msg.mediaItems) && msg.mediaItems.length > 0) {
       bodyContentHtml = `
-        <div class="space-y-1">
+        <div class="space-y-1.5">
           ${buildChatAlbumGridHtml(msg, senderName, senderAvatar, timeLabel)}
-          ${msg.text ? `<p class="emoji-ios text-[13px] leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-0.5 pt-1">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1.5 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
         </div>
       `;
     } else if (msgType === 'image' && msg.mediaUrl) {
       bodyContentHtml = `
-        <div class="space-y-1">
-          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('image', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="wa-media-card">
-            <img src="${escapeHtmlString(msg.mediaUrl)}" alt="Foto" loading="lazy" decoding="async" draggable="false" />
+        <div class="space-y-1.5">
+          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('image', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative max-w-[236px] sm:max-w-[268px] rounded-[13px] overflow-hidden bg-slate-900 cursor-zoom-in">
+            <img src="${escapeHtmlString(msg.mediaUrl)}" alt="Foto" decoding="async" class="w-full max-h-72 object-cover block" />
           </div>
-          ${msg.text ? `<p class="emoji-ios text-[13px] leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-0.5 pt-1">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1.5 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
         </div>
       `;
     } else if (msgType === 'video' && msg.mediaUrl) {
       const resolvedVideoPoster = String(msg.posterUrl || '').trim() || videoPosterMemoryMap.get(msg.mediaUrl) || '';
       const posterImgHtml = resolvedVideoPoster
-        ? `<img src="${escapeHtmlString(resolvedVideoPoster)}" alt="Video" loading="lazy" decoding="async" class="w-full aspect-[4/3] max-h-[300px] object-cover block" />`
-        : `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-video-poster-src="${escapeHtmlString(msg.mediaUrl)}" alt="Video" decoding="async" class="w-full aspect-[4/3] max-h-[300px] object-cover block opacity-0 transition-opacity duration-200" />`;
+        ? `<img src="${escapeHtmlString(resolvedVideoPoster)}" alt="Video" decoding="async" class="w-full max-h-72 min-h-[160px] object-cover block" />`
+        : `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-video-poster-src="${escapeHtmlString(msg.mediaUrl)}" alt="Video" decoding="async" class="w-full aspect-[4/3] min-h-[160px] max-h-72 object-cover block opacity-0 transition-opacity duration-200" />`;
 
       bodyContentHtml = `
-        <div class="space-y-1">
-          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('video', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="wa-media-card">
+        <div class="space-y-1.5">
+          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('video', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative w-[236px] sm:w-[268px] rounded-[13px] overflow-hidden bg-gradient-to-br from-slate-900 to-slate-950 cursor-pointer group/vid">
             ${posterImgHtml}
-            <div class="wa-media-play">
-              <span>
+            <div class="absolute inset-0 bg-black/25 group-hover/vid:bg-black/35 flex items-center justify-center transition-colors">
+              <span class="w-12 h-12 rounded-full bg-black/65 backdrop-blur-md border border-white/25 text-white flex items-center justify-center shadow-xl group-hover/vid:scale-110 transition-transform">
                 <svg class="w-5 h-5 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
               </span>
             </div>
           </div>
-          ${msg.text ? `<p class="emoji-ios text-[13px] leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-0.5 pt-1">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1.5 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
         </div>
       `;
     } else if (msgType === 'audio' && msg.mediaUrl) {
@@ -8724,40 +8272,34 @@ function renderActiveWaRoomTimeline(shouldScrollBottom = true, forceRender = fal
 
     const isTransparentBubble = msgType === 'sticker' || isSingleEmojiOnly;
     const showTail = !isConsecutiveSameUser && !isTransparentBubble;
-    const waCornerCls = showTail
-      ? (isMine ? 'rounded-[10px] rounded-tr-[3px]' : 'rounded-[10px] rounded-tl-[3px]')
-      : (isConsecutiveSameUser ? 'rounded-[10px] rounded-tr-[3px] rounded-br-[3px]' : 'rounded-[10px]');
-    const paddingCls = isMediaBubble ? 'p-1.5' : 'px-3 pt-1.5 pb-1';
+    const cornerCls = showTail
+      ? (isMine ? 'rounded-[18px] rounded-tr-none' : 'rounded-[18px] rounded-tl-none')
+      : 'rounded-[18px]';
+    const paddingCls = isMediaBubble ? 'p-1.5' : 'px-3 py-1.5';
     const bubbleClass = isTransparentBubble
       ? `bg-transparent p-0 flex flex-col ${isMine ? 'items-end' : 'items-start'}`
       : (isMine
-        ? `chat-bubble-mine ${waCornerCls} ${paddingCls}`
-        : `chat-bubble-other ${waCornerCls} ${paddingCls}`);
+        ? `chat-bubble-mine text-slate-100 ${cornerCls} ${paddingCls} shadow-sm`
+        : `chat-bubble-other text-slate-200 ${cornerCls} ${paddingCls} shadow-sm`);
     const tailHtml = showTail ? buildChatBubbleTailHtml(isMine) : '';
-    // meta WA: jam + centang; pesan bot (fromMe) dianggap terkirim penuh
-    const waMetaHtml = buildWaMetaRowHtml({
-      msg: { id: msg.id, status: msg.status || (isMine ? 'delivered' : '') },
-      timeLabel,
-      isMine,
-      showReactButton: false,
-      showReplyButton: false,
-      extraClass: isMediaBubble || isTransparentBubble ? 'px-0.5' : ''
-    });
+    const timeRowClass = isSingleEmojiOnly
+      ? `mt-1 px-2 py-0.5 rounded-full text-[9px] font-mono-code ${isMine ? 'bg-emerald-500/20 border border-emerald-500/35 text-slate-200' : 'bg-slate-900/90 border border-slate-800 text-slate-400'}`
+      : `text-[9px] font-mono-code text-slate-400 text-right mt-1 ${isMediaBubble || msgType === 'sticker' ? 'px-1.5 pb-0.5' : ''}`;
 
     blocks.push(`
-      <div class="flex ${isMine ? 'justify-end pr-2.5' : 'justify-start pl-2.5'} ${isConsecutiveSameUser ? 'mt-[2px]' : 'mt-2.5'}">
+      <div class="flex ${isMine ? 'justify-end pr-2.5' : 'justify-start pl-2.5'} ${isConsecutiveSameUser ? 'mt-0.5' : 'mt-2.5'}">
         <div class="relative max-w-[78%] sm:max-w-[65%] w-fit text-xs ${bubbleClass}">
           ${tailHtml}
-          ${!isConsecutiveSameUser ? `<p class="text-[12px] font-semibold mb-0.5 ${isMine ? 'text-emerald-300 text-right' : 'text-emerald-400'} ${isMediaBubble || isTransparentBubble ? 'px-0.5 pt-0.5' : ''}">${escapeHtmlString(senderName)}</p>` : ''}
+          ${!isConsecutiveSameUser ? `<p class="text-[10px] font-bold mb-1 ${isMine ? 'text-emerald-300 text-right' : 'text-sky-300'} ${isMediaBubble || isTransparentBubble ? 'px-1.5 pt-0.5' : ''}">${escapeHtmlString(senderName)}</p>` : ''}
           ${bodyContentHtml}
-          ${waMetaHtml}
+          <p class="${timeRowClass}">${escapeHtmlString(timeLabel)}</p>
         </div>
       </div>
     `);
   }
 
   viewport.innerHTML = blocks.join('');
-  hydrateVisibleVideoPosters(viewport);
+  hydrateMissingVideoPosters(viewport);
   attachRoomMediaScrollSettlers(viewport, shouldScrollBottom);
 
   if (shouldScrollBottom) {
@@ -8831,8 +8373,8 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
       lastDayLabel = dayLabel;
       previousNormalMsg = null;
       blocks.push(`
-        <div class="flex justify-center my-3">
-          <span class="wa-day-chip px-3 py-1 rounded-md">${escapeHtmlString(dayLabel)}</span>
+        <div class="flex justify-center my-2.5">
+          <span class="px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[10px] font-mono-code font-semibold text-slate-400 shadow-sm">${escapeHtmlString(dayLabel)}</span>
         </div>
       `);
     }
@@ -8938,9 +8480,9 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
       `;
     } else if (isAlbumCard) {
       bodyContentHtml = `
-        <div class="space-y-1">
+        <div class="space-y-1.5">
           ${buildChatAlbumGridHtml(msg, senderName, senderAvatar, timeLabel)}
-          ${msg.text ? `<p class="emoji-ios text-[13px] leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-0.5 pt-1">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1.5 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
         </div>
       `;
     } else if (msg.type === 'audio' && msg.mediaUrl) {
@@ -8978,30 +8520,30 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
       `;
     } else if (msg.type === 'image' && msg.mediaUrl) {
       bodyContentHtml = `
-        <div class="space-y-1">
-          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('image', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="wa-media-card">
-            <img src="${escapeHtmlString(msg.mediaUrl)}" alt="Foto" loading="lazy" decoding="async" draggable="false" />
+        <div class="space-y-1.5">
+          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('image', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative max-w-[236px] sm:max-w-[268px] rounded-[13px] overflow-hidden bg-slate-900 cursor-zoom-in">
+            <img src="${escapeHtmlString(msg.mediaUrl)}" alt="Foto" decoding="async" class="w-full max-h-72 object-cover block" />
           </div>
-          ${msg.text ? `<p class="emoji-ios text-[13px] leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-0.5 pt-1">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1.5 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
         </div>
       `;
     } else if (msg.type === 'video' && msg.mediaUrl) {
       const resolvedVideoPoster = String(msg.posterUrl || '').trim() || videoPosterMemoryMap.get(msg.mediaUrl) || '';
       const posterImgHtml = resolvedVideoPoster
-        ? `<img src="${escapeHtmlString(resolvedVideoPoster)}" alt="Video" loading="lazy" decoding="async" class="w-full aspect-[4/3] max-h-[300px] object-cover block" />`
-        : `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-video-poster-src="${escapeHtmlString(msg.mediaUrl)}" alt="Video" decoding="async" class="w-full aspect-[4/3] max-h-[300px] object-cover block opacity-0 transition-opacity duration-200" />`;
+        ? `<img src="${escapeHtmlString(resolvedVideoPoster)}" alt="Video" decoding="async" class="w-full max-h-72 min-h-[160px] object-cover block" />`
+        : `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-video-poster-src="${escapeHtmlString(msg.mediaUrl)}" alt="Video" decoding="async" class="w-full aspect-[4/3] min-h-[160px] max-h-72 object-cover block opacity-0 transition-opacity duration-200" />`;
 
       bodyContentHtml = `
         <div class="space-y-1.5">
-          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('video', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="wa-media-card">
+          <div data-media-url="${escapeHtmlString(msg.mediaUrl)}" data-sender-name="${escapeHtmlString(senderName)}" data-sender-avatar="${escapeHtmlString(senderAvatar)}" data-time-label="${escapeHtmlString(timeLabel)}" onclick="openChatMediaLightbox('video', this.dataset.mediaUrl, this.dataset.senderName, this.dataset.senderAvatar, this.dataset.timeLabel)" class="relative w-[236px] sm:w-[268px] rounded-[13px] overflow-hidden bg-gradient-to-br from-slate-900 to-slate-950 cursor-pointer group/vid">
             ${posterImgHtml}
-            <div class="wa-media-play">
-              <span>
+            <div class="absolute inset-0 bg-black/25 group-hover/vid:bg-black/35 flex items-center justify-center transition-colors">
+              <span class="w-12 h-12 rounded-full bg-black/65 backdrop-blur-md border border-white/25 text-white flex items-center justify-center shadow-xl group-hover/vid:scale-110 transition-transform">
                 <svg class="w-5 h-5 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
               </span>
             </div>
           </div>
-          ${msg.text ? `<p class="emoji-ios text-[13px] leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-0.5 pt-1">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
+          ${msg.text ? `<p class="emoji-ios text-[13px] text-slate-100 leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-1.5 pt-0.5">${formatTextWithAppleEmojis(msg.text)}</p>` : ''}
         </div>
       `;
     } else {
@@ -9012,37 +8554,26 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
     const isTransparentCard = msg.type === 'sticker' || isSingleEmojiOnly;
     const hasBubbleReaction = Boolean(reactionBadgeHtml && !isTransparentCard);
     const showTail = !isConsecutiveSameUser && !isTransparentCard;
+    const cornerRadius = showTail
+      ? (isMine ? 'rounded-[18px] rounded-tr-none' : 'rounded-[18px] rounded-tl-none')
+      : 'rounded-[18px]';
     const padClass = isMediaCard
       ? `p-1.5 ${hasBubbleReaction ? 'pb-2.5' : ''}`
       : `px-3 pt-1.5 ${hasBubbleReaction ? 'pb-2.5' : 'pb-1.5'}`;
-    // kelas radius mengikuti WhatsApp: 10px, sudut atas menempel saat pesan berurutan
-    const waCornerClass = showTail
-      ? (isMine ? 'rounded-[10px] rounded-tr-[3px]' : 'rounded-[10px] rounded-tl-[3px]')
-      : (isConsecutiveSameUser ? 'rounded-[10px] rounded-tr-[3px] rounded-br-[3px]' : 'rounded-[10px]');
     const bubbleClass = isTransparentCard
       ? `bg-transparent p-0 flex flex-col ${isMine ? 'items-end' : 'items-start'}`
       : (isMine
-        ? `w-fit chat-bubble-mine ${waCornerClass} ${padClass}`
-        : `w-fit chat-bubble-other ${waCornerClass} ${padClass}`);
+        ? `w-fit chat-bubble-mine text-slate-100 ${cornerRadius} ${padClass} shadow-sm`
+        : `w-fit chat-bubble-other text-slate-100 ${cornerRadius} ${padClass} shadow-sm`);
     const tailHtml = showTail ? buildChatBubbleTailHtml(isMine) : '';
 
-    // baris meta gaya WhatsApp: jam + centang + aksi, dengan latar tipis untuk emoji tunggal
-    const metaRowHtml = isSingleEmojiOnly
-      ? `<div class="wa-meta-row"><span class="wa-meta-time px-1.5 py-0.5 rounded-full bg-black/35">${escapeHtmlString(timeLabel)}</span>${isMine ? buildWaTicksHtml(resolveMessageDeliveryState(msg)) : ''}</div>`
-      : buildWaMetaRowHtml({
-          msg,
-          timeLabel,
-          isMine,
-          showReactButton: activeChatRoomType === 'community',
-          showReplyButton: true,
-          viewsHtml: viewCountBadgeHtml,
-          extraClass: isMediaCard ? 'px-0.5' : ''
-        });
+    const metaRowClass = isSingleEmojiOnly
+      ? `inline-flex items-center justify-end gap-1.5 mt-1 px-2 py-0.5 rounded-full text-[10px] font-mono-code ${isMine ? 'bg-emerald-500/18 border border-emerald-500/30 text-slate-300' : 'bg-slate-900/90 border border-slate-800/95 text-slate-400'}`
+      : `flex items-center justify-end gap-1.5 mt-1 text-[10px] font-mono-code text-slate-400 ${isMediaCard ? 'px-1.5 pb-0.5' : ''}`;
 
-    // pil reaksi menempel di tepi bawah gelembung seperti WhatsApp (menumpuk ke border)
     const reactionWrapClass = isTransparentCard
-      ? 'mt-1 mb-0.5 relative z-10 px-1'
-      : '-mt-[13px] mb-1 relative z-10 px-2.5';
+      ? 'mt-0.5 mb-0.5 relative z-10 px-1.5'
+      : '-mt-2 mb-0.5 relative z-10 px-2';
 
     const avatarSlotHtml = isConsecutiveSameUser
       ? '<div class="w-8 shrink-0"></div>'
@@ -9058,6 +8589,10 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
         </div>
       `;
 
+    const reactBtnHtml = activeChatRoomType === 'community'
+      ? `<button type="button" data-msg-id="${escapeHtmlString(msg.id)}" onclick="openMessageActionPopup(this.dataset.msgId, this, event)" title="Reaksi / Opsi" class="p-0.5 rounded hover:bg-slate-800/80 text-slate-400 hover:text-white transition-colors"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></button>`
+      : '';
+
     blocks.push(`
       <div data-community-msg-id="${escapeHtmlString(msg.id)}" class="flex items-start gap-3 ${isMine ? 'flex-row-reverse' : ''} ${isConsecutiveSameUser ? 'mt-0.5' : 'mt-2.5'} group/msg">
         ${avatarSlotHtml}
@@ -9070,12 +8605,19 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
             ontouchstart="startMessageLongPress(this.dataset.bubbleMsgId, this, event)"
             ontouchend="cancelMessageLongPress()"
             ontouchmove="cancelMessageLongPress()"
-            class="relative ${bubbleClass}">
+            class="relative transition-transform ${bubbleClass}">
             ${tailHtml}
             ${replyQuoteHtml}
             ${bodyContentHtml}
 
-            ${metaRowHtml}
+            <div class="${metaRowClass}">
+              <span>${escapeHtmlString(timeLabel)}</span>
+              ${viewCountBadgeHtml}
+              ${reactBtnHtml}
+              <button type="button" data-msg-id="${escapeHtmlString(msg.id)}" onclick="setCommunityReplyTarget(this.dataset.msgId)" title="Balas Pesan" class="p-0.5 rounded hover:bg-slate-800/80 text-slate-400 hover:text-white transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+              </button>
+            </div>
           </div>
 
           ${reactionBadgeHtml ? `<div class="${reactionWrapClass}">${reactionBadgeHtml}</div>` : ''}
@@ -9087,7 +8629,7 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
   // menghidrasi kanvas welcome, poster video, dan durasi akurat pemutar pesan suara
   viewport.innerHTML = blocks.join('');
   hydrateAllWelcomeCanvases();
-  hydrateVisibleVideoPosters(viewport);
+  hydrateMissingVideoPosters(viewport);
   hydrateVoiceNotePlayers(viewport);
   attachRoomMediaScrollSettlers(viewport, shouldScrollBottom);
 
@@ -9498,12 +9040,8 @@ function playChatNotificationSound(soundType = 'receive') {
 // long-press mobile, popup floating emoji reaction, pin admin, dan hapus pesan
 function startMessageLongPress(messageId, anchorEl, touchEvent) {
   cancelMessageLongPress();
-  // tekan-lama ala WhatsApp: getar halus + skala gelembung sedikit mengecil
   messageLongPressTimer = setTimeout(() => {
-    triggerHapticFeedback(14);
-    anchorEl?.classList?.add('wa-bubble-pressed');
     openMessageActionPopup(messageId, anchorEl, touchEvent);
-    setTimeout(() => anchorEl?.classList?.remove('wa-bubble-pressed'), 140);
   }, 430);
 }
 
@@ -9757,26 +9295,27 @@ async function renderExtendedEmojiCategoriesGrid() {
 
   if (gridEl.getAttribute('data-rendered') === '1') return;
 
-  // kerangka dulu, tile dibangun per kategori saat mendekati viewport (sama seperti panel input)
-  emojiSectionHydrationMap.clear();
-  appleEmojiCatalogCache.forEach((group, idx) => {
-    emojiSectionHydrationMap.set(`extendedEmojiCatSec_${idx}`, group);
-  });
+  gridEl.innerHTML = appleEmojiCatalogCache.map((group) => {
+    const tilesHtml = group.items.map((entry) => `
+      <button
+        type="button"
+        onclick="triggerFloatingEmojiReaction('${escapeHtmlString(entry.char)}')"
+        class="aspect-square rounded-xl hover:bg-slate-800/90 flex items-center justify-center transition-transform hover:scale-115 active:scale-90"
+      >
+        ${renderAppleStyleEmojiHtml(entry.char, 'w-7 h-7', 'text-2xl', entry.image, true)}
+      </button>
+    `).join('');
 
-  gridEl.innerHTML = appleEmojiCatalogCache.map((group, idx) => `
-    <section id="extendedEmojiCatSec_${idx}" class="xu-emoji-section" data-emoji-source="extended" data-hydrated="0" style="min-height:${Math.max(60, Math.ceil(group.items.length / 7) * 36 + 22)}px">
-      <div class="xu-emoji-picker-head">${escapeHtmlString(group.category)}</div>
-      <div data-emoji-grid class="grid grid-cols-7 sm:grid-cols-8 gap-0.5"></div>
-    </section>
-  `).join('');
+    return `
+      <section class="space-y-1.5">
+        <h4 class="text-xs font-bold text-slate-300 px-1 sticky top-0 py-1 bg-[#0b101d]/95 backdrop-blur-sm z-10">${escapeHtmlString(group.category)}</h4>
+        <div class="grid grid-cols-7 sm:grid-cols-8 gap-1">
+          ${tilesHtml}
+        </div>
+      </section>
+    `;
+  }).join('');
   gridEl.setAttribute('data-rendered', '1');
-
-  hydrateEmojiSection(gridEl.querySelector('.xu-emoji-section'));
-
-  const observer = ensureEmojiSectionObserver(gridEl);
-  const remainingSections = Array.from(gridEl.querySelectorAll('.xu-emoji-section')).slice(1);
-  if (observer) remainingSections.forEach((sectionEl) => observer.observe(sectionEl));
-  else remainingSections.forEach(hydrateEmojiSection);
 }
 
 // buka bottom sheet pilih reaksi lengkap ala apple tanpa kolom keyboard hp
@@ -9845,30 +9384,19 @@ function openMessageActionPopup(messageId, anchorEl, triggerEvent) {
   overlay.classList.remove('hidden');
 
   if (isCommunityRoom) {
-    // bar emoji menempel pada gelembung yang diketuk (di atasnya, atau di bawahnya bila sempit)
     const anchorRect = anchorEl?.getBoundingClientRect ? anchorEl.getBoundingClientRect() : null;
-    const pillWidth = Math.min(300, window.innerWidth - 20);
-    const barHeight = 54;
-    const margin = 10;
+    const pillWidth = Math.min(316, window.innerWidth - 24);
+    const chatColumnOffset = Math.max(0, Math.round((window.innerWidth - Math.min(window.innerWidth, 896)) / 2));
+    const fixedLeftPos = Math.min(window.innerWidth - pillWidth - 12, chatColumnOffset + 12);
 
     reactionBar.style.width = `${Math.round(pillWidth)}px`;
+    reactionBar.style.left = `${Math.round(fixedLeftPos)}px`;
 
     if (anchorRect) {
-      const centeredLeft = anchorRect.left + anchorRect.width / 2 - pillWidth / 2;
-      const clampedLeft = Math.max(margin, Math.min(window.innerWidth - pillWidth - margin, centeredLeft));
-      reactionBar.style.left = `${Math.round(clampedLeft)}px`;
-
-      const spaceAbove = anchorRect.top;
-      const placeBelow = spaceAbove < barHeight + margin + 60;
-      const idealTop = placeBelow
-        ? Math.min(window.innerHeight - barHeight - margin, anchorRect.bottom + margin)
-        : Math.max(margin + 56, anchorRect.top - barHeight - margin);
+      const idealTop = anchorRect.top > 142 ? anchorRect.top - 64 : Math.min(window.innerHeight - 104, Math.max(78, anchorRect.bottom + 8));
       reactionBar.style.top = `${Math.round(idealTop)}px`;
-      reactionBar.dataset.placement = placeBelow ? 'below' : 'above';
     } else {
-      reactionBar.style.left = `${margin}px`;
-      reactionBar.style.top = '96px';
-      reactionBar.dataset.placement = 'above';
+      reactionBar.style.top = '88px';
     }
   }
 }
@@ -9910,19 +9438,6 @@ function triggerFloatingDeleteAction() {
   const targetId = activeFloatingMessageId;
   closeMessageActionPopup();
   deleteCommunityMessage(targetId);
-}
-
-// salin teks pesan ala WhatsApp (menu "Salin" pada long-press)
-async function triggerFloatingCopyAction() {
-  if (!activeFloatingMessageId) return;
-  const targetMsg = getActiveRoomMessagesList().find((messageItem) => messageItem.id === activeFloatingMessageId);
-  const messageText = String(targetMsg?.text || '').trim();
-  closeMessageActionPopup();
-  if (!messageText) {
-    showCyberToast('Tidak Ada Teks', 'Pesan ini tidak berisi teks untuk disalin.', 'info');
-    return;
-  }
-  await copyTextToClipboard(messageText, 'Teks Disalin');
 }
 
 function sendCommunityReaction(messageId, emojiChar) {
@@ -9973,8 +9488,7 @@ function closeReactionDetailSheet() {
 // tangani klik pill emoji di samping tombol semua (ikut react jika belum, filter jika sudah)
 function handleReactionDetailEmojiClick(messageId, emojiChar) {
   if (!messageId || !emojiChar) return;
-  const targetMsg = getActiveRoomMessagesList().find((msg) => msg.id === messageId)
-    || communityMessagesCache.find((msg) => msg.id === messageId);
+  const targetMsg = communityMessagesCache.find((msg) => msg.id === messageId);
   if (!targetMsg) return;
 
   const reactions = Array.isArray(targetMsg.reactions) ? targetMsg.reactions : [];
@@ -10004,8 +9518,7 @@ function renderReactionDetailSheetContent() {
   const deleteMsgBtn = getEl('reactionDetailDeleteMsgBtn');
   if (!listEl) return;
 
-  const targetMsg = getActiveRoomMessagesList().find((msg) => msg.id === activeDetailReactionMessageId)
-    || communityMessagesCache.find((msg) => msg.id === activeDetailReactionMessageId);
+  const targetMsg = communityMessagesCache.find((msg) => msg.id === activeDetailReactionMessageId);
   if (!targetMsg) {
     closeReactionDetailSheet();
     return;
@@ -10446,31 +9959,23 @@ function requestOlderRoomMessages() {
 }
 
 // memantau posisi scroll tanpa memicu pemuatan pesan lama saat room baru dibuka
-let chatScrollVisibilityRaf = 0;
-
 function handleChatScrollVisibility() {
-  // scroll handler dibatasi 1x per frame: membaca scrollTop/scrollHeight di setiap
-  // event scroll tanpa throttle memaksa layout sync berulang saat momentum scroll.
-  if (chatScrollVisibilityRaf) return;
-  chatScrollVisibilityRaf = requestAnimationFrame(() => {
-    chatScrollVisibilityRaf = 0;
-    const viewport = getEl('communityMessagesContainer');
-    const scrollBtn = getEl('chatScrollBottomBtn');
-    if (!viewport) return;
+  const viewport = getEl('communityMessagesContainer');
+  const scrollBtn = getEl('chatScrollBottomBtn');
+  if (!viewport) return;
 
-    if (scrollBtn) {
-      const distanceFromBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
-      scrollBtn.classList.toggle('hidden', distanceFromBottom < 140);
-      scrollBtn.classList.toggle('flex', distanceFromBottom >= 140);
-    }
+  if (scrollBtn) {
+    const distanceFromBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+    scrollBtn.classList.toggle('hidden', distanceFromBottom < 140);
+    scrollBtn.classList.toggle('flex', distanceFromBottom >= 140);
+  }
 
-    if (isInitializingRoomScroll) return;
+  if (isInitializingRoomScroll) return;
 
-    const isScrollable = viewport.scrollHeight > viewport.clientHeight + 40;
-    if (isScrollable && viewport.scrollTop <= 48) {
-      requestOlderRoomMessages();
-    }
-  });
+  const isScrollable = viewport.scrollHeight > viewport.clientHeight + 40;
+  if (isScrollable && viewport.scrollTop <= 48) {
+    requestOlderRoomMessages();
+  }
 }
 
 function scrollActiveChatToBottom() {
@@ -10495,98 +10000,6 @@ function submitCommunityChatForm(event) {
   clearCommunityReplyTarget();
 }
 
-// ============================================================================
-// LIGHTBOX MEDIA TUNGGAL GAYA WHATSAPP
-// Mendukung navigasi antar media dalam satu chat (prev/next + keyboard),
-// pinch-zoom, swipe-down untuk menutup, dan caption bila ada.
-// ============================================================================
-
-// daftar media dari room aktif, dipakai untuk navigasi kiri/kanan di lightbox
-function collectActiveRoomMediaItems() {
-  const rawList = activeChatRoomType === 'wa'
-    ? (waLiveInboxCache.find((chat) => chat.jid === activeChatRoomTargetId)?.messages || [])
-    : getActiveRoomMessagesList();
-
-  const mediaItems = [];
-  for (const messageItem of rawList) {
-    if (Array.isArray(messageItem?.mediaItems) && messageItem.mediaItems.length > 0) {
-      for (const mediaEntry of messageItem.mediaItems) {
-        if (!mediaEntry?.url) continue;
-        mediaItems.push({
-          type: String(mediaEntry.type || 'image').toLowerCase() === 'video' ? 'video' : 'image',
-          url: mediaEntry.url,
-          posterUrl: mediaEntry.posterUrl || '',
-          caption: String(messageItem.text || '').trim(),
-          senderName: messageItem.fromMe ? 'Anda' : (messageItem.name || messageItem.senderName || 'Member'),
-          senderAvatar: messageItem.avatarUrl || '',
-          messageId: messageItem.id,
-          timestamp: messageItem.timestamp
-        });
-      }
-      continue;
-    }
-    if (messageItem?.mediaUrl && ['image', 'video'].includes(String(messageItem.type || '').toLowerCase())) {
-      mediaItems.push({
-        type: String(messageItem.type).toLowerCase(),
-        url: messageItem.mediaUrl,
-        posterUrl: messageItem.posterUrl || '',
-        caption: String(messageItem.text || '').trim(),
-        senderName: activeChatRoomType === 'wa'
-          ? (messageItem.fromMe ? 'Bot WA' : (messageItem.senderName || 'User WA'))
-          : (messageItem.userId === currentGoogleUserId ? 'Anda' : (messageItem.name || 'Member')),
-        senderAvatar: messageItem.avatarUrl || '',
-        messageId: messageItem.id,
-        timestamp: messageItem.timestamp
-      });
-    }
-  }
-  return mediaItems;
-}
-
-// render isi lightbox untuk satu item media beserta status zoom-nya
-function renderLightboxMediaItem(mediaItem) {
-  const content = getEl('chatMediaLightboxContent');
-  if (!content || !mediaItem?.url) return;
-
-  const isVideo = mediaItem.type === 'video';
-  activeLightboxMediaMeta = {
-    type: mediaItem.type,
-    url: mediaItem.url,
-    senderName: mediaItem.senderName || 'Member',
-    caption: mediaItem.caption || ''
-  };
-
-  const stageMarkup = isVideo
-    ? `<video src="${escapeHtmlString(mediaItem.url)}" controls controlsList="nodownload noplaybackrate noremoteplayback" disablePictureInPicture autoplay playsinline preload="metadata" class="max-w-full max-h-full rounded-md bg-black"></video>`
-    : `<img src="${escapeHtmlString(mediaItem.url)}" alt="Media" decoding="async" draggable="false" class="max-w-full max-h-full object-contain select-none" />`;
-
-  content.innerHTML = `
-    <div class="wa-viewer-stage" data-zoom-scale="1" ondblclick="handleLightboxDoubleTap(event)" onwheel="handleLightboxWheel(event)" ontouchstart="handleLightboxTouchStart(event)" ontouchmove="handleLightboxTouchMove(event)" ontouchend="handleLightboxTouchEnd(event)">
-      ${stageMarkup}
-    </div>
-  `;
-
-  const captionEl = getEl('mediaLightboxCaption');
-  if (captionEl) {
-    captionEl.textContent = mediaItem.caption || '';
-    captionEl.classList.toggle('hidden', !mediaItem.caption);
-  }
-
-  const counterEl = getEl('mediaLightboxCounter');
-  const totalCount = Array.isArray(activeLightboxQueue) ? activeLightboxQueue.length : 1;
-  if (counterEl) {
-    counterEl.textContent = `${activeLightboxQueueIndex + 1} / ${totalCount}`;
-  }
-  const footEl = getEl('mediaLightboxFoot');
-  if (footEl) footEl.classList.toggle('hidden', totalCount <= 1);
-
-  const zoomBtn = getEl('mediaLightboxZoomBtn');
-  if (zoomBtn) {
-    zoomBtn.classList.toggle('opacity-40', isVideo);
-    zoomBtn.classList.toggle('pointer-events-none', isVideo);
-  }
-}
-
 // buka pratinjau video/foto layar penuh serta jeda musik otomatis jika memutar video
 function openChatMediaLightbox(mediaType, mediaUrl, senderName = 'Member', senderAvatar = '', timeLabel = '') {
   const modal = getEl('chatMediaLightboxModal');
@@ -10597,164 +10010,22 @@ function openChatMediaLightbox(mediaType, mediaUrl, senderName = 'Member', sende
     window.XuCoreMusic.pauseForExternalMedia();
   }
 
+  activeLightboxMediaMeta = { type: mediaType, url: mediaUrl, senderName: senderName || 'Member' };
+
   const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(senderName || 'M')}&background=0f172a&color=10b981`;
   if (getEl('mediaLightboxAvatar')) getEl('mediaLightboxAvatar').src = senderAvatar || fallbackAvatar;
   if (getEl('mediaLightboxSenderName')) getEl('mediaLightboxSenderName').textContent = senderName || 'Member';
   if (getEl('mediaLightboxTime')) getEl('mediaLightboxTime').textContent = timeLabel || '';
 
-  // susun antrean media dari room aktif agar pengguna bisa geser kiri/kanan seperti WA
-  const queue = collectActiveRoomMediaItems();
-  const foundIndex = queue.findIndex((entry) => entry.url === mediaUrl);
-  activeLightboxQueue = queue.length > 0 ? queue : [{ type: mediaType, url: mediaUrl, senderName }];
-  activeLightboxQueueIndex = foundIndex >= 0 ? foundIndex : 0;
-
-  renderLightboxMediaItem(activeLightboxQueue[activeLightboxQueueIndex] || { type: mediaType, url: mediaUrl, senderName });
+  content.innerHTML = mediaType === 'video'
+    ? `<video src="${escapeHtmlString(mediaUrl)}" controls controlsList="nodownload noplaybackrate noremoteplayback" disablePictureInPicture autoplay playsinline class="max-h-[82vh] max-w-[96vw] rounded-2xl shadow-2xl bg-black"></video>`
+    : `<img src="${escapeHtmlString(mediaUrl)}" alt="Media" class="max-h-[82vh] max-w-[96vw] rounded-2xl object-contain shadow-2xl" />`;
   toggleModalVisibility('chatMediaLightboxModal', true);
 }
 
-// geser ke media berikutnya/sebelumnya di lightbox
-function stepChatMediaLightbox(direction = 1) {
-  if (!Array.isArray(activeLightboxQueue) || activeLightboxQueue.length === 0) return;
-  const nextIndex = activeLightboxQueueIndex + (direction >= 0 ? 1 : -1);
-  if (nextIndex < 0 || nextIndex >= activeLightboxQueue.length) return;
-  activeLightboxQueueIndex = nextIndex;
-  renderLightboxMediaItem(activeLightboxQueue[activeLightboxQueueIndex]);
-}
-
 function closeChatMediaLightbox() {
-  const content = getEl('chatMediaLightboxContent');
-  const stageEl = content?.querySelector('.wa-viewer-stage');
-  if (stageEl) {
-    stageEl.style.transform = '';
-    stageEl.style.transition = '';
-    stageEl.dataset.zoomScale = '1';
-    delete stageEl.dataset.swipeDown;
-  }
-  if (content) {
-    content.querySelectorAll('video').forEach((vidEl) => {
-      try { vidEl.pause(); } catch {}
-    });
-    content.innerHTML = '';
-  }
-  activeLightboxQueue = [];
-  activeLightboxQueueIndex = 0;
   toggleModalVisibility('chatMediaLightboxModal', false);
-}
-
-// zoom lightbox: tombol, double tap, dan wheel + ctrl
-function setLightboxZoom(targetScale = 1, originX = 0.5, originY = 0.5, offsetX = 0, offsetY = 0) {
-  const stageEl = getEl('chatMediaLightboxContent')?.querySelector('.wa-viewer-stage');
-  if (!stageEl) return;
-  const safeScale = Math.max(1, Math.min(4, Number(targetScale) || 1));
-
-  const containerEl = getEl('chatMediaLightboxContent');
-  const maxOffsetX = (safeScale - 1) * (containerEl?.clientWidth || window.innerWidth || 0) / 2;
-  const maxOffsetY = (safeScale - 1) * (containerEl?.clientHeight || window.innerHeight || 0) / 2;
-  const safeOffsetX = safeScale > 1 ? Math.max(-maxOffsetX, Math.min(maxOffsetX, Number(offsetX) || 0)) : 0;
-  const safeOffsetY = safeScale > 1 ? Math.max(-maxOffsetY, Math.min(maxOffsetY, Number(offsetY) || 0)) : 0;
-
-  stageEl.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
-  stageEl.style.transformOrigin = `${Math.round(originX * 100)}% ${Math.round(originY * 100)}%`;
-  stageEl.style.transform = `translate3d(${Math.round(safeOffsetX)}px, ${Math.round(safeOffsetY)}px, 0) scale(${safeScale})`;
-  stageEl.dataset.zoomScale = String(safeScale);
-  stageEl.dataset.panX = String(Math.round(safeOffsetX));
-  stageEl.dataset.panY = String(Math.round(safeOffsetY));
-  stageEl.classList.toggle('is-zoomed', safeScale > 1);
-}
-
-function toggleChatLightboxZoom() {
-  if (activeLightboxMediaMeta?.type === 'video') return;
-  const stageEl = getEl('chatMediaLightboxContent')?.querySelector('.wa-viewer-stage');
-  const currentScale = Number(stageEl?.dataset.zoomScale || 1);
-  setLightboxZoom(currentScale > 1 ? 1 : 2.2);
-}
-
-function handleLightboxDoubleTap(event) {
-  if (activeLightboxMediaMeta?.type === 'video') return;
-  const stageEl = event.currentTarget;
-  const rect = stageEl.getBoundingClientRect();
-  const originX = rect.width ? (event.clientX - rect.left) / rect.width : 0.5;
-  const originY = rect.height ? (event.clientY - rect.top) / rect.height : 0.5;
-  const currentScale = Number(stageEl.dataset.zoomScale || 1);
-  setLightboxZoom(currentScale > 1 ? 1 : 2.4, originX, originY);
-}
-
-function handleLightboxWheel(event) {
-  if (!event.ctrlKey || activeLightboxMediaMeta?.type === 'video') return;
-  event.preventDefault();
-  const stageEl = event.currentTarget;
-  const rect = stageEl.getBoundingClientRect();
-  const originX = rect.width ? (event.clientX - rect.left) / rect.width : 0.5;
-  const originY = rect.height ? (event.clientY - rect.top) / rect.height : 0.5;
-  const currentScale = Number(stageEl.dataset.zoomScale || 1);
-  setLightboxZoom(currentScale + (event.deltaY < 0 ? 0.25 : -0.25), originX, originY);
-}
-
-let lightboxGestureState = null;
-
-function handleLightboxTouchStart(event) {
-  const touches = event.touches || [];
-  lightboxGestureState = {
-    startX: touches[0]?.clientX || 0,
-    startY: touches[0]?.clientY || 0,
-    startDistance: touches.length > 1 ? Math.hypot(
-      touches[0].clientX - touches[1].clientX,
-      touches[0].clientY - touches[1].clientY
-    ) : 0,
-    startScale: Number(event.currentTarget?.dataset.zoomScale || 1)
-  };
-}
-
-function handleLightboxTouchMove(event) {
-  const stageEl = event.currentTarget;
-  const touches = event.touches || [];
-  if (!stageEl || !lightboxGestureState) return;
-
-  if (touches.length > 1 && lightboxGestureState.startDistance > 0 && activeLightboxMediaMeta?.type !== 'video') {
-    const distance = Math.hypot(
-      touches[0].clientX - touches[1].clientX,
-      touches[0].clientY - touches[1].clientY
-    );
-    setLightboxZoom(lightboxGestureState.startScale * (distance / lightboxGestureState.startDistance));
-    return;
-  }
-
-  const currentScale = Number(stageEl.dataset.zoomScale || 1);
-  if (currentScale > 1) {
-    // pan saat zoom: geser gambar mengikuti jari
-    const nextOffsetX = (Number(stageEl.dataset.panX) || 0) + ((touches[0]?.clientX || 0) - (lightboxGestureState.lastX ?? lightboxGestureState.startX));
-    const nextOffsetY = (Number(stageEl.dataset.panY) || 0) + ((touches[0]?.clientY || 0) - (lightboxGestureState.lastY ?? lightboxGestureState.startY));
-    lightboxGestureState.lastX = touches[0]?.clientX || 0;
-    lightboxGestureState.lastY = touches[0]?.clientY || 0;
-    setLightboxZoom(currentScale, 0.5, 0.5, nextOffsetX, nextOffsetY);
-    return;
-  }
-
-  const deltaY = (touches[0]?.clientY || 0) - lightboxGestureState.startY;
-  const deltaX = Math.abs((touches[0]?.clientX || 0) - lightboxGestureState.startX);
-  if (deltaY > 12 && deltaY > deltaX) {
-    stageEl.style.transition = 'none';
-    stageEl.style.transform = `translateY(${Math.min(160, deltaY)}px) scale(${Math.max(0.82, 1 - deltaY / 900)})`;
-    stageEl.dataset.swipeDown = '1';
-  }
-}
-
-function handleLightboxTouchEnd(event) {
-  const stageEl = event.currentTarget;
-  if (!stageEl) return;
-  lightboxGestureState = null;
-
-  if (stageEl.dataset.swipeDown === '1') {
-    const translateMatch = /translateY\(([-\d.]+)px\)/.exec(stageEl.style.transform || '');
-    const translatedPx = translateMatch ? Number(translateMatch[1]) : 0;
-    delete stageEl.dataset.swipeDown;
-    if (translatedPx > 110) {
-      closeChatMediaLightbox();
-      return;
-    }
-    stageEl.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
-    stageEl.style.transform = `scale(${Number(stageEl.dataset.zoomScale || 1)})`;
-  }
+  if (getEl('chatMediaLightboxContent')) getEl('chatMediaLightboxContent').innerHTML = '';
 }
 
 // unduh video atau foto dari lightbox ke perangkat user
@@ -11634,6 +10905,12 @@ socketClient.on('settings:saved', () => {
   showCyberToast('Pengaturan Disimpan', 'Konfigurasi bot berhasil diperbarui.', 'success');
 });
 
+// menerima konfirmasi pergantian tipe mesin bot dari server
+socketClient.on('bot:type:updated', (payload) => {
+  if (!payload?.isSuccess) return;
+  syncBotTypeWorkspaceUI(payload.botType || 'xu_bot');
+});
+
 // terima data user relasional dan grup terisolasi milik bot aktif
 socketClient.on('manage:data', (payload) => {
   if (typeof payload?.activeBotJid === 'string') {
@@ -11903,9 +11180,7 @@ function initXuCoreUnifiedPage(requestedPage) {
       }
     }
 
-    // pause total semua animasi berat saat tab disembunyikan (hemat CPU & kembalikan smoothness)
     document.addEventListener('visibilitychange', () => {
-      document.documentElement.classList.toggle('xu-page-hidden', document.visibilityState !== 'visible');
       if (document.visibilityState === 'visible') {
         if (!socketClient.connected) {
           socketClient.connect();
