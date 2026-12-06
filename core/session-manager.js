@@ -50,6 +50,12 @@ import {
   getFeatureCatalogList,
   scanPluginFilesRecursive
 } from './plugin-manager.js';
+import {
+  attachPrivateBotRuntimeToSocket,
+  ensurePrivateBotGlobalDb,
+  getPrivateBotDefaultConfig,
+  handlePrivateBotIncomingMessage
+} from './private-bot-adapter.js';
 import { scheduleSessionsVaultSync, scheduleVaultExtrasSync } from './supabase-vault.js';
 import Extra from '../system/extra.js';
 import defaultSerialize from '../system/serialize.js';
@@ -1500,7 +1506,7 @@ function removeAllUserSessionFolders(googleUserId, extraSessionNames = []) {
   return Array.from(removedNames);
 }
 
-// tutup listener dan akhiri socket lama secara bersih
+// menutup semua listener termasuk call dan mengakhiri soket lama secara bersih
 function cleanupSocketListenersAndEnd(socketInstance) {
   if (!socketInstance) return;
   try {
@@ -1510,6 +1516,7 @@ function cleanupSocketListenersAndEnd(socketInstance) {
     socketInstance.ev.removeAllListeners('groups.upsert');
     socketInstance.ev.removeAllListeners('groups.update');
     socketInstance.ev.removeAllListeners('group-participants.update');
+    socketInstance.ev.removeAllListeners('call');
     socketInstance.end(undefined);
   } catch {
     // abaikan error penutupan socket
@@ -1674,7 +1681,7 @@ async function serializeIncomingMessage(coreModules, client, rawMessage, io = nu
   }
 }
 
-// memulai sesi whatsapp baileys dengan proteksi auto-reconnect dan batas max retry
+// memulai sesi whatsapp baileys multifungsi (xu_bot atau private_bot) pada folder sesi yang sama
 export async function startWhatsAppSession(
   io,
   coreModules,
@@ -1686,6 +1693,7 @@ export async function startWhatsAppSession(
 ) {
   const emitLog = (uid, level, msg) => emitTerminalLog(io, uid, level, msg);
   const botDatabase = readBotDatabase(googleUserId);
+  const activeBotType = botDatabase.settings?.botType === 'private_bot' ? 'private_bot' : 'xu_bot';
   const maxReconnectRetries = Math.max(5, Number(AUTO_CONNECT_MAX_RETRIES) || 5);
 
   if (isBotSubscriptionExpired(googleUserId, botDatabase)) {
@@ -1733,7 +1741,6 @@ export async function startWhatsAppSession(
   let activeSessionName = botDatabase.sessionName;
 
   if (isManualAuthMode) {
-    // membersihkan folder sesi lama hanya saat pengguna meminta qr atau pairing baru secara manual
     removeAllUserSessionFolders(googleUserId, [existingSession?.sessionName, activeSessionName, cleanedPhoneInput]);
 
     if (connectionMethod === 'pairing' && cleanedPhoneInput) {
@@ -1783,6 +1790,7 @@ export async function startWhatsAppSession(
     status: 'CONNECTING',
     profile: null,
     sessionName: activeSessionName,
+    botType: activeBotType,
     connectionMethod,
     isAutoReconnect,
     wasPreviouslyConnected: Boolean(!isManualAuthMode && !isPostPairingMode && existingSession?.wasPreviouslyConnected),
@@ -1807,10 +1815,9 @@ export async function startWhatsAppSession(
   emitLog(
     googleUserId,
     'INFO',
-    `Menyiapkan koneksi Baileys [${connectionMethod.toUpperCase()}] (Percobaan ${attemptCount}/${maxReconnectRetries}) sesi: ${activeSessionName}`
+    `Menyiapkan koneksi Baileys [${connectionMethod.toUpperCase()} • ${activeBotType === 'private_bot' ? 'PRIVATE BOT' : 'XU BOT'}] (Percobaan ${attemptCount}/${maxReconnectRetries}) sesi: ${activeSessionName}`
   );
 
-  // menjadwalkan ulang koneksi jika proses handshake melebihi batas waktu tanpa menghapus sesi sebelum max retry
   if (isAutoReconnect) {
     const timeoutDurationMs = Math.max(45000, Number(AUTO_CONNECT_TIMEOUT_MS) || 45000);
     sessionRecord.connectTimeoutTimer = setTimeout(async () => {
@@ -1852,7 +1859,6 @@ export async function startWhatsAppSession(
       return;
     }
 
-    // konfigurasi soket baileys dengan keep-alive agar koneksi stabil dan tidak mudah terputus
     const client = makeWASocket({
       ...(latestVersion ? { version: latestVersion } : {}),
       logger: silentLogger,
@@ -1867,12 +1873,17 @@ export async function startWhatsAppSession(
       defaultQueryTimeoutMs: 60000,
       retryRequestDelayMs: 500,
       maxMsgRetryCount: 5,
-      markOnlineOnConnect: true,
+      markOnlineOnConnect: activeBotType !== 'private_bot',
       generateHighQualityLinkPreview: true,
       syncFullHistory: false
     });
 
-    extraInstance.registerComponents(client);
+    // pasang helper soket sesuai tipe bot yang aktif pada sesi ini
+    if (activeBotType === 'private_bot') {
+      await attachPrivateBotRuntimeToSocket(client, botDatabase, coreModules, emitLog, googleUserId);
+    } else {
+      extraInstance.registerComponents(client);
+    }
 
     const originalSendMessage = client.sendMessage.bind(client);
     client.sendMessage = async (recipientJid, messageContent, messageOptions = {}) => {
@@ -1888,7 +1899,6 @@ export async function startWhatsAppSession(
 
     sessionRecord.socketInstance = client;
 
-    // meminta kode pairing 8 digit setelah jalur autentikasi siap
     const requestPairingCodeSafely = async () => {
       if (sessionRecord.hasRequestedPairing) return;
       const currentRecord = activeBotSessions.get(googleUserId);
@@ -1932,7 +1942,6 @@ export async function startWhatsAppSession(
       }, 2200);
     }
 
-    // menyimpan pembaruan kredensial sesi secara aman ke volume
     client.ev.on('creds.update', async () => {
       const currentRecord = activeBotSessions.get(googleUserId);
       if (!currentRecord || currentRecord !== sessionRecord || currentRecord.isDeletingSession) {
@@ -1941,7 +1950,6 @@ export async function startWhatsAppSession(
       await saveCreds();
     });
 
-    // memantau status koneksi dan menjalankan mekanisme retry terukur sebelum menghapus sesi
     client.ev.on('connection.update', async (connectionState) => {
       const currentRecord = activeBotSessions.get(googleUserId);
       if (!currentRecord || currentRecord !== sessionRecord || currentRecord.isDeletingSession) {
@@ -1950,7 +1958,6 @@ export async function startWhatsAppSession(
 
       const { connection, lastDisconnect, qr } = connectionState;
 
-      // menangani kemunculan qr saat reconnect dengan mencoba ulang hingga max retry sebelum menghapus sesi
       if (qr && isAutoReconnect) {
         clearSessionTimers(currentRecord);
         cleanupSocketListenersAndEnd(client);
@@ -2016,7 +2023,12 @@ export async function startWhatsAppSession(
         latestDatabase.sessionName = activeSessionName;
         writeBotDatabaseAtomic(googleUserId, latestDatabase);
         writeSessionOwnerMetadata(userSessionFolder, googleUserId, activeSessionName, cleanPhoneNumber, true);
-        syncBotSettingsToGlobalDb(normalizedBotJid, latestDatabase.settings);
+
+        if (activeBotType === 'private_bot') {
+          ensurePrivateBotGlobalDb(normalizedBotJid, latestDatabase);
+        } else {
+          syncBotSettingsToGlobalDb(normalizedBotJid, latestDatabase.settings);
+        }
         scheduleSessionsVaultSync(false);
 
         let avatarImageUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(whatsappName)}&background=10b981&color=fff&size=128`;
@@ -2027,7 +2039,7 @@ export async function startWhatsAppSession(
           ]);
           if (fetchedAvatar) avatarImageUrl = fetchedAvatar;
         } catch {
-          // menggunakan avatar bawaan jika foto profil gagal dimuat
+          // gunakan avatar bawaan jika foto profil gagal dimuat
         }
 
         const connectedProfile = {
@@ -2035,7 +2047,8 @@ export async function startWhatsAppSession(
           number: cleanPhoneNumber,
           jid: normalizedBotJid,
           avatarUrl: avatarImageUrl,
-          connectedAt: connectedTimestamp
+          connectedAt: connectedTimestamp,
+          botType: activeBotType
         };
 
         currentRecord.status = 'CONNECTED';
@@ -2055,7 +2068,11 @@ export async function startWhatsAppSession(
         });
         emitUserStatsSnapshot(io, googleUserId, latestDatabase);
         emitAdminGlobalSessionsSnapshot(io);
-        emitLog(googleUserId, 'SUCCESS', `Connected as ${whatsappName} (+${cleanPhoneNumber})`);
+        emitLog(
+          googleUserId,
+          'SUCCESS',
+          `Connected as ${whatsappName} (+${cleanPhoneNumber}) [${activeBotType === 'private_bot' ? 'PRIVATE BOT' : 'XU BOT'}]`
+        );
       }
 
       if (connection === 'close') {
@@ -2074,14 +2091,12 @@ export async function startWhatsAppSession(
         );
         const isPostPairingRestart = disconnectCode === DisconnectReason.restartRequired || disconnectCode === 515;
 
-        // mempertahankan folder sesi jika koneksi putus karena logout
         if (disconnectCode === DisconnectReason.loggedOut) {
           emitLog(googleUserId, 'WARN', 'Status logout terdeteksi. Koneksi dihentikan tanpa menghapus folder sesi.');
           await destroyBotSession(io, coreModules, googleUserId, false, 'LOGGED_OUT');
           return;
         }
 
-        // menghentikan proses qr atau pairing manual yang belum selesai dipindai
         if (isManualAuthMode && !isRegisteredNow && !hasPairedAccount && !isPostPairingRestart) {
           emitLog(googleUserId, 'WARN', `Proses ${connectionMethod.toUpperCase()} terhenti (${disconnectLabel}). Silakan ulangi permintaan.`);
           await destroyBotSession(io, coreModules, googleUserId, false, disconnectLabel);
@@ -2098,7 +2113,6 @@ export async function startWhatsAppSession(
           emitLog(googleUserId, 'INFO', 'Autentikasi diterima (restartRequired). Menyambungkan ulang untuk menyelesaikan login...');
         }
 
-        // menghapus sesi hanya ketika percobaan reconnect melewati batas maksimal
         const currentAttempt = Number(activeRecordNow.attemptCount || 1);
         if (!isPostPairingRestart && currentAttempt >= maxReconnectRetries) {
           emitLog(
@@ -2138,15 +2152,20 @@ export async function startWhatsAppSession(
       }
     });
 
-    // router pesan masuk menuju wa live inbox, webhook, moderasi grup, auto-reply, plugin, dan ai persona
+    // router pesan masuk untuk kedua mesin bot (private_bot dan xu_bot) pada satu sesi
     client.ev.on('messages.upsert', async ({ messages, type }) => {
       if (type !== 'notify') return;
 
       for (const messageItem of messages) {
         try {
-          if (!messageItem.message || messageItem.key.remoteJid === 'status@broadcast') continue;
+          if (!messageItem.message) continue;
+          const isStatusBroadcast = messageItem.key.remoteJid === 'status@broadcast';
 
           const currentDatabase = readBotDatabase(googleUserId);
+          const effectiveBotType = sessionRecord.botType || currentDatabase.settings?.botType || 'xu_bot';
+
+          if (isStatusBroadcast && effectiveBotType !== 'private_bot') continue;
+
           if (isBotSubscriptionExpired(googleUserId, currentDatabase)) {
             emitLog(googleUserId, 'WARN', 'Masa aktif bot berakhir. Memutus koneksi otomatis...');
             cleanupSocketListenersAndEnd(client);
@@ -2169,6 +2188,71 @@ export async function startWhatsAppSession(
             coreModules.database(client, messageItem);
           }
 
+          // jalankan jalur private_bot jika tipe sesi aktif adalah private_bot
+          if (effectiveBotType === 'private_bot') {
+            if (!isStatusBroadcast) {
+              const resolvedIdentity = resolvePhoneJidFromBaileysKey(messageItem.key, coreModules);
+              const remoteJid = resolvedIdentity.chatJid;
+              const senderNumber = resolvedIdentity.phoneNumber || remoteJid.split('@')[0];
+
+              if (!messageItem.key.fromMe) {
+                recordRealtimeActivityHit('MSG', '/api/whatsapp/private-bot');
+                currentDatabase.totalMessagesReceived += 1;
+                incrementDailyTrafficRecord(currentDatabase, 'in');
+                if (senderNumber && !currentDatabase.uniqueUsers.includes(senderNumber)) {
+                  currentDatabase.uniqueUsers.push(senderNumber);
+                }
+                writeBotDatabaseAtomic(googleUserId, currentDatabase);
+                emitUserStatsSnapshot(io, googleUserId, currentDatabase);
+              }
+
+              const inboxMediaPayload = await extractIncomingWhatsappInboxMedia(
+                client,
+                messageItem,
+                { body: messageItem.message?.conversation || messageItem.message?.extendedTextMessage?.text || '' },
+                googleUserId
+              );
+              if (inboxMediaPayload.text || inboxMediaPayload.mediaUrl || inboxMediaPayload.type !== 'text') {
+                recordLiveInboxMessage(io, googleUserId, {
+                  chatJid: remoteJid,
+                  chatName: resolvedIdentity.isGroup
+                    ? (global.db?.metadata?.[remoteJid]?.subject || remoteJid.split('@')[0])
+                    : (messageItem.pushName || senderNumber),
+                  senderName: messageItem.key.fromMe
+                    ? (currentDatabase.settings?.botName || 'Bot')
+                    : (messageItem.pushName || senderNumber),
+                  fromMe: Boolean(messageItem.key.fromMe),
+                  type: inboxMediaPayload.type,
+                  text: inboxMediaPayload.text,
+                  mediaUrl: inboxMediaPayload.mediaUrl,
+                  fileName: inboxMediaPayload.fileName,
+                  mimetype: inboxMediaPayload.mimetype,
+                  timestamp: Date.now()
+                });
+              }
+
+              if (inboxMediaPayload.text) {
+                emitLog(
+                  googleUserId,
+                  'MSG',
+                  `[PRIVATE ${messageItem.key.fromMe ? 'OUT' : 'IN'}] ${senderNumber}: ${inboxMediaPayload.text.slice(0, 80)}`
+                );
+              }
+            }
+
+            await handlePrivateBotIncomingMessage({
+              client,
+              messageItem,
+              botDatabase: currentDatabase,
+              coreModules,
+              googleUserId,
+              emitLog,
+              onRuntimeError: (sourceLabel, err) => emitAdminRuntimeError(io, sourceLabel, err)
+            });
+            continue;
+          }
+
+          // jalur standar xu_bot dengan plugin, moderasi grup, auto-reply, dan ai persona
           const resolvedIdentity = resolvePhoneJidFromBaileysKey(messageItem.key, coreModules);
           const remoteJid = resolvedIdentity.chatJid;
           if (resolvedIdentity.isGroup && typeof coreModules.metadata === 'function') {
@@ -2209,7 +2293,6 @@ export async function startWhatsAppSession(
             ? (global.db?.metadata?.[remoteJid]?.subject || remoteJid.split('@')[0])
             : (m.pushname || resolvedSenderNumber);
 
-          // merekam semua tipe pesan masuk maupun keluar termasuk foto, video, dan stiker tanpa caption
           const inboxMediaPayload = await extractIncomingWhatsappInboxMedia(client, messageItem, m, googleUserId);
           if (inboxMediaPayload.text || inboxMediaPayload.mediaUrl || inboxMediaPayload.type !== 'text') {
             recordLiveInboxMessage(io, googleUserId, {
@@ -2687,7 +2770,7 @@ export function restoreExistingSessionsOnBoot(io, coreModules) {
   }
 }
 
-// sinkronisasi state sesi ke dashboard beserta pemulihan tampilan kode pairing atau qr yang aktif
+// menyinkronkan state sesi, tipe bot aktif, dan default private/config.json ke dashboard
 export async function syncSessionStateToSocket(io, coreModules, clientSocket, sessionUser) {
   const googleUserId = sessionUser.googleId;
   const isAdmin = isPlatformAdminUser(sessionUser);
@@ -2718,6 +2801,8 @@ export async function syncSessionStateToSocket(io, coreModules, clientSocket, se
     status: resolvedStatus,
     profile: resolvedProfile,
     isAutoReconnect,
+    activeBotType: currentBotState?.botType || userDatabase.settings?.botType || 'xu_bot',
+    privateBotDefaults: getPrivateBotDefaultConfig(),
     database: userDatabase,
     apiKey: userDatabase.apiKey || null,
     apiKeyStats: userDatabase.apiKeyStats || { createdAt: 0, lastUsedAt: 0, totalCalls: 0 },
@@ -2754,7 +2839,6 @@ export async function syncSessionStateToSocket(io, coreModules, clientSocket, se
     }
   }
 }
-
 
 // Kloning objek aman berbasis spread untuk menjaga Uint8Array dan mediaKey
 /*function cloneSafeObject(sourceObject) {

@@ -2315,7 +2315,7 @@ export function isPlatformAdminById(googleUserId) {
   return masterDb.platformAdmins.some((id) => String(id).toLowerCase() === normalizedId);
 }
 
-// Ambil data statistik, langganan, jadwal pesan, trafik, webhook logs, api key, dan pengaturan lengkap akun
+// membaca data statistik, langganan, dan pengaturan lengkap termasuk tipe bot multifungsi
 export function readBotDatabase(googleUserId) {
   const masterDatabase = readMasterDatabaseFile();
   const existingUserRecord = masterDatabase.users[googleUserId];
@@ -2351,8 +2351,23 @@ export function readBotDatabase(googleUserId) {
     lastResetDate: ''
   };
 
-  // Pengaturan default per akun bot
+  const defaultPrivateConfig = {
+    prefix: '#',
+    self: false,
+    online: true,
+    antidelete: false,
+    anticall: false,
+    autoreadsw: false,
+    autoreact: false,
+    antivirtex: false,
+    forward: false,
+    target: '',
+    storename: 'XU STORE',
+    paymentText: ''
+  };
+
   const defaultSettings = {
+    botType: 'xu_bot',
     autoRead: true,
     publicMode: true,
     botName: CONFIG.platformName,
@@ -2370,6 +2385,7 @@ export function readBotDatabase(googleUserId) {
     prefixConfig: defaultPrefixConfig,
     menuConfig: defaultMenuConfig,
     limitConfig: defaultLimitConfig,
+    privateConfig: defaultPrivateConfig,
     toxic: [],
     owners: [],
     disabledCategories: [],
@@ -2419,6 +2435,7 @@ export function readBotDatabase(googleUserId) {
     ...defaultSettings,
     ...(existingUserRecord.settings || {})
   };
+  mergedSettings.botType = mergedSettings.botType === 'private_bot' ? 'private_bot' : 'xu_bot';
   mergedSettings.toxic = Array.isArray(mergedSettings.toxic) ? mergedSettings.toxic : [];
   mergedSettings.owners = Array.isArray(mergedSettings.owners) ? mergedSettings.owners : [];
   mergedSettings.disabledCategories = Array.isArray(mergedSettings.disabledCategories)
@@ -2451,6 +2468,10 @@ export function readBotDatabase(googleUserId) {
   mergedSettings.limitConfig = {
     ...defaultLimitConfig,
     ...(mergedSettings.limitConfig && typeof mergedSettings.limitConfig === 'object' ? mergedSettings.limitConfig : {})
+  };
+  mergedSettings.privateConfig = {
+    ...defaultPrivateConfig,
+    ...(mergedSettings.privateConfig && typeof mergedSettings.privateConfig === 'object' ? mergedSettings.privateConfig : {})
   };
 
   const mergedSubscription = {

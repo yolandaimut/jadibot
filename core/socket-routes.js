@@ -158,6 +158,8 @@ import {
   getVaultSyncStatus,
   syncAllVaultDataNow
 } from './supabase-vault.js';
+// mengimpor sinkronisasi pengaturan global untuk mode private bot
+import { ensurePrivateBotGlobalDb } from './private-bot-adapter.js';
 
 let systemMetricsInterval = null;
 let trafficVelocityInterval = null;
@@ -2388,11 +2390,49 @@ export function registerSocketHandlers(io, coreModules) {
       }
     });
 
-    // Perbarui konfigurasi bot lengkap
+    // mengganti tipe bot (xu_bot atau private_bot) tanpa menghapus sesi lalu soft restart bila aktif
+    clientSocket.on('bot:type:update', async (payload) => {
+      const nextBotType = payload?.botType === 'private_bot' ? 'private_bot' : 'xu_bot';
+      const shouldAutoRestart = payload?.autoRestart !== false;
+
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      const previousType = currentDatabase.settings?.botType || 'xu_bot';
+      currentDatabase.settings.botType = nextBotType;
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      const activeBotJid = activeSession?.socketInstance?.user?.jid;
+      if (activeBotJid) {
+        if (nextBotType === 'private_bot') {
+          ensurePrivateBotGlobalDb(activeBotJid, currentDatabase);
+        } else {
+          syncBotSettingsToGlobalDb(activeBotJid, currentDatabase.settings);
+        }
+      }
+
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDatabase);
+      clientSocket.emit('bot:type:updated', {
+        isSuccess: true,
+        botType: nextBotType,
+        restarted: false
+      });
+
+      const labelType = nextBotType === 'private_bot' ? 'PRIVATE BOT' : 'XU BOT';
+      emitLog(authenticatedGoogleId, 'INFO', `Tipe bot diubah ke [${labelType}]. Sesi WhatsApp tetap dipertahankan.`);
+
+      if (shouldAutoRestart && previousType !== nextBotType && activeSession && activeSession.status === 'CONNECTED') {
+        await restartWhatsAppSession(io, coreModules, authenticatedGoogleId);
+      }
+    });
+
+    // memperbarui konfigurasi bot utama maupun pengaturan internal private bot
     clientSocket.on('settings:update', (payload) => {
       const currentDatabase = readBotDatabase(authenticatedGoogleId);
       const nextSettings = { ...currentDatabase.settings };
 
+      if (payload?.botType === 'private_bot' || payload?.botType === 'xu_bot') {
+        nextSettings.botType = payload.botType;
+      }
       if (typeof payload?.botName === 'string' && payload.botName.trim()) {
         nextSettings.botName = payload.botName.trim().slice(0, 60);
       }
@@ -2503,13 +2543,35 @@ export function registerSocketHandlers(io, coreModules) {
         };
       }
 
+      if (payload?.privateConfig && typeof payload.privateConfig === 'object') {
+        const prevPriv = nextSettings.privateConfig || {};
+        nextSettings.privateConfig = {
+          prefix: String(payload.privateConfig.prefix ?? prevPriv.prefix ?? '#').trim().slice(0, 5) || '#',
+          self: Boolean(payload.privateConfig.self ?? prevPriv.self ?? false),
+          online: Boolean(payload.privateConfig.online ?? prevPriv.online ?? true),
+          antidelete: Boolean(payload.privateConfig.antidelete ?? prevPriv.antidelete ?? false),
+          anticall: Boolean(payload.privateConfig.anticall ?? prevPriv.anticall ?? false),
+          autoreadsw: Boolean(payload.privateConfig.autoreadsw ?? prevPriv.autoreadsw ?? false),
+          autoreact: Boolean(payload.privateConfig.autoreact ?? prevPriv.autoreact ?? false),
+          antivirtex: Boolean(payload.privateConfig.antivirtex ?? prevPriv.antivirtex ?? false),
+          forward: Boolean(payload.privateConfig.forward ?? prevPriv.forward ?? false),
+          target: String(payload.privateConfig.target ?? prevPriv.target ?? '').trim().slice(0, 80),
+          storename: String(payload.privateConfig.storename ?? prevPriv.storename ?? 'XU STORE').trim().slice(0, 40),
+          paymentText: String(payload.privateConfig.paymentText ?? prevPriv.paymentText ?? '').trim().slice(0, 1200)
+        };
+      }
+
       currentDatabase.settings = nextSettings;
       writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
 
       const activeSession = activeBotSessions.get(authenticatedGoogleId);
       const activeBotJid = activeSession?.socketInstance?.user?.jid;
       if (activeBotJid) {
-        syncBotSettingsToGlobalDb(activeBotJid, nextSettings);
+        if (nextSettings.botType === 'private_bot') {
+          ensurePrivateBotGlobalDb(activeBotJid, currentDatabase);
+        } else {
+          syncBotSettingsToGlobalDb(activeBotJid, nextSettings);
+        }
       }
 
       emitUserStatsSnapshot(io, authenticatedGoogleId, currentDatabase);
