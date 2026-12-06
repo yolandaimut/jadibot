@@ -1,8 +1,8 @@
 import { WA_DEFAULT_EPHEMERAL } from '@whiskeysockets/baileys';
 import moment from 'moment-timezone';
-import utils from './utils.js';
-import socket from './socket.js';
-import { gfMediaCache, processedMsgs } from './mapping.js';
+import utils from '../../system/utils.js';
+import socket from '../../system/socket.js';
+import { gfMediaCache, processedMsgs } from '../../system/mapping.js';
 const girlfriend = '6285880078433@s.whatsapp.net';
 
 // --- HELPER FUNCTION: Handle Message Report ---
