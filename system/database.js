@@ -1,1 +1,117 @@
-import{jidNormalizedUser as e}from"@whiskeysockets/baileys";import t from"./lid.js";import r from"./models.js";import{fileURLToPath as o}from"url";import s from"node-cache";o(import.meta.url);const a=new s({stdTTL:300,checkperiod:60});export default(o,s)=>{if(!s||!s.key)return;const l=s.key.id;if(a.has(l))return;if(a.set(l,!0),"status@broadcast"===s.key.remoteJid)return;const n=s.key.remoteJid,b=e(o.user?.id||o.user?.jid||""),d=t.getSenderJid(o,s.key)||"",g=s.pushName||"-";if(global.db||(global.db={}),global.db.users||(global.db.users={}),global.db.groups||(global.db.groups={}),global.db.setting||(global.db.setting={}),global.db.metadata||(global.db.metadata={}),/^\d.*(@s\.whatsapp\.net)$/.test(d)){let e=global.db.users[d];if(e)i(e,r.users);else{const e=(new Date).toLocaleDateString("id",{timeZone:"Asia/Jakarta",day:"numeric",month:"long",year:"numeric"});global.db.users[d]={...JSON.parse(JSON.stringify(r?.users||{})),jid:d,name:g,date:e}}}if(n?.endsWith("@g.us")){let e=global.db.groups[n];if(e)i(e,r.groups);else{let e=global.db.metadata[n]||{},t=e?.subject||"",o=e?.owner||"";global.db.groups[n]={jid:n,name:t,owner:o,sewa:{status:!1,notice:!1,vip:!1,expired:0},...JSON.parse(JSON.stringify(r?.groups||{}))}}}if(b){let e=global.db.setting[b];e?i(e,r.settings):global.db.setting[b]={...JSON.parse(JSON.stringify(r?.settings||{}))}}};function i(e,t,r={}){t&&"object"==typeof t&&(Object.keys(t).forEach(r=>{const o=t[r],s=Array.isArray(o)?"array":typeof o;r in e&&function(e,t){const r={number:e=>"number"==typeof e&&!isNaN(e)||"PERMANENT"===e,string:e=>"string"==typeof e,object:e=>null!==e&&"object"==typeof e&&!Array.isArray(e),boolean:e=>"boolean"==typeof e,array:e=>Array.isArray(e)};return!!r[t]&&r[t](e)}(e[r],s)?"object"===s&&null!==o&&i(e[r],o):e[r]="object"==typeof o&&null!==o?JSON.parse(JSON.stringify(o)):o}),r&&"object"==typeof r&&Object.keys(r).forEach(t=>{t in e||(e[t]="object"==typeof r[t]&&null!==r[t]?JSON.parse(JSON.stringify(r[t])):r[t])}))}
+// inisialisasi otomatis entitas user, grup, dan pengaturan bot pada setiap pesan masuk
+import { jidNormalizedUser } from '@whiskeysockets/baileys';
+import NodeCache from 'node-cache';
+import lid from './lid.js';
+import models from './models.js';
+
+const processedDbCache = new NodeCache({ stdTTL: 300, checkperiod: 60 });
+
+// memvalidasi kecocokan tipe data dengan bypass khusus untuk nilai PERMANENT
+function isType(val, type) {
+  const typeCheckers = {
+    number: (v) => (typeof v === 'number' && !isNaN(v)) || v === 'PERMANENT',
+    string: (v) => typeof v === 'string',
+    object: (v) => v !== null && typeof v === 'object' && !Array.isArray(v),
+    boolean: (v) => typeof v === 'boolean',
+    array: (v) => Array.isArray(v)
+  };
+  return typeCheckers[type] ? typeCheckers[type](val) : false;
+}
+
+// melengkapi properti yang belum ada pada target berdasarkan skema default secara rekursif
+function syncSchemaDefaults(target, template, custom = {}) {
+  if (!template || typeof template !== 'object') return;
+
+  Object.keys(template).forEach((key) => {
+    const defaultValue = template[key];
+    const type = Array.isArray(defaultValue) ? 'array' : typeof defaultValue;
+
+    if (!(key in target) || !isType(target[key], type)) {
+      target[key] = typeof defaultValue === 'object' && defaultValue !== null
+        ? JSON.parse(JSON.stringify(defaultValue))
+        : defaultValue;
+    } else if (type === 'object' && defaultValue !== null) {
+      syncSchemaDefaults(target[key], defaultValue);
+    }
+  });
+
+  if (custom && typeof custom === 'object') {
+    Object.keys(custom).forEach((key) => {
+      if (!(key in target)) {
+        target[key] = typeof custom[key] === 'object' && custom[key] !== null
+          ? JSON.parse(JSON.stringify(custom[key]))
+          : custom[key];
+      }
+    });
+  }
+}
+
+// memastikan entri user, grup, dan setting bot selalu siap pakai pada global.db
+export default function initIncomingMessageDatabase(client, chat) {
+  if (!chat || !chat.key) return;
+
+  const msgId = chat.key.id;
+  if (msgId && processedDbCache.has(msgId)) return;
+  if (msgId) processedDbCache.set(msgId, true);
+
+  if (chat.key.remoteJid === 'status@broadcast') return;
+
+  const chatId = lid.resolveChatJid(client, chat.key) || chat.key.remoteJid || '';
+  const botId = jidNormalizedUser(client?.user?.id || client?.user?.jid || '');
+  const userId = lid.getSenderJid(client, chat.key) || '';
+  const pushname = chat.pushName || '-';
+
+  if (!global.db) global.db = {};
+  if (!global.db.users) global.db.users = {};
+  if (!global.db.groups) global.db.groups = {};
+  if (!global.db.setting) global.db.setting = {};
+  if (!global.db.metadata) global.db.metadata = {};
+
+  if (/^\d.*(@s\.whatsapp\.net)$/.test(userId)) {
+    const existingUser = global.db.users[userId];
+    if (existingUser) {
+      syncSchemaDefaults(existingUser, models.users);
+    } else {
+      const jakartaDate = new Date().toLocaleDateString('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+      global.db.users[userId] = {
+        ...JSON.parse(JSON.stringify(models.users || {})),
+        id: userId,
+        jid: userId,
+        name: pushname,
+        date: jakartaDate
+      };
+    }
+  }
+
+  if (chatId.endsWith('@g.us')) {
+    const existingGroup = global.db.groups[chatId];
+    if (existingGroup) {
+      syncSchemaDefaults(existingGroup, models.groups);
+    } else {
+      const metadata = global.db.metadata[chatId] || {};
+      global.db.groups[chatId] = {
+        ...JSON.parse(JSON.stringify(models.groups || {})),
+        jid: chatId,
+        name: metadata?.subject || '',
+        owner: metadata?.owner || ''
+      };
+    }
+  }
+
+  if (botId) {
+    const existingSetting = global.db.setting[botId];
+    if (existingSetting) {
+      syncSchemaDefaults(existingSetting, models.settings);
+    } else {
+      global.db.setting[botId] = {
+        owner: botId,
+        ...JSON.parse(JSON.stringify(models.settings || {}))
+      };
+    }
+  }
+}

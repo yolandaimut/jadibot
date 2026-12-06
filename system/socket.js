@@ -1,1 +1,57 @@
-import{jidNormalizedUser as e}from"@whiskeysockets/baileys";export default new class{constructor(){this.socketMap=new Map}_normalizeKey(t){if(!t)return"";let s=t.toString();return s.includes("@")||(s+="@s.whatsapp.net"),e(s)}set(e,t){const s=this._normalizeKey(e);this.socketMap.set(s,t)}get(e){const t=this._normalizeKey(e);return this.socketMap.get(t)||null}delete(e){const t=this._normalizeKey(e);this.socketMap.delete(t)}cek(e){const t=this._normalizeKey(e);return this.socketMap.has(t)}size(){return this.socketMap.size}clear(){this.socketMap.clear()}getAllSockets(){return Array.from(this.socketMap.values())}getSocketByIndex(e){if(e<0||e>=this.socketMap.size)throw new Error("Index out of range.");return Array.from(this.socketMap.values())[e]}};
+// registri singleton soket baileys aktif bersama untuk xu bot dan private bot
+import { jidNormalizedUser } from '@whiskeysockets/baileys';
+
+class SocketRegistry {
+  constructor() {
+    this.socketMap = new Map();
+  }
+
+  // menormalkan nomor atau jid sebagai kunci registri soket
+  _normalizeKey(number) {
+    if (!number) return '';
+    let str = String(number).trim();
+    if (!str.includes('@')) str += '@s.whatsapp.net';
+    return jidNormalizedUser(str);
+  }
+
+  set(number, socket) {
+    const key = this._normalizeKey(number);
+    if (key) this.socketMap.set(key, socket);
+  }
+
+  get(number) {
+    const key = this._normalizeKey(number);
+    return key ? (this.socketMap.get(key) || null) : null;
+  }
+
+  delete(number) {
+    const key = this._normalizeKey(number);
+    if (key) this.socketMap.delete(key);
+  }
+
+  cek(number) {
+    const key = this._normalizeKey(number);
+    return key ? this.socketMap.has(key) : false;
+  }
+
+  size() {
+    return this.socketMap.size;
+  }
+
+  clear() {
+    this.socketMap.clear();
+  }
+
+  getAllSockets() {
+    return Array.from(this.socketMap.values());
+  }
+
+  getSocketByIndex(index) {
+    if (index < 0 || index >= this.socketMap.size) {
+      throw new Error('Index out of range.');
+    }
+    return Array.from(this.socketMap.values())[index];
+  }
+}
+
+export default new SocketRegistry();

@@ -1,1 +1,101 @@
-import e from"fs/promises";import r from"fs";import t from"path";import{jidNormalizedUser as s}from"@whiskeysockets/baileys";import{SESSIONS_VOLUME_ROOT as a}from"../core/config.js";import i from"./functions.js";const o=t.join(a,"creds-backup");async function c(){try{return(await(import("./redis-auth.js"))).redisClient||null}catch{return null}}export const getSafeId=e=>{if("string"==typeof e)return e.replace(/\D/g,"");if(e?.user?.id)return s(e.user.id).replace(/@.+/,"");throw new Error("Client.user belum tersedia atau format ID tidak valid.")};export const formatRedisId=e=>e?e.replace("jadibot/",""):"";export const backup=async(r,s,a=!1)=>{if(a)return!0;try{const a=getSafeId(r),c=t.join(o,`${a}-creds.json`),n=t.join(s,"creds.json");await i.delay(1500),await e.mkdir(o,{recursive:!0});const d=await e.readFile(n,"utf-8");return await e.writeFile(c,d,"utf-8"),!0}catch{return!1}};export const restore=async(s,a,i=!1)=>{if(i)return!0;try{const i=getSafeId(s),c=t.join(o,`${i}-creds.json`),n=t.join(a,"creds.json");if(r.existsSync(c)){await e.mkdir(a,{recursive:!0});const r=await e.readFile(c,"utf-8");await e.writeFile(n,r,"utf-8")}}catch(e){console.error("[SESSION ERROR] Gagal restore kredensial:",e.message)}};export const isBackupExist=async(e,s=!1)=>{if(s)return!1;try{const s=getSafeId(e);return r.existsSync(t.join(o,`${s}-creds.json`))}catch{return!1}};export const clearSession=async(t,s=!1)=>{if(s){const e=await c();if(!e)return;const r=`wabot_${formatRedisId(t)}:*`;try{let t="0";do{const s=await e.scan(t,"MATCH",r,"COUNT",100),a=Array.isArray(s)?s[1]:s?.keys||[];t=String(Array.isArray(s)?s[0]:s?.cursor||"0"),a.length>0&&await e.del(...a)}while("0"!==t)}catch(e){console.error("[SESSION ERROR] Gagal clearSession Redis:",e.message)}return}try{r.existsSync(t)&&await e.rm(t,{recursive:!0,force:!0})}catch(e){console.error("[SESSION ERROR] Gagal menghapus folder sesi:",e.message)}};export const deleteCreds=async(s,a=!1)=>{if(a){const e=await c();if(!e)return;return void await e.del(`wabot_${formatRedisId(s)}:creds`).catch(()=>{})}const i=t.join(s,"creds.json");r.existsSync(i)&&await e.unlink(i).catch(()=>{})};export const deleteBackup=async(s,a=!1)=>{if(a)return!0;try{const a=getSafeId(s),i=t.join(o,`${a}-creds.json`);r.existsSync(i)&&await e.unlink(i)}catch{}};export default{getSafeId:getSafeId,formatRedisId:formatRedisId,backup:backup,restore:restore,isBackupExist:isBackupExist,clearSession:clearSession,deleteCreds:deleteCreds,deleteBackup:deleteBackup};
+// utilitas cadangan dan pembersihan berkas sesi baileys lokal tanpa redis
+import fsp from 'fs/promises';
+import fs from 'fs';
+import path from 'path';
+import { jidNormalizedUser } from '@whiskeysockets/baileys';
+import { SESSIONS_VOLUME_ROOT } from '../core/config.js';
+import func from './functions.js';
+
+const BACKUP_CREDS_DIR = path.join(SESSIONS_VOLUME_ROOT, 'creds-backup');
+
+// mengekstrak angka nomor bersih dari objek client atau string id
+export const getSafeId = (clientOrId) => {
+  if (typeof clientOrId === 'string') {
+    return clientOrId.replace(/\D/g, '');
+  }
+  if (clientOrId?.user?.id) {
+    return jidNormalizedUser(clientOrId.user.id).replace(/@.+/, '');
+  }
+  throw new Error('Client.user belum tersedia atau format ID tidak valid.');
+};
+
+// mencadangkan creds.json sesi lokal ke folder creds-backup di volume
+export const backup = async (client, sessionFolderPath) => {
+  try {
+    const userId = getSafeId(client);
+    const backupPath = path.join(BACKUP_CREDS_DIR, `${userId}-creds.json`);
+    const sessionPath = path.join(sessionFolderPath, 'creds.json');
+
+    await func.delay(1500);
+    await fsp.mkdir(BACKUP_CREDS_DIR, { recursive: true });
+    const credentialsData = await fsp.readFile(sessionPath, 'utf-8');
+    await fsp.writeFile(backupPath, credentialsData, 'utf-8');
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// memulihkan creds.json dari folder creds-backup ke folder sesi target
+export const restore = async (clientOrId, sessionFolderPath) => {
+  try {
+    const userId = getSafeId(clientOrId);
+    const backupPath = path.join(BACKUP_CREDS_DIR, `${userId}-creds.json`);
+    const sessionPath = path.join(sessionFolderPath, 'creds.json');
+
+    if (fs.existsSync(backupPath)) {
+      await fsp.mkdir(sessionFolderPath, { recursive: true });
+      const credentialsData = await fsp.readFile(backupPath, 'utf-8');
+      await fsp.writeFile(sessionPath, credentialsData, 'utf-8');
+    }
+  } catch (error) {
+    console.error('[SESSION ERROR] Gagal restore kredensial:', error.message);
+  }
+};
+
+export const isBackupExist = async (clientOrId) => {
+  try {
+    const userId = getSafeId(clientOrId);
+    return fs.existsSync(path.join(BACKUP_CREDS_DIR, `${userId}-creds.json`));
+  } catch {
+    return false;
+  }
+};
+
+export const clearSession = async (sessionFolderPath) => {
+  try {
+    if (sessionFolderPath && fs.existsSync(sessionFolderPath)) {
+      await fsp.rm(sessionFolderPath, { recursive: true, force: true });
+    }
+  } catch (error) {
+    console.error('[SESSION ERROR] Gagal menghapus folder sesi:', error.message);
+  }
+};
+
+export const deleteCreds = async (sessionFolderPath) => {
+  if (!sessionFolderPath) return;
+  const credsFilePath = path.join(sessionFolderPath, 'creds.json');
+  if (fs.existsSync(credsFilePath)) {
+    await fsp.unlink(credsFilePath).catch(() => {});
+  }
+};
+
+export const deleteBackup = async (clientOrId) => {
+  try {
+    const userId = getSafeId(clientOrId);
+    const backupPath = path.join(BACKUP_CREDS_DIR, `${userId}-creds.json`);
+    if (fs.existsSync(backupPath)) await fsp.unlink(backupPath);
+  } catch {
+    // abaikan jika file backup tidak ditemukan
+  }
+};
+
+export default {
+  getSafeId,
+  backup,
+  restore,
+  isBackupExist,
+  clearSession,
+  deleteCreds,
+  deleteBackup
+};

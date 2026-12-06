@@ -1,1 +1,50 @@
-class e{constructor(e=18e4,t=6e4){this.cache=new Map,this.cacheTtl=e,this.nullCacheTtl=t}setCache(e,t,c){this.cache.set(e,{value:t,timestamp:Date.now()+c})}getCache(e){if(this.cache.has(e)){const t=this.cache.get(e);if(Date.now()<t.timestamp)return t.value;this.cache.delete(e)}return null}async cacheFunction(e,t){try{const c=await t();if(null==c){const t=this.getCache(e);if(null!==t)return this.setCache(e,t,this.cacheTtl),t}else this.setCache(e,c,this.cacheTtl);return c}catch(t){return console.error("Error executing function:",t),this.getCache(e)}}}const t=new e(18e4),c=new e(36e5);export{t as groupCache,c as ppCache};export default e;
+// manajemen cache memori berbasis ttl bersama untuk grup dan foto profil
+class Caching {
+  constructor(cacheTtl = 180000, nullCacheTtl = 60000) {
+    this.cache = new Map();
+    this.cacheTtl = cacheTtl;
+    this.nullCacheTtl = nullCacheTtl;
+  }
+
+  setCache(key, value, ttl = this.cacheTtl) {
+    this.cache.set(key, {
+      value,
+      timestamp: Date.now() + ttl
+    });
+  }
+
+  getCache(key) {
+    if (!this.cache.has(key)) return null;
+    const entry = this.cache.get(key);
+    if (Date.now() < entry.timestamp) {
+      return entry.value;
+    }
+    this.cache.delete(key);
+    return null;
+  }
+
+  async cacheFunction(key, fetchFn) {
+    try {
+      const result = await fetchFn();
+      if (result === null || result === undefined) {
+        const cachedValue = this.getCache(key);
+        if (cachedValue !== null) {
+          this.setCache(key, cachedValue, this.cacheTtl);
+          return cachedValue;
+        }
+        return result;
+      }
+      this.setCache(key, result, this.cacheTtl);
+      return result;
+    } catch (error) {
+      console.error('[CACHING ERROR]', error.message);
+      return this.getCache(key);
+    }
+  }
+}
+
+const groupCache = new Caching(180000);
+const ppCache = new Caching(3600000);
+
+export { groupCache, ppCache };
+export default Caching;

@@ -1,1 +1,58 @@
-import e from"fs/promises";import t from"path";import{SESSIONS_VOLUME_ROOT as i}from"../core/config.js";export default class a{constructor(){this.file=t.join(i,"surya-db.json"),this.backupFile=t.join(i,"surya-db.bak"),this.tmpFile=t.join(i,"surya-db.tmp"),this._queue=Promise.resolve()}read=async()=>{let t={};try{const i=await e.readFile(this.file,"utf-8");t=JSON.parse(i)}catch{try{const i=await e.readFile(this.backupFile,"utf-8");t=JSON.parse(i),await e.writeFile(this.file,JSON.stringify(t),"utf-8")}catch{t={},await this.save(t)}}return t};save=e=>(this._queue=this._queue.then(()=>this._executeSave(e)).catch(e=>{console.error("[LOCALDB ERROR]",e.message)}),this._queue);_executeSave=async i=>{const a=i||global.db||{},s=t.dirname(this.file);try{await e.mkdir(s,{recursive:!0});const t=JSON.stringify(a);await e.writeFile(this.tmpFile,t,"utf-8"),await e.rename(this.tmpFile,this.file),await e.writeFile(this.backupFile,t,"utf-8")}catch(e){console.error("[LOCALDB ERROR] Gagal menyimpan database:",e.message)}return this.file}}
+// penyimpanan database json lokal persisten dengan antrean atomic write dan backup
+import fs from 'fs/promises';
+import path from 'path';
+import { SESSIONS_VOLUME_ROOT } from '../core/config.js';
+
+export default class LocalDB {
+  constructor(customFilePath = '') {
+    this.file = customFilePath || path.join(SESSIONS_VOLUME_ROOT, 'surya-db.json');
+    this.backupFile = `${this.file.replace(/\.json$/i, '')}.bak`;
+    this.tmpFile = `${this.file.replace(/\.json$/i, '')}.tmp`;
+    this._queue = Promise.resolve();
+  }
+
+  // membaca database lokal dengan pemulihan otomatis dari file backup
+  read = async () => {
+    let database = {};
+    try {
+      const fileContent = await fs.readFile(this.file, 'utf-8');
+      database = JSON.parse(fileContent);
+    } catch {
+      try {
+        const backupContent = await fs.readFile(this.backupFile, 'utf-8');
+        database = JSON.parse(backupContent);
+        await fs.writeFile(this.file, JSON.stringify(database), 'utf-8');
+      } catch {
+        database = {};
+        await this.save(database);
+      }
+    }
+    return database;
+  };
+
+  // menjadwalkan penulisan database secara berurutan untuk mencegah race condition
+  save = (data) => {
+    this._queue = this._queue.then(() => this._executeSave(data)).catch((err) => {
+      console.error('[LOCALDB ERROR]', err.message);
+    });
+    return this._queue;
+  };
+
+  // mengeksekusi penulisan file sementara lalu rename atomic
+  _executeSave = async (data) => {
+    const dbData = data || global.db || {};
+    const dirname = path.dirname(this.file);
+
+    try {
+      await fs.mkdir(dirname, { recursive: true });
+      const jsonString = JSON.stringify(dbData);
+
+      await fs.writeFile(this.tmpFile, jsonString, 'utf-8');
+      await fs.rename(this.tmpFile, this.file);
+      await fs.writeFile(this.backupFile, jsonString, 'utf-8');
+    } catch (error) {
+      console.error('[LOCALDB ERROR] Gagal menyimpan database:', error.message);
+    }
+    return this.file;
+  };
+}
