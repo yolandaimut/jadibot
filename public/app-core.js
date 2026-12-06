@@ -1094,9 +1094,28 @@ function switchLiveChatMode(mode) {
   else renderWaLiveInboxUI();
 }
 
-// perbarui lencana jumlah pesan whatsapp belum dibaca
+// menghitung unread chat beranda secara akurat dan menyembunyikan badge saat kosong
 function syncChatUnreadIndicator() {
-  const totalUnread = waLiveInboxCache.reduce((sum, chat) => sum + Number(chat.unreadCount || 0), 0);
+  const validDmUnread = Array.isArray(dmRoomsListCache)
+    ? dmRoomsListCache.reduce((sum, room) => {
+        if (!room || !room.peerUserId) return sum;
+        return sum + Math.max(0, Number(room.unreadCount || 0));
+      }, 0)
+    : 0;
+
+  const validWaUnread = Array.isArray(waLiveInboxCache)
+    ? waLiveInboxCache.reduce((sum, chat) => {
+        const jid = String(chat?.jid || '').trim();
+        if (!jid) return sum;
+        const hiddenAtMs = Number(hiddenWaChatsMapCache?.[jid] || 0);
+        if (hiddenAtMs > 0 && Number(chat.lastTimestamp || 0) <= hiddenAtMs) return sum;
+        const hasMsgs = Array.isArray(chat.messages) && chat.messages.length > 0;
+        if (!hasMsgs && !String(chat.lastMessage || '').trim()) return sum;
+        return sum + Math.max(0, Number(chat.unreadCount || 0));
+      }, 0)
+    : 0;
+
+  const totalUnread = validDmUnread + validWaUnread;
   const unreadLabel = totalUnread > 99 ? '99+' : String(totalUnread);
 
   const fabBadge = getEl('floatingChatUnreadBadge');
@@ -1105,6 +1124,7 @@ function syncChatUnreadIndicator() {
       fabBadge.textContent = unreadLabel;
       fabBadge.classList.remove('hidden');
     } else {
+      fabBadge.textContent = '0';
       fabBadge.classList.add('hidden');
     }
   }
@@ -1115,6 +1135,7 @@ function syncChatUnreadIndicator() {
       chatTabUnreadBadge.textContent = unreadLabel;
       chatTabUnreadBadge.classList.remove('hidden');
     } else {
+      chatTabUnreadBadge.textContent = '0';
       chatTabUnreadBadge.classList.add('hidden');
     }
   }
@@ -3483,11 +3504,28 @@ function syncBotTypeWorkspaceUI(botType = 'xu_bot', privateConfig = null) {
       : 'Mode Xu Bot aktif. Dapat dialihkan ke Private Bot tanpa pairing ulang.';
   }
 
+  // menyembunyikan kontrol khusus xu bot dan menampilkan panel private bot saat mode private_bot aktif
+  const xuOnlyControlsWrap = getEl('botConnectedControlsWrapper');
+  const aiPersonaRow = getEl('toggleAiPersonaBtn')?.closest('div.flex.items-center.justify-between');
+  const autoReadRow = getEl('toggleAutoReadBtn')?.closest('div.flex.items-center.justify-between');
+
   if (privPanel) {
     privPanel.classList.toggle('hidden', !isPrivate);
   }
+  if (aiPersonaRow) {
+    aiPersonaRow.classList.toggle('hidden', isPrivate);
+  }
+  if (autoReadRow) {
+    autoReadRow.classList.toggle('hidden', isPrivate);
+  }
+  if (xuOnlyControlsWrap && isPrivate) {
+    const visibleChildren = Array.from(xuOnlyControlsWrap.children).filter((el) => !el.classList.contains('hidden'));
+    const hasOnlyHiddenOrEmpty = visibleChildren.length === 0;
+    if (hasOnlyHiddenOrEmpty) {
+      // pastikan tombol aksi koneksi sesi tetap terlihat jika kontrol xu bot disembunyikan
+    }
+  }
 
-  // sembunyikan seluruh kartu kelola milik xu bot saat mode private bot aktif
   if (manageSection) {
     Array.from(manageSection.children).forEach((childEl) => {
       if (childEl.id === 'privateBotManagePanel') return;
@@ -9879,36 +9917,76 @@ function openClearChatConfirmModal(scopeMode = 'self') {
   toggleModalVisibility('clearChatConfirmModal', true);
 }
 
-// mengeksekusi hapus chat manual dari beranda termasuk pembersihan cache lokal 24 jam
+// mengeksekusi penghapusan chat beranda, riwayat dm, atau riwayat komunitas dengan pembaruan state instan
 function confirmExecuteClearChat() {
-  if (pendingClearChatScope === 'global') {
-    if (!isCurrentUserAdmin || !getEl('clearChatGlobalGuardCheck')?.checked) return;
+  if (!pendingClearChatMode) return;
+  const mode = pendingClearChatMode;
+  const targetHomeSnap = selectedHomeChatTarget ? { ...selectedHomeChatTarget } : null;
+
+  if (mode === 'global') {
+    const guardCheck = getEl('clearChatGlobalGuardCheck');
+    if (!guardCheck || !guardCheck.checked) return;
+    closeClearChatConfirmModal();
     socketClient.emit('community:clear:global');
-  } else if (pendingClearChatScope === 'home_dm' && selectedHomeChatTarget?.targetId) {
-    const peerId = selectedHomeChatTarget.targetId;
-    const labelName = selectedHomeChatTarget.title || 'Member';
-    socketClient.emit('chat:home:delete', { roomType: 'dm', targetId: peerId });
-    dmRoomsListCache = dmRoomsListCache.filter((room) => room.peerUserId !== peerId);
-    pinnedHomeChatsCache = pinnedHomeChatsCache.filter((key) => key !== `dm:${peerId}`);
-    removeCachedDmMessages(peerId);
-    persistChatLocalCaches();
-    closeHomeChatSelectionBar();
-    showCyberToast('Chat Dihapus', `Percakapan dengan ${labelName} telah dihapus.`, 'info');
-  } else if (pendingClearChatScope === 'home_wa' && selectedHomeChatTarget?.targetId) {
-    const waJid = selectedHomeChatTarget.targetId;
-    const labelName = selectedHomeChatTarget.title || 'WhatsApp';
-    socketClient.emit('chat:home:delete', { roomType: 'wa', targetId: waJid });
-    hiddenWaChatsMapCache = { ...(hiddenWaChatsMapCache || {}), [waJid]: Date.now() };
-    waLiveInboxCache = waLiveInboxCache.filter((chat) => chat.jid !== waJid);
-    pinnedHomeChatsCache = pinnedHomeChatsCache.filter((key) => key !== `wa:${waJid}`);
-    persistChatLocalCaches();
-    closeHomeChatSelectionBar();
-    showCyberToast('Chat Dihapus', `Percakapan WA ${labelName} dihapus dari beranda.`, 'info');
-  } else {
-    socketClient.emit('community:clear:me');
-    if (selectedHomeChatTarget) closeHomeChatSelectionBar();
+    return;
   }
+
+  if (mode === 'home_dm') {
+    closeClearChatConfirmModal();
+    if (targetHomeSnap && targetHomeSnap.roomType === 'dm' && targetHomeSnap.targetId) {
+      const peerId = targetHomeSnap.targetId;
+      dmRoomsListCache = dmRoomsListCache.filter((room) => room?.peerUserId !== peerId);
+      pinnedHomeChatsCache = pinnedHomeChatsCache.filter((key) => key !== `dm:${peerId}`);
+      removeCachedDmMessages(peerId);
+      if (activeChatRoomType === 'dm' && activeChatRoomTargetId === peerId) {
+        activeDmMessagesCache = [];
+      }
+      persistChatLocalCaches();
+      socketClient.emit('chat:home:delete', { roomType: 'dm', targetId: peerId });
+      showCyberToast('Chat Dihapus', `Percakapan dengan ${targetHomeSnap.title} dihapus dari beranda.`, 'info');
+    }
+    closeHomeChatSelectionBar();
+    syncChatUnreadIndicator();
+    renderChatHomeView(true);
+    return;
+  }
+
+  if (mode === 'home_wa') {
+    closeClearChatConfirmModal();
+    if (targetHomeSnap && targetHomeSnap.roomType === 'wa' && targetHomeSnap.targetId) {
+      const chatJid = targetHomeSnap.targetId;
+      hiddenWaChatsMapCache = {
+        ...(hiddenWaChatsMapCache || {}),
+        [chatJid]: Date.now()
+      };
+      waLiveInboxCache = waLiveInboxCache.filter((chat) => chat?.jid !== chatJid);
+      pinnedHomeChatsCache = pinnedHomeChatsCache.filter((key) => key !== `wa:${chatJid}`);
+      persistChatLocalCaches();
+      socketClient.emit('chat:home:delete', { roomType: 'wa', targetId: chatJid });
+      showCyberToast('Chat Disembunyikan', `Percakapan ${targetHomeSnap.title} disembunyikan dari beranda.`, 'info');
+    }
+    closeHomeChatSelectionBar();
+    syncChatUnreadIndicator();
+    renderChatHomeView(true);
+    return;
+  }
+
   closeClearChatConfirmModal();
+  if (activeChatRoomType === 'dm' && activeChatRoomTargetId) {
+    const peerId = activeChatRoomTargetId;
+    removeCachedDmMessages(peerId);
+    activeDmMessagesCache = [];
+    dmRoomsListCache = dmRoomsListCache.map((room) =>
+      room?.peerUserId === peerId ? { ...room, lastMessage: '', unreadCount: 0 } : room
+    );
+    persistChatLocalCaches();
+    renderCommunityMessagesTimeline(false, true);
+    syncChatUnreadIndicator();
+    showCyberToast('Chat Dibersihkan', 'Riwayat chat pribadi di perangkat ini telah dibersihkan.', 'info');
+    return;
+  }
+
+  socketClient.emit('community:clear:me');
 }
 
 function closeClearChatConfirmModal() {
@@ -10928,6 +11006,66 @@ function setDeveloperErrorBadge(isVisible) {
   if (!badgeEl) return;
   badgeEl.classList.toggle('hidden', !isVisible);
 }
+
+// menyalin seluruh isi log error dari inspector ke clipboard perangkat
+async function copyInspectorErrorLogs() {
+  const viewportEl = getEl('inspectorTerminalViewport');
+  const rawText = (viewportEl?.innerText || viewportEl?.textContent || '').trim();
+  if (!rawText) {
+    showCyberToast('Log Kosong', 'Tidak ada log error untuk disalin.', 'info');
+    return;
+  }
+
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(rawText);
+    } else {
+      const tempArea = document.createElement('textarea');
+      tempArea.value = rawText;
+      tempArea.setAttribute('readonly', '');
+      tempArea.style.position = 'fixed';
+      tempArea.style.opacity = '0';
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempArea);
+    }
+    showCyberToast('Berhasil Disalin', 'Seluruh log error inspector telah disalin.', 'success');
+  } catch {
+    showCyberToast('Gagal Menyalin', 'Akses clipboard ditolak oleh browser.', 'error');
+  }
+}
+
+// menyinkronkan visibilitas tombol salin log error sesuai status inspector saat ini
+function syncInspectorCopyButtonVisibility() {
+  const copyBtn = getEl('copyInspectorErrorBtn');
+  const statusBadge = getEl('inspectorStatusBadge');
+  const viewportEl = getEl('inspectorTerminalViewport');
+  if (!copyBtn) return;
+
+  const badgeText = (statusBadge?.textContent || '').toLowerCase();
+  const logText = (viewportEl?.innerText || viewportEl?.textContent || '').trim().toLowerCase();
+  const hasActiveError =
+    badgeText.includes('error') ||
+    (logText.length > 0 && !logText.includes('tidak ada error') && !logText.includes('no error') && !logText.includes('bersih'));
+
+  copyBtn.classList.toggle('hidden', !hasActiveError);
+}
+
+// memantau perubahan status dan log inspector secara otomatis
+(function bindInspectorCopyButtonObserver() {
+  if (window._xuInspectorCopyObserverBound) return;
+  window._xuInspectorCopyObserverBound = true;
+
+  const targetNodes = [getEl('inspectorStatusBadge'), getEl('inspectorTerminalViewport')].filter(Boolean);
+  if (targetNodes.length > 0 && typeof MutationObserver !== 'undefined') {
+    const obs = new MutationObserver(() => syncInspectorCopyButtonVisibility());
+    targetNodes.forEach((node) => {
+      obs.observe(node, { childList: true, subtree: true, characterData: true });
+    });
+  }
+  syncInspectorCopyButtonVisibility();
+})();
 
 // memantau error runtime dari server dan membersihkan badge saat tab ide dibuka
 (function bindDeveloperErrorBadgeTracker() {
