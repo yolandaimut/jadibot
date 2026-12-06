@@ -144,6 +144,13 @@ export const SESSION_SECRET_PATH = path.join(SESSIONS_VOLUME_ROOT, '.session_sec
 export const TRASH_ROOT_DIR = path.join(SESSIONS_VOLUME_ROOT, 'sampah');
 export const QRIS_STORAGE_DIR = path.join(SESSIONS_VOLUME_ROOT, 'qris');
 
+// konfigurasi kunci vapid web push untuk notifikasi pengumuman dan alert bot
+export const WEB_PUSH_VAPID = {
+  subject: 'mailto:suryadev2105@gmail.com',
+  publicKey: 'BFohXfAeSKzcAZUZDuPDLztTOuZFZZ7vxTVEoSaOXM77PT2dWFYr9LnsjTUi8YjXM5-IJftvfpw_dYeng_Zl0Dc',
+  privateKey: 'Tf3H5n1mhn-ur7KQM4QvYe9Ifc77VwS8U9lvGemTICg'
+};
+
 // konfigurasi statis global lintas xu bot, private bot, dan dashboard
 export const CONFIG = {
   platformName: 'XU CORE',

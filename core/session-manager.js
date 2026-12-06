@@ -57,6 +57,8 @@ import {
   handlePrivateBotIncomingMessage
 } from './private-bot-adapter.js';
 import { scheduleSessionsVaultSync, scheduleVaultExtrasSync } from './supabase-vault.js';
+// mengimpor pengirim web push untuk alert koneksi bot terputus
+import { sendWebPushToUser } from './web-push.js';
 import Extra from '../system/extra.js';
 import defaultSerialize from '../system/serialize.js';
 
@@ -1594,6 +1596,21 @@ function clearSessionTimers(sessionRecord) {
   }
 }
 
+// menyimpan pemetaan lid ke nomor telepon dan menjadwalkan sinkronisasi vault otomatis
+function persistLidMappingToVault(coreModules, lidKey, phoneJid) {
+  if (!lidKey || !phoneJid) return;
+  try {
+    if (coreModules?.lid && typeof coreModules.lid.add === 'function') {
+      coreModules.lid.add(phoneJid, lidKey);
+    } else if (coreModules?.lid && typeof coreModules.lid.set === 'function') {
+      coreModules.lid.set(lidKey, phoneJid);
+    }
+    scheduleVaultExtrasSync();
+  } catch {
+    // abaikan error sementara sinkronisasi lid
+  }
+}
+
 // cache pemetaan lid ke phone jid agar chat masuk dan keluar tidak terpecah
 const lidToPhoneJidCache = new Map();
 
@@ -1605,23 +1622,13 @@ function resolvePhoneJidFromBaileysKey(messageKey = {}, coreModules = {}) {
   if (!isGroup && rawRemoteJid.endsWith('@lid') && typeof messageKey?.senderPn === 'string' && messageKey.senderPn.includes('@s.whatsapp.net')) {
     const normalizedPn = jidNormalizedUser(messageKey.senderPn);
     lidToPhoneJidCache.set(rawRemoteJid, normalizedPn);
-    if (coreModules?.lid && typeof coreModules.lid.set === 'function') {
-      try {
-        coreModules.lid.set(rawRemoteJid, normalizedPn);
-        scheduleVaultExtrasSync();
-      } catch {}
-    }
+    persistLidMappingToVault(coreModules, rawRemoteJid, normalizedPn);
   }
 
   if (isGroup && typeof messageKey?.participant === 'string' && messageKey.participant.endsWith('@lid') && typeof messageKey?.participantPn === 'string' && messageKey.participantPn.includes('@s.whatsapp.net')) {
     const normalizedPartPn = jidNormalizedUser(messageKey.participantPn);
     lidToPhoneJidCache.set(messageKey.participant, normalizedPartPn);
-    if (coreModules?.lid && typeof coreModules.lid.set === 'function') {
-      try {
-        coreModules.lid.set(messageKey.participant, normalizedPartPn);
-        scheduleVaultExtrasSync();
-      } catch {}
-    }
+    persistLidMappingToVault(coreModules, messageKey.participant, normalizedPartPn);
   }
 
   const lookupLidToPn = (rawJid) => {
@@ -2680,6 +2687,18 @@ export async function destroyBotSession(io, coreModules, googleUserId, triggerLo
   });
   emitUserStatsSnapshot(io, googleUserId, currentDatabase);
   emitAdminGlobalSessionsSnapshot(io);
+  // mengirim notifikasi web push jika koneksi bot terhenti di luar penghapusan akun
+  if (String(reasonLabel || '').toUpperCase() !== 'ACCOUNT_DELETED') {
+    const pushBody = shouldDeleteSessionFiles
+      ? `Sesi bot WhatsApp Anda terputus permanen (${reasonLabel}). Buka dashboard untuk menautkan ulang.`
+      : `Koneksi bot WhatsApp Anda terputus (${reasonLabel}). Buka dashboard untuk menyambungkan kembali.`;
+    sendWebPushToUser(googleUserId, {
+      title: 'Xu Core — Koneksi Bot Terputus',
+      body: pushBody,
+      tag: `bot_disconnect_${googleUserId}`,
+      url: '/dashboard'
+    }).catch(() => {});
+  }
   emitLog(
     googleUserId,
     'WARN',

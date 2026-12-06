@@ -160,6 +160,14 @@ import {
 } from './supabase-vault.js';
 // mengimpor sinkronisasi pengaturan global untuk mode private bot
 import { ensurePrivateBotGlobalDb } from './private-bot-adapter.js';
+// mengimpor pengelola langganan dan pengiriman web push
+import { WEB_PUSH_VAPID } from './config.js';
+import {
+  broadcastWebPushToAll,
+  removeUserPushSubscription,
+  saveUserPushSubscription,
+  sendWebPushToUser
+} from './web-push.js';
 
 let systemMetricsInterval = null;
 let trafficVelocityInterval = null;
@@ -171,11 +179,21 @@ let lastImmediateVelocityEmitMs = 0;
 const onlineCommunityUserIds = new Set();
 let isGlobalRuntimeErrorHooked = false;
 
-// Pancarkan pembaruan daftar pengumuman ke semua klien
-function broadcastAnnouncementsUpdate(ioServer, announcementsList) {
-  if (!ioServer) return;
-  ioServer.emit('announcements:update', announcementsList);
-  ioServer.emit('announcement:update', getGlobalAnnouncement());
+// memancarkan pengumuman ke semua klien dan mengirim web push untuk pengumuman baru
+function broadcastAnnouncementsUpdate(ioServer, announcementsList, newlyCreatedItem = null) {
+  if (ioServer) {
+    ioServer.emit('announcements:update', announcementsList);
+    ioServer.emit('announcement:update', getGlobalAnnouncement());
+  }
+
+  if (newlyCreatedItem && newlyCreatedItem.text) {
+    broadcastWebPushToAll({
+      title: `Xu Core — ${newlyCreatedItem.title || 'Pengumuman Baru'}`,
+      body: String(newlyCreatedItem.text).slice(0, 180),
+      tag: `ann_${newlyCreatedItem.id || Date.now()}`,
+      url: '/dashboard'
+    }).catch(() => {});
+  }
 }
 
 // Pancarkan live velocity penuh ke admin dan tanpa topEndpoints ke user biasa
@@ -1784,6 +1802,37 @@ export function registerHttpRoutes(app) {
     } catch (err) {
       return response.status(500).json({ status: false, message: err.message });
     }
+  });
+
+  // menyediakan kunci publik vapid dan mendaftarkan perangkat untuk web push
+  app.get('/api/push/public-key', requireAuthenticatedUserApi, (_request, response) => {
+    return response.status(200).json({
+      isSuccess: true,
+      publicKey: WEB_PUSH_VAPID.publicKey
+    });
+  });
+
+  app.post('/api/push/subscribe', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const userId = request.sessionUser.googleId;
+      const totalDevices = saveUserPushSubscription(userId, request.body?.subscription);
+      if (request.body?.sendWelcomePush === true) {
+        sendWebPushToUser(userId, {
+          title: 'Xu Core — Notifikasi Aktif',
+          body: 'Alert putus koneksi bot & pengumuman resmi kini aktif di perangkat ini.',
+          tag: 'xucore_push_ready',
+          url: '/dashboard'
+        }).catch(() => {});
+      }
+      return response.status(200).json({ isSuccess: true, totalDevices });
+    } catch (subErr) {
+      return response.status(400).json({ isSuccess: false, errorMessage: subErr.message });
+    }
+  });
+
+  app.post('/api/push/unsubscribe', requireAuthenticatedUserApi, (request, response) => {
+    removeUserPushSubscription(request.sessionUser.googleId, request.body?.endpoint);
+    return response.status(200).json({ isSuccess: true });
   });
 
   app.get('/health', (_request, response) => {

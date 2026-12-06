@@ -394,7 +394,7 @@ export async function syncPluginsToVaultImmediate() {
   return Boolean(pluginsOk || extrasOk);
 }
 
-// mengemas berkas konfigurasi pendukung ke vault-extras.zip tanpa macet isSyncing
+// mengemas lid.json dan berkas konfigurasi pendukung ke vault-extras.zip tanpa macet isSyncing
 export async function syncVaultExtrasNow(forceUpload = false) {
   if (isRestoringFromVault || !fs.existsSync(SESSIONS_VOLUME_ROOT)) return false;
 
@@ -414,14 +414,16 @@ export async function syncVaultExtrasNow(forceUpload = false) {
         if (!entry.isFile()) continue;
         const fileName = entry.name;
         if (fileName === 'database.json' || fileName.endsWith('.tmp')) continue;
-        const isTrackedExtra = fileName === '.session_secret' || fileName.endsWith('.json');
+        const isTrackedExtra = fileName === '.session_secret' || fileName === 'lid.json' || fileName.endsWith('.json');
         if (!isTrackedExtra) continue;
 
         const fullPath = path.join(SESSIONS_VOLUME_ROOT, fileName);
         try {
           const stat = fs.statSync(fullPath);
           if (stat.size <= 0 || stat.size > MAX_EXTRA_FILE_BYTES) continue;
-          zipEntries[fileName] = new Uint8Array(fs.readFileSync(fullPath));
+          const fileBuf = fs.readFileSync(fullPath);
+          if (fileName === 'lid.json' && fileBuf.toString('utf-8').trim() === '{}') continue;
+          zipEntries[fileName] = new Uint8Array(fileBuf);
         } catch {
           // lewati berkas sementara yang sedang ditulis
         }
@@ -941,7 +943,7 @@ export async function restoreVaultFromSupabaseOnBoot() {
       }
     }
 
-    // 3. pulihkan file pendukung (.session_secret, disabled-plugins.json, contacts.json, dll)
+    // 3. pulihkan lid.json dan file pendukung inti dari vault saat volume kosong atau terhapus
     const cloudExtrasZip = await downloadVaultObject(VAULT_EXTRAS_OBJECT_PATH).catch(() => null);
     if (cloudExtrasZip && cloudExtrasZip.length > 0) {
       const extractedExtras = unzipSync(new Uint8Array(cloudExtrasZip));
@@ -955,14 +957,28 @@ export async function restoreVaultFromSupabaseOnBoot() {
 
         const targetPath = path.resolve(resolvedVolumeRoot, safeBaseName);
         if (!targetPath.startsWith(`${resolvedVolumeRoot}${path.sep}`)) continue;
-        if (!forceRestore && fs.existsSync(targetPath)) continue;
+
+        let isLocalEmptyOrPlaceholder = !fs.existsSync(targetPath);
+        if (!isLocalEmptyOrPlaceholder && safeBaseName === 'lid.json') {
+          try {
+            const currentLidContent = fs.readFileSync(targetPath, 'utf-8').trim();
+            isLocalEmptyOrPlaceholder = !currentLidContent || currentLidContent === '{}';
+          } catch {
+            isLocalEmptyOrPlaceholder = true;
+          }
+        }
+
+        if (!forceRestore && !isLocalEmptyOrPlaceholder) continue;
 
         writeLocalFileAtomic(targetPath, Buffer.from(fileBytes));
+        if (safeBaseName === 'lid.json') {
+          lastUploadedExtrasHash = '';
+        }
         restoredExtrasCount += 1;
       }
 
       if (restoredExtrasCount > 0) {
-        console.log(`[VAULT RESTORE] ${restoredExtrasCount} file konfigurasi inti dipulihkan.`);
+        console.log(`[VAULT RESTORE] ${restoredExtrasCount} file konfigurasi & lid.json dipulihkan.`);
       }
     }
 

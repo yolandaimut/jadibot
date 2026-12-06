@@ -107,14 +107,18 @@ function normalizeAnnouncementsList(parsedContent) {
   return [];
 }
 
-// Baca berkas master database.json secara aman beserta antrean hapus media
+// membaca berkas master database.json secara aman beserta langganan web push
 export function readMasterDatabaseFile() {
   const defaultMaster = {
     users: {},
+    groups: {},
+    setting: {},
+    metadata: {},
     authAccounts: {},
     platformAdmins: [],
     vouchers: {},
     passwordOtps: {},
+    pushSubscriptions: {},
     publicChatMessages: [],
     pinnedMessages: [],
     pendingMediaDeletions: [],
@@ -138,6 +142,10 @@ export function readMasterDatabaseFile() {
     return {
       ...defaultMaster,
       ...parsedContent,
+      users: parsedContent.users && typeof parsedContent.users === 'object' ? parsedContent.users : {},
+      groups: parsedContent.groups && typeof parsedContent.groups === 'object' ? parsedContent.groups : {},
+      setting: parsedContent.setting && typeof parsedContent.setting === 'object' ? parsedContent.setting : {},
+      metadata: parsedContent.metadata && typeof parsedContent.metadata === 'object' ? parsedContent.metadata : {},
       authAccounts: parsedContent.authAccounts && typeof parsedContent.authAccounts === 'object'
         ? parsedContent.authAccounts
         : {},
@@ -147,6 +155,9 @@ export function readMasterDatabaseFile() {
         : {},
       passwordOtps: parsedContent.passwordOtps && typeof parsedContent.passwordOtps === 'object'
         ? parsedContent.passwordOtps
+        : {},
+      pushSubscriptions: parsedContent.pushSubscriptions && typeof parsedContent.pushSubscriptions === 'object'
+        ? parsedContent.pushSubscriptions
         : {},
       publicChatMessages: Array.isArray(parsedContent.publicChatMessages)
         ? parsedContent.publicChatMessages.slice(-MAX_PUBLIC_CHAT_HISTORY)
