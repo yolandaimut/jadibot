@@ -2425,35 +2425,107 @@ function applyAccentTheme(themeName, notify = false) {
   }*/
 }
 
-// notifikasi browser & dropdown menu akun
+// mengubah kunci publik vapid base64url menjadi Uint8Array untuk PushManager
+function convertVapidKeyToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i += 1) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+// mendaftarkan service worker dan mengirim subscription web push ke server
+async function registerAndSubscribeWebPush(sendWelcomePush = false) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    throw new Error('Browser ini tidak mendukung Web Push Service Worker.');
+  }
+
+  const keyRes = await fetch('/api/push/public-key', { credentials: 'same-origin' });
+  const keyData = await keyRes.json().catch(() => ({}));
+  if (!keyRes.ok || !keyData.publicKey) {
+    throw new Error('Gagal mengambil kunci publik Web Push dari server.');
+  }
+
+  const registration = await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: convertVapidKeyToUint8Array(keyData.publicKey)
+    });
+  }
+
+  const saveRes = await fetch('/api/push/subscribe', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      subscription: subscription.toJSON(),
+      sendWelcomePush
+    })
+  });
+  const saveData = await saveRes.json().catch(() => ({}));
+  if (!saveRes.ok || !saveData.isSuccess) {
+    throw new Error(saveData.errorMessage || 'Gagal menyimpan langganan Web Push.');
+  }
+  return subscription;
+}
+
+// menyinkronkan status tombol notifikasi dan memastikan langganan push tetap terdaftar
 function syncBrowserNotifLabel() {
-  const statusEl = getEl('browserNotifStatusLabel');
   const modalBtn = getEl('modalEnableNotifBtn');
   const isGranted = typeof Notification !== 'undefined' && Notification.permission === 'granted';
-  if (statusEl) statusEl.textContent = isGranted ? 'On' : 'Off';
+
   if (modalBtn) {
     modalBtn.textContent = isGranted ? 'Aktif' : 'Aktifkan';
     modalBtn.className = isGranted
       ? 'px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 font-bold text-[11px] shrink-0'
       : 'px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-[11px] shrink-0 transition-all active:scale-95';
   }
+
+  if (isGranted && !window._xuAutoPushSynced) {
+    window._xuAutoPushSynced = true;
+    registerAndSubscribeWebPush(false).catch(() => {});
+  }
 }
 
+// meminta izin notifikasi dan mengaktifkan langganan web push di perangkat ini
 async function requestBrowserNotificationPermission() {
   if (typeof Notification === 'undefined') {
-    showCyberToast('Tidak Didukung', 'Browser Anda tidak mendukung notifikasi desktop.', 'danger');
+    showCyberToast('Tidak Didukung', 'Browser Anda tidak mendukung notifikasi.', 'danger');
     return;
   }
+
   const permission = await Notification.requestPermission();
-  syncBrowserNotifLabel();
-  showCyberToast('Notifikasi Browser', permission === 'granted' ? 'Alert putus koneksi diaktifkan.' : 'Izin notifikasi ditolak.', permission === 'granted' ? 'success' : 'danger');
+  if (permission !== 'granted') {
+    syncBrowserNotifLabel();
+    showCyberToast('Izin Ditolak', 'Aktifkan izin notifikasi di setelan browser Anda.', 'danger');
+    return;
+  }
+
+  try {
+    await registerAndSubscribeWebPush(true);
+    syncBrowserNotifLabel();
+    showCyberToast('Web Push Aktif', 'Notifikasi pengumuman & alert putus bot sudah aktif.', 'success');
+  } catch (pushErr) {
+    showCyberToast('Gagal Aktivasi Push', pushErr.message, 'danger');
+  }
 }
 
+// fallback lokal ringan bila tab sedang terbuka di latar belakang
 function notifyBotDisconnectIfAllowed(reasonText) {
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
-    new Notification('Xu Core — Koneksi Terputus', {
-      body: reasonText || 'Sesi WhatsApp Anda terputus. Buka dashboard untuk memeriksa.'
-    });
+    navigator.serviceWorker?.getRegistration?.('/sw.js').then((reg) => {
+      reg?.showNotification?.('Xu Core — Koneksi Terputus', {
+        body: reasonText || 'Sesi WhatsApp Anda terputus. Buka dashboard untuk memeriksa.',
+        tag: 'xucore_disconnect_fallback'
+      });
+    }).catch(() => {});
   }
 }
 
