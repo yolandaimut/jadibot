@@ -3456,7 +3456,7 @@ function animateMetricCounter(elementId, newValue) {
 // menyimpan tipe mesin bot aktif pada sesi dashboard
 let currentActiveBotType = 'xu_bot';
 
-// menyelaraskan tampilan pemilih tipe bot dan panel kelola sesuai tipe aktif
+// memisahkan penuh tampilan kelola xu bot dan private bot secara dinamis
 function syncBotTypeWorkspaceUI(botType = 'xu_bot', privateConfig = null) {
   const normalizedType = botType === 'private_bot' ? 'private_bot' : 'xu_bot';
   const isPrivate = normalizedType === 'private_bot';
@@ -3466,8 +3466,8 @@ function syncBotTypeWorkspaceUI(botType = 'xu_bot', privateConfig = null) {
   const xuBtn = getEl('botTypeBtnXu');
   const privBtn = getEl('botTypeBtnPrivate');
   const hintEl = getEl('botEngineModeHint');
+  const manageSection = getEl('workspaceManageView');
   const privPanel = getEl('privateBotManagePanel');
-  const catalogCard = getEl('featureCatalogContainer')?.closest('.saas-glass-card');
 
   if (pillEl) pillEl.textContent = isPrivate ? 'PRIVATE BOT' : 'XU BOT';
 
@@ -3476,14 +3476,25 @@ function syncBotTypeWorkspaceUI(botType = 'xu_bot', privateConfig = null) {
   if (xuBtn) xuBtn.className = isPrivate ? inactiveCls : activeCls;
   if (privBtn) privBtn.className = isPrivate ? activeCls : inactiveCls;
 
+  // menampilkan informasi singkat mode mesin bot yang sedang aktif
   if (hintEl) {
     hintEl.textContent = isPrivate
-      ? 'Mode Private Bot aktif (private/client.js). Ganti ke Xu Bot kapan saja tanpa pairing ulang.'
-      : 'Mode Xu Bot aktif (plugin & AI Persona). Ganti ke Private Bot kapan saja tanpa pairing ulang.';
+      ? 'Mode Private Bot aktif. Dapat dialihkan ke Xu Bot tanpa pairing ulang.'
+      : 'Mode Xu Bot aktif. Dapat dialihkan ke Private Bot tanpa pairing ulang.';
   }
 
-  if (privPanel) privPanel.classList.toggle('hidden', !isPrivate);
-  if (catalogCard) catalogCard.classList.toggle('hidden', isPrivate);
+  if (privPanel) {
+    privPanel.classList.toggle('hidden', !isPrivate);
+  }
+
+  // sembunyikan seluruh kartu kelola milik xu bot saat mode private bot aktif
+  if (manageSection) {
+    Array.from(manageSection.children).forEach((childEl) => {
+      if (childEl.id === 'privateBotManagePanel') return;
+      if (childEl.getAttribute('data-manage-shared') === 'true') return;
+      childEl.style.display = isPrivate ? 'none' : '';
+    });
+  }
 
   if (privateConfig && typeof privateConfig === 'object') {
     const setValIfIdle = (id, val) => {
@@ -10910,6 +10921,49 @@ socketClient.on('bot:type:updated', (payload) => {
   if (!payload?.isSuccess) return;
   syncBotTypeWorkspaceUI(payload.botType || 'xu_bot');
 });
+
+// mengatur visibilitas tanda seru error pada ikon tab ide di navigasi bawah
+function setDeveloperErrorBadge(isVisible) {
+  const badgeEl = getEl('floatingIdeErrorBadge');
+  if (!badgeEl) return;
+  badgeEl.classList.toggle('hidden', !isVisible);
+}
+
+// memantau error runtime dari server dan membersihkan badge saat tab ide dibuka
+(function bindDeveloperErrorBadgeTracker() {
+  if (window._xuIdeErrorBadgeBound) return;
+  window._xuIdeErrorBadgeBound = true;
+
+  const isDeveloperViewActive = () => {
+    const devSection = getEl('workspaceDeveloperView');
+    return Boolean(devSection && !devSection.classList.contains('hidden'));
+  };
+
+  if (typeof socketClient !== 'undefined' && socketClient) {
+    socketClient.on('plugin:error', () => {
+      if (!isDeveloperViewActive()) {
+        setDeveloperErrorBadge(true);
+      }
+    });
+
+    socketClient.on('session:ready', (payload) => {
+      const hasErrors = Array.isArray(payload?.runtimeErrors) && payload.runtimeErrors.length > 0;
+      if (hasErrors && !isDeveloperViewActive()) {
+        setDeveloperErrorBadge(true);
+      }
+    });
+  }
+
+  const devSection = getEl('workspaceDeveloperView');
+  if (devSection && typeof MutationObserver !== 'undefined') {
+    const viewObserver = new MutationObserver(() => {
+      if (isDeveloperViewActive()) {
+        setDeveloperErrorBadge(false);
+      }
+    });
+    viewObserver.observe(devSection, { attributes: true, attributeFilter: ['class'] });
+  }
+})();
 
 // terima data user relasional dan grup terisolasi milik bot aktif
 socketClient.on('manage:data', (payload) => {
