@@ -39,6 +39,7 @@
     "socket.io": "^4.8.1",
     "spinnies": "^0.5.1",
     "terser": "^5.36.0",
+    "web-push": "^3.6.7",
     "yt-search": "^2.13.1"
   },
   "engines": {
