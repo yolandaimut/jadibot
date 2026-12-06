@@ -197,7 +197,25 @@ async function bootstrap() {
   const handleGracefulShutdown = async (signalName) => {
     if (isShuttingDown) return;
     isShuttingDown = true;
-    console.log(`[XU CORE] Menerima ${signalName}, menyinkronkan data terakhir ke Supabase Vault...`);
+    console.log(`[XU CORE] Menerima ${signalName}, menyimpan data tertunda...`);
+
+    // Penulisan database private bot bersifat async (antrean tulis). Tanpa flush ini,
+    // perubahan beberapa detik terakhir bisa hilang saat container dimatikan.
+    try {
+      const { flushAllDatabases } = await import('./core/private-bot-runtime/store.js');
+      await flushAllDatabases();
+    } catch (flushError) {
+      console.error(`[XU CORE] Gagal flush database private bot: ${flushError.message}`);
+    }
+
+    // LID disimpan dengan debounce; paksa tulis agar pemetaan terakhir tidak hilang.
+    try {
+      const { flushLidRegistry } = await import('./core/private-bot-runtime/registry.js');
+      await flushLidRegistry();
+    } catch (lidFlushError) {
+      console.error(`[XU CORE] Gagal flush LID: ${lidFlushError.message}`);
+    }
+
     await flushPendingVaultSyncOnShutdown();
     process.exit(0);
   };
