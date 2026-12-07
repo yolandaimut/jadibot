@@ -2293,32 +2293,69 @@ function buildCpuGradient(ctx, accentHex) {
   return gradient;
 }
 
-// menginisialisasi grafik batang trafik 7 hari dengan warna hijau untuk masuk dan merah untuk keluar
-function initTrafficHistoryChart() {
-  const canvas = getEl('trafficHistoryChart');
-  if (!canvas || typeof Chart === 'undefined' || trafficChartInstance) return;
+function initTrafficVelocityChart() {
+  const canvas = getEl('trafficVelocityChart');
+  if (!canvas || typeof Chart === 'undefined' || trafficVelocityChartInstance) return;
 
-  trafficChartInstance = new Chart(canvas.getContext('2d'), {
-    type: 'bar',
+  const ctx = canvas.getContext('2d');
+  const areaGradient = ctx.createLinearGradient(0, 0, 0, 288);
+  areaGradient.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
+  areaGradient.addColorStop(0.65, 'rgba(255, 255, 255, 0.06)');
+  areaGradient.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+
+  trafficVelocityChartInstance = new Chart(ctx, {
+    type: 'line',
     data: {
-      labels: [],
-      datasets: [
-        { label: 'Masuk', data: [], backgroundColor: '#10b981', borderColor: '#059669', borderRadius: 5 },
-        { label: 'Keluar', data: [], backgroundColor: '#ef4444', borderColor: '#dc2626', borderRadius: 5 }
-      ]
+      labels: ['-18s', '-15s', '-12s', '-9s', '-6s', '-3s', 'Now'],
+      datasets: [{
+        label: 'Throughput',
+        data: [0, 0, 0, 0, 0, 0, 0],
+        borderColor: '#ffffff',
+        borderWidth: 2.6,
+        backgroundColor: areaGradient,
+        fill: true,
+        tension: 0.28,
+        pointRadius: 4.5,
+        pointHoverRadius: 7,
+        pointBackgroundColor: '#ffffff',
+        pointBorderColor: '#050810',
+        pointBorderWidth: 1.5
+      }]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      animation: { duration: 220 },
       plugins: {
-        legend: {
-          display: true,
-          labels: { color: '#94a3b8', boxWidth: 10, font: { family: 'JetBrains Mono', size: 9 } }
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'rgba(9, 13, 22, 0.95)',
+          titleColor: '#94a3b8',
+          bodyColor: '#ffffff',
+          borderColor: 'rgba(148, 163, 184, 0.25)',
+          borderWidth: 1,
+          displayColors: false,
+          callbacks: { label: (ctxItem) => `${ctxItem.parsed.y} req / 3s` }
         }
       },
       scales: {
-        x: { grid: { display: false }, ticks: { color: 'rgba(148, 163, 184, 0.65)', font: { family: 'JetBrains Mono', size: 9 } } },
-        y: { beginAtZero: true, border: { display: false }, grid: { color: 'rgba(148, 163, 184, 0.07)' }, ticks: { precision: 0, color: 'rgba(148, 163, 184, 0.55)', font: { family: 'JetBrains Mono', size: 9 } } }
+        x: {
+          grid: { color: 'rgba(148, 163, 184, 0.08)' },
+          border: { display: false },
+          ticks: { color: 'rgba(148, 163, 184, 0.75)', font: { family: 'JetBrains Mono', size: 10 } }
+        },
+        y: {
+          min: 0,
+          max: 3,
+          border: { display: false },
+          grid: { color: 'rgba(148, 163, 184, 0.09)', drawTicks: false },
+          ticks: {
+            precision: 0,
+            maxTicksLimit: 5,
+            color: 'rgba(148, 163, 184, 0.7)',
+            font: { family: 'JetBrains Mono', size: 10 }
+          }
+        }
       }
     }
   });
@@ -2486,6 +2523,7 @@ function pushSystemMetricsPoint(payload) {
   }
 }
 
+// menginisialisasi grafik batang trafik 7 hari dengan warna hijau untuk masuk dan merah untuk keluar
 function initTrafficHistoryChart() {
   const canvas = getEl('trafficHistoryChart');
   if (!canvas || typeof Chart === 'undefined' || trafficChartInstance) return;
@@ -2495,8 +2533,8 @@ function initTrafficHistoryChart() {
     data: {
       labels: [],
       datasets: [
-        { label: 'Masuk', data: [], backgroundColor: 'rgba(16, 185, 129, 0.78)', borderRadius: 5 },
-        { label: 'Keluar', data: [], backgroundColor: 'rgba(56, 189, 248, 0.78)', borderRadius: 5 }
+        { label: 'Masuk', data: [], backgroundColor: '#10b981', borderColor: '#059669', borderRadius: 5 },
+        { label: 'Keluar', data: [], backgroundColor: '#ef4444', borderColor: '#dc2626', borderRadius: 5 }
       ]
     },
     options: {
