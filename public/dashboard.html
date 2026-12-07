@@ -122,24 +122,23 @@
     letter-spacing: -0.015em;
   }
 
-  /* gaya tipografi shrikhand rapat seperti baris pertama referensi tanpa fallback cursive tipis */
+  /* menegakkan kemiringan bawaan font shrikhand menggunakan skewX positif */
   .xu-brand-wordmark {
+    display: inline-block;
     font-family: 'Shrikhand', 'Arial Black', sans-serif !important;
-    font-size: 1.45rem;
+    font-size: 1.38rem;
     line-height: 1.05;
     font-weight: 400;
+    line-height: 1 !important;
     font-style: normal;
     text-transform: none !important;
-    letter-spacing: 0.01em;
+    letter-spacing: 0.015em;
     padding-right: 4px;
+    transform: translateY(1.5px) skewX(8deg);
     color: #e4e4e7;
     user-select: none;
   }
-  @media (min-width: 640px) {
-    .xu-brand-wordmark {
-      font-size: 1.58rem;
-    }
-  }
+
   :root[data-theme="light"] .xu-brand-wordmark {
     color: #09090b;
   }

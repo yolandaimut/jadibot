@@ -487,27 +487,28 @@
       box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.28);
     }
 
-    /* warna gelembung chat dan ekor melengkung gaya whatsapp untuk mode gelap dan terang */
+    /* warna gelembung chat monokrom hitam untuk pengirim dan lawan bicara */
     .chat-bubble-mine {
-      --bubble-bg: #0b241d;
-      --bubble-border: rgba(16, 185, 129, 0.36);
+      --bubble-bg: #1c1c22;
+      --bubble-border: rgba(255, 255, 255, 0.22);
       background-color: var(--bubble-bg) !important;
       border: 1px solid var(--bubble-border) !important;
     }
     .chat-bubble-other {
-      --bubble-bg: #141418;
-      --bubble-border: rgba(255, 255, 255, 0.1);
+      --bubble-bg: #111114;
+      --bubble-border: rgba(255, 255, 255, 0.09);
       background-color: var(--bubble-bg) !important;
       border: 1px solid var(--bubble-border) !important;
     }
     :root[data-theme="light"] .chat-bubble-mine {
-      --bubble-bg: #d1fae5;
-      --bubble-border: rgba(5, 150, 105, 0.34);
+      --bubble-bg: #e4e4e7;
+      --bubble-border: rgba(9, 9, 11, 0.2);
     }
     :root[data-theme="light"] .chat-bubble-other {
       --bubble-bg: #ffffff;
-      --bubble-border: rgba(9, 9, 11, 0.12);
+      --bubble-border: rgba(9, 9, 11, 0.1);
     }
+
     .chat-bubble-tail {
       position: absolute;
       top: -1px;
