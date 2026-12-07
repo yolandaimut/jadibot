@@ -3625,7 +3625,131 @@ function syncBotTypeWorkspaceUI(botType = 'xu_bot', privateConfig = null) {
     if (getEl('privAntivirtexCheck')) getEl('privAntivirtexCheck').checked = Boolean(privateConfig.antivirtex);
     if (getEl('privForwardCheck')) getEl('privForwardCheck').checked = Boolean(privateConfig.forward);
   }
+  // memperbarui isi direktori command saat tipe bot berubah
+  if (typeof renderCommandDirectoryList === 'function') renderCommandDirectoryList();
 }
+
+// menyimpan katalog command private bot dan kategori filter aktif direktori
+let privateBotCatalogCache = [];
+let activeCmdDirCategory = 'all';
+
+// membuka modal direktori command sesuai tipe bot yang sedang aktif
+function openCommandDirectoryModal() {
+  activeCmdDirCategory = 'all';
+  if (getEl('cmdDirSearchInput')) getEl('cmdDirSearchInput').value = '';
+  toggleModalVisibility('commandDirectoryModal', true);
+  renderCommandDirectoryList();
+}
+
+// menutup modal direktori command
+function closeCommandDirectoryModal() {
+  toggleModalVisibility('commandDirectoryModal', false);
+}
+
+// mengganti filter kategori pada modal direktori command
+function setCommandDirectoryCategory(categoryKey) {
+  activeCmdDirCategory = String(categoryKey || 'all').toLowerCase();
+  renderCommandDirectoryList();
+}
+
+// merender daftar command secara otomatis mengikuti tipe bot xu_bot atau private_bot
+function renderCommandDirectoryList() {
+  const listEl = getEl('cmdDirCardsList');
+  const pillsEl = getEl('cmdDirCategoryPills');
+  const totalBadge = getEl('cmdDirTotalBadge');
+  const typeBadge = getEl('cmdDirBotTypeBadge');
+  const subEl = getEl('cmdDirSubtitle');
+  if (!listEl) return;
+
+  const isPrivate = currentActiveBotType === 'private_bot';
+  const sourceCatalog = isPrivate ? privateBotCatalogCache : featureCatalogCache;
+  const activePrefix = isPrivate
+    ? String(getEl('privPrefixInput')?.value || '#').trim() || '#'
+    : String((getEl('cfgPrefixesInput')?.value || '.')[0] || '.');
+
+  const flattened = [];
+  const categoriesSet = new Set();
+
+  for (const entry of Array.isArray(sourceCatalog) ? sourceCatalog : []) {
+    const catKey = String(entry?.category || (isPrivate ? 'private' : 'general')).toLowerCase();
+    const cmds = Array.isArray(entry?.commands) ? entry.commands : [];
+    for (const rawCmd of cmds) {
+      const cmd = String(rawCmd || '').trim();
+      if (!cmd) continue;
+      categoriesSet.add(catKey);
+      flattened.push({
+        cmd,
+        category: catKey,
+        usage: String(entry?.usage || '').trim(),
+        description: String(entry?.description || `Plugin module for ${activePrefix}${cmd} in ${catKey.toUpperCase()}.`)
+      });
+    }
+  }
+
+  if (totalBadge) totalBadge.textContent = `${flattened.length} AVAILABLE FEATURES`;
+  if (typeBadge) typeBadge.textContent = isPrivate ? 'PRIVATE BOT' : 'XU BOT';
+  if (subEl) {
+    subEl.textContent = isPrivate
+      ? `Menampilkan ${flattened.length} perintah case otomatis dari private/client.js.`
+      : `Menampilkan ${flattened.length} perintah plugin aktif dari engine Xu Bot.`;
+  }
+
+  const categories = ['all', ...Array.from(categoriesSet).sort()];
+  if (!categories.includes(activeCmdDirCategory)) activeCmdDirCategory = 'all';
+
+  if (pillsEl) {
+    pillsEl.innerHTML = categories.map((cat) => {
+      const isSelected = cat === activeCmdDirCategory;
+      const cls = isSelected
+        ? 'px-3 py-1 rounded-full accent-bg font-bold whitespace-nowrap transition-all shrink-0'
+        : 'px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-300 hover:text-white font-semibold whitespace-nowrap transition-all shrink-0';
+      const label = cat === 'all' ? 'All' : cat.toUpperCase();
+      return `<button type="button" data-cat="${escapeHtmlString(cat)}" onclick="setCommandDirectoryCategory(this.dataset.cat)" class="${cls}">${escapeHtmlString(label)}</button>`;
+    }).join('');
+  }
+
+  const query = String(getEl('cmdDirSearchInput')?.value || '').trim().toLowerCase();
+  const filtered = flattened.filter((item) => {
+    if (activeCmdDirCategory !== 'all' && item.category !== activeCmdDirCategory) return false;
+    if (!query) return true;
+    return (
+      item.cmd.toLowerCase().includes(query) ||
+      item.category.includes(query) ||
+      item.description.toLowerCase().includes(query)
+    );
+  });
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div class="rounded-xl bg-slate-950/70 border border-dashed border-slate-800 py-8 text-center text-xs font-mono-code text-slate-500">Tidak ada command yang cocok.</div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map((item) => `
+    <div class="rounded-2xl bg-slate-950/80 border border-slate-800/90 hover:border-slate-700 p-3.5 space-y-2 transition-colors">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3"/></svg>
+          </span>
+          <span class="font-mono-code text-sm font-bold text-white truncate">${escapeHtmlString(activePrefix + item.cmd)}${item.usage ? ` <span class="text-[11px] font-normal text-slate-400">${escapeHtmlString(item.usage)}</span>` : ''}</span>
+        </div>
+        <span class="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 font-mono-code text-[9px] font-bold text-slate-300 uppercase shrink-0">${escapeHtmlString(item.category)}</span>
+      </div>
+      <p class="text-xs text-slate-400 leading-relaxed">${escapeHtmlString(item.description)}</p>
+    </div>
+  `).join('');
+}
+
+// menyinkronkan katalog private bot saat payload session:ready diterima
+socketClient.on('session:ready', (payload) => {
+  if (Array.isArray(payload?.privateCatalog)) {
+    privateBotCatalogCache = payload.privateCatalog;
+  }
+  const modal = getEl('commandDirectoryModal');
+  if (modal && !modal.classList.contains('hidden')) {
+    renderCommandDirectoryList();
+  }
+});
 
 // mengganti tipe bot dan otomatis melakukan soft restart jika bot sedang online
 function selectBotEngineType(nextType) {
