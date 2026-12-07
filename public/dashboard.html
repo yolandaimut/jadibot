@@ -3611,7 +3611,7 @@ export default {
       }
     }
 
-    // menerapkan kontras warna monokrom pada ketiga grafik dashboard
+    // menerapkan warna grafik dashboard termasuk hijau dan merah pada trafik 7 hari
     function applyThemeToChartInstance(chartInstance, themeName) {
       if (!chartInstance || !chartInstance.canvas) return;
       const canvasId = chartInstance.canvas.id || '';
@@ -3674,14 +3674,14 @@ export default {
         });
       } else if (canvasId === 'trafficHistoryChart') {
         if (datasets[0]) {
-          datasets[0].backgroundColor = isLight ? '#09090b' : '#fafafa';
-          datasets[0].borderColor = isLight ? '#09090b' : '#fafafa';
-          datasets[0].borderRadius = 4;
+          datasets[0].backgroundColor = isLight ? '#10b981' : '#34d399';
+          datasets[0].borderColor = isLight ? '#059669' : '#10b981';
+          datasets[0].borderRadius = 5;
         }
         if (datasets[1]) {
-          datasets[1].backgroundColor = isLight ? '#71717a' : '#71717a';
-          datasets[1].borderColor = isLight ? '#52525b' : '#a1a1aa';
-          datasets[1].borderRadius = 4;
+          datasets[1].backgroundColor = isLight ? '#ef4444' : '#f43f5e';
+          datasets[1].borderColor = isLight ? '#dc2626' : '#e11d48';
+          datasets[1].borderRadius = 5;
         }
       }
     }

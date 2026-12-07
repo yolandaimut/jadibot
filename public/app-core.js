@@ -2293,69 +2293,32 @@ function buildCpuGradient(ctx, accentHex) {
   return gradient;
 }
 
-function initTrafficVelocityChart() {
-  const canvas = getEl('trafficVelocityChart');
-  if (!canvas || typeof Chart === 'undefined' || trafficVelocityChartInstance) return;
+// menginisialisasi grafik batang trafik 7 hari dengan warna hijau untuk masuk dan merah untuk keluar
+function initTrafficHistoryChart() {
+  const canvas = getEl('trafficHistoryChart');
+  if (!canvas || typeof Chart === 'undefined' || trafficChartInstance) return;
 
-  const ctx = canvas.getContext('2d');
-  const areaGradient = ctx.createLinearGradient(0, 0, 0, 288);
-  areaGradient.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
-  areaGradient.addColorStop(0.65, 'rgba(255, 255, 255, 0.06)');
-  areaGradient.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
-
-  trafficVelocityChartInstance = new Chart(ctx, {
-    type: 'line',
+  trafficChartInstance = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
     data: {
-      labels: ['-18s', '-15s', '-12s', '-9s', '-6s', '-3s', 'Now'],
-      datasets: [{
-        label: 'Throughput',
-        data: [0, 0, 0, 0, 0, 0, 0],
-        borderColor: '#ffffff',
-        borderWidth: 2.6,
-        backgroundColor: areaGradient,
-        fill: true,
-        tension: 0.28,
-        pointRadius: 4.5,
-        pointHoverRadius: 7,
-        pointBackgroundColor: '#ffffff',
-        pointBorderColor: '#050810',
-        pointBorderWidth: 1.5
-      }]
+      labels: [],
+      datasets: [
+        { label: 'Masuk', data: [], backgroundColor: '#10b981', borderColor: '#059669', borderRadius: 5 },
+        { label: 'Keluar', data: [], backgroundColor: '#ef4444', borderColor: '#dc2626', borderRadius: 5 }
+      ]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 220 },
       plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: 'rgba(9, 13, 22, 0.95)',
-          titleColor: '#94a3b8',
-          bodyColor: '#ffffff',
-          borderColor: 'rgba(148, 163, 184, 0.25)',
-          borderWidth: 1,
-          displayColors: false,
-          callbacks: { label: (ctxItem) => `${ctxItem.parsed.y} req / 3s` }
+        legend: {
+          display: true,
+          labels: { color: '#94a3b8', boxWidth: 10, font: { family: 'JetBrains Mono', size: 9 } }
         }
       },
       scales: {
-        x: {
-          grid: { color: 'rgba(148, 163, 184, 0.08)' },
-          border: { display: false },
-          ticks: { color: 'rgba(148, 163, 184, 0.75)', font: { family: 'JetBrains Mono', size: 10 } }
-        },
-        y: {
-          min: 0,
-          max: 3,
-          border: { display: false },
-          grid: { color: 'rgba(148, 163, 184, 0.09)', drawTicks: false },
-          ticks: {
-            precision: 0,
-            maxTicksLimit: 5,
-            color: 'rgba(148, 163, 184, 0.7)',
-            font: { family: 'JetBrains Mono', size: 10 }
-          }
-        }
+        x: { grid: { display: false }, ticks: { color: 'rgba(148, 163, 184, 0.65)', font: { family: 'JetBrains Mono', size: 9 } } },
+        y: { beginAtZero: true, border: { display: false }, grid: { color: 'rgba(148, 163, 184, 0.07)' }, ticks: { precision: 0, color: 'rgba(148, 163, 184, 0.55)', font: { family: 'JetBrains Mono', size: 9 } } }
       }
     }
   });
@@ -3315,7 +3278,7 @@ function saveGroupVisualConfig() {
   });
 }
 
-// menampilkan titik-titik saat mata ditutup dan teks no active session token saat mata dibuka
+// menyelaraskan tampilan api key dengan masker password identik saat tertutup dan teks saat dibuka
 function syncGatewayAndWebhookAvailability() {
   const isConnected = currentConnectionStatus === 'CONNECTED';
   const inputEl = getEl('gwApiKeyInput');
@@ -3349,10 +3312,10 @@ function syncGatewayAndWebhookAvailability() {
   if (sendGatewayBtn) sendGatewayBtn.disabled = !isConnected;
 
   if (inputEl) {
-    const maskedDotsPlaceholder = '•'.repeat(28);
+    const nativePasswordMaskSeed = '0'.repeat(52);
     if (!isConnected || !currentGatewayApiKey) {
       inputEl.type = isGatewayKeyVisible ? 'text' : 'password';
-      inputEl.value = isGatewayKeyVisible ? 'No active session token' : maskedDotsPlaceholder;
+      inputEl.value = isGatewayKeyVisible ? 'No active session token' : nativePasswordMaskSeed;
       inputEl.placeholder = 'Connect bot to activate token';
     } else {
       inputEl.type = isGatewayKeyVisible ? 'text' : 'password';
@@ -11953,10 +11916,31 @@ const XU_CSAI_STOPWORDS = new Set([
   'dari', 'dengan', 'jika', 'tidak', 'ada', 'bot', 'xu', 'core'
 ]);
 
+// basis pengetahuan cs ai xu core lengkap dengan panduan fitur dan faq layanan
 const XU_CSAI_RAW_KB = [
   {
-    title: 'Koneksi WhatsApp QR Code dan Pairing Code',
-    body: 'Untuk menghubungkan bot, buka tab Home di kartu Status Koneksi & Profil. Pilih tab QR Code lalu klik Generate / Refresh QR Code untuk scan dari WhatsApp Perangkat Tertaut, atau pilih tab Phone Pairing, masukkan nomor internasional (contoh 6281234567890), lalu klik Request 8-Digit Pairing Code.'
+    title: 'Apa itu WhatsApp API Gateway dan Endpoint Pengiriman',
+    body: 'WhatsApp API Gateway adalah layanan yang memungkinkan Anda mengirim dan menerima pesan WhatsApp secara terprogram menggunakan nomor Anda sendiri sebagai jembatan antara aplikasi Anda dan jaringan WhatsApp, cocok untuk notifikasi otomatis dan bot layanan pelanggan. Di tab API Xu Core tersedia endpoint POST /api/v1/gateway/send dengan header x-api-key (mendukung teks, gambar, video, audio/PTT, stiker, dokumen, lokasi, kontak, serta pratinjau JSON/JavaScript/cURL) dan Webhook Forwarder (POST JSON pesan masuk dengan header opsional x-webhook-secret + 15 Webhook Delivery Logs). Tombol Generate Key, Cabut Key, Simpan Webhook, dan Tes Webhook hanya aktif saat bot ONLINE; jika bot offline, kotak token menampilkan No active session token saat ikon mata dibuka.'
+  },
+  {
+    title: 'Apakah Layanan Ini Resmi dari WhatsApp atau Unofficial',
+    body: 'Tidak resmi. Xu Core adalah gateway WhatsApp tidak resmi (unofficial) berbasis otomatisasi web (Baileys MD) untuk menghubungkan akun WhatsApp Anda. Layanan ini ditujukan untuk proyek pribadi, bisnis kecil, dan developer yang membutuhkan integrasi WhatsApp lebih sederhana tanpa proses rumit seperti pada WhatsApp Business API resmi.'
+  },
+  {
+    title: 'Cara Menghubungkan Nomor WhatsApp Scan QR Code dan Pairing Code',
+    body: 'Anda dapat menghubungkan nomor WhatsApp dengan dua cara melalui tab Home pada kartu Status Koneksi & Profil: 1. Scan QR Code: klik Generate / Refresh QR Code lalu pindai lewat menu Perangkat Tertaut di aplikasi WhatsApp Anda. 2. Pairing Code: pilih tab Phone Pairing, masukkan nomor internasional (contoh 6281234567890), klik Request 8-Digit Pairing Code, lalu masukkan kode 8 karakter di menu Perangkat Tertaut dengan opsi Tautkan dengan nomor telepon.'
+  },
+  {
+    title: 'Apakah Layanan Ini Aman Digunakan Privasi dan Saran Nomor',
+    body: 'Koneksi dibuat langsung dari server ke WhatsApp dan kami tidak menyimpan isi pesan pribadi Anda secara permanen. Namun karena ini adalah layanan tidak resmi, tetap ada risiko kecil dalam penggunaannya. Sangat disarankan memakai nomor khusus bot dan bukan nomor pribadi utama untuk kebutuhan yang bersifat penting.'
+  },
+  {
+    title: 'Apakah Nomor Bisa Diblokir atau Banned oleh WhatsApp dan Anti Spam',
+    body: 'Risiko pemblokiran sangat rendah jika layanan digunakan untuk komunikasi normal dan bukan untuk spam atau pengiriman pesan massal tanpa izin. Hindari mengirim pesan ke kontak yang tidak dikenal dalam jumlah besar. Xu Core juga menyediakan pengaturan jeda anti-ban dan spintax pada fitur Broadcast agar perilaku bot menyerupai pengguna normal.'
+  },
+  {
+    title: 'Apakah Layanan Aktif 24 Jam Stabilitas Koneksi dan Cara Reconnect',
+    body: 'Layanan dirancang berjalan 24 jam, namun stabilitas koneksi tetap bergantung pada sesi Baileys dan jaringan WhatsApp yang dapat berubah sewaktu-waktu. Jika bot mengalami gangguan sementara atau tidak merespons, periksa RealTime CLI Terminal di tab Home terlebih dahulu. Apabila tetap tidak merespons, klik Restart Koneksi atau lakukan reconnect penuh dengan Hapus Sesi / Logout lalu tautkan ulang sesi WhatsApp Anda.'
   },
   {
     title: 'Perbedaan Xu Bot dan Private Bot serta Ganti Tipe Bot',
@@ -11971,15 +11955,11 @@ const XU_CSAI_RAW_KB = [
     body: 'Daftar perintah aktif bisa dilihat di tab CMD (Bot Command Directory) yang otomatis mengikuti tipe bot aktif (Xu Bot dari plugin, Private Bot otomatis dari case). Pengguna juga dapat mengusulkan ide fitur baru atau mengirim kode plugin ESM langsung ke Developer lewat menu Saran Fitur / Plugin di dropdown profil, lalu otomatis menerima notifikasi jika di-ACC atau ditolak beserta alasannya.'
   },
   {
-    title: 'WhatsApp API Gateway Key dan Webhook Forwarder',
-    body: 'Tab API menyediakan endpoint POST /api/v1/gateway/send dengan autentikasi header x-api-key (dukung teks, gambar, video, audio/PTT, stiker, dokumen, lokasi, kontak, serta pratinjau JSON/JavaScript/cURL) dan Webhook Forwarder (POST JSON pesan masuk dengan header opsional x-webhook-secret + 15 Webhook Delivery Logs). Tombol Generate Key, Cabut Key, Simpan Webhook, dan Tes Webhook hanya aktif saat bot berstatus ONLINE; jika bot offline, kotak token menampilkan No active session token saat ikon mata dibuka.'
-  },
-  {
     title: 'Xu Core Community Chat DM dan WA Live Inbox',
     body: 'Tab Chat (/chat) menggabungkan Xu Core Community (chat komunitas, stiker favorit, reaksi emoji, voice note, album media), DM pribadi antar akun Xu Core, serta WA Bot Live Inbox untuk membaca dan membalas pesan teks maupun media WhatsApp langsung dari browser.'
   },
   {
-    title: 'Pemeliharaan Sesi Restart Koneksi dan Bersihkan Cache Pre-Keys',
+    title: 'Pemeliharaan Sesi Bersihkan Cache Pre-Keys dan Export Import JSON',
     body: 'Saat bot online di tab Home tersedia tombol Restart Koneksi (soft restart tanpa logout), Hapus Sesi / Logout (memutus dan menghapus sesi), dan Bersihkan Cache Sesi (menghapus file pre-key/sender-key agar ringan tanpa menghapus creds.json). Pengaturan bot juga dapat dicadangkan atau dipulihkan lewat tombol Export JSON dan Import JSON di tab Kelola.'
   },
   {
