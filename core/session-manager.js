@@ -2789,6 +2789,35 @@ export function restoreExistingSessionsOnBoot(io, coreModules) {
   }
 }
 
+// memindai seluruh case perintah dari private/client.js secara otomatis
+export function getPrivateBotCommandsCatalog() {
+  const clientFilePath = path.resolve(process.cwd(), 'private/client.js');
+  if (!fs.existsSync(clientFilePath)) return [];
+
+  try {
+    const rawCode = fs.readFileSync(clientFilePath, 'utf-8');
+    const caseRegex = /case\s+['"`]([a-zA-Z0-9_-]{1,32})['"`]\s*:/g;
+    const uniqueCmds = new Set();
+    let match = null;
+
+    while ((match = caseRegex.exec(rawCode)) !== null) {
+      const cmdName = String(match[1] || '').trim().toLowerCase();
+      if (cmdName) uniqueCmds.add(cmdName);
+    }
+
+    return Array.from(uniqueCmds)
+      .sort((a, b) => a.localeCompare(b))
+      .map((cmdName) => ({
+        commands: [cmdName],
+        category: 'private',
+        usage: '',
+        description: `Perintah case ${cmdName} pada engine Private Bot.`
+      }));
+  } catch {
+    return [];
+  }
+}
+
 // menyinkronkan state sesi, tipe bot aktif, dan default private/config.json ke dashboard
 export async function syncSessionStateToSocket(io, coreModules, clientSocket, sessionUser) {
   const googleUserId = sessionUser.googleId;
@@ -2837,6 +2866,7 @@ export async function syncSessionStateToSocket(io, coreModules, clientSocket, se
     announcement: getGlobalAnnouncement(),
     announcements: getGlobalAnnouncements(),
     catalog: catalogList,
+    privateCatalog: getPrivateBotCommandsCatalog(),
     plugins: isAdmin ? getAvailablePluginsList() : [],
     runtimeErrors: isAdmin ? getAdminRuntimeErrors() : [],
     vouchers: isAdmin ? listVouchers() : [],
