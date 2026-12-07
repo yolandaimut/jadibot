@@ -2563,7 +2563,7 @@ async function logoutGoogleAccount() {
   window.location.replace('/login');
 }
 
-// navigasi tab workspace dan rapatkan jarak atas tanpa margin ganda space-y
+// navigasi tab workspace termasuk tab commands dan rapatkan jarak atas
 function switchWorkspaceTab(targetTab) {
   if (targetTab === 'developer' && !isCurrentUserAdmin) {
     showTopToast('Tab IDE khusus admin platform', true);
@@ -2589,6 +2589,7 @@ function switchWorkspaceTab(targetTab) {
   const views = {
     dashboard: getEl('workspaceDashboardView'),
     manage: getEl('workspaceManageView'),
+    commands: getEl('workspaceCommandsView'),
     gateway: getEl('workspaceGatewayView'),
     developer: getEl('workspaceDeveloperView'),
     profile: getEl('workspaceProfileView')
@@ -2597,6 +2598,7 @@ function switchWorkspaceTab(targetTab) {
   const buttons = {
     dashboard: getEl('navTabDashboard'),
     manage: getEl('navTabManage'),
+    commands: getEl('navTabCommands'),
     gateway: getEl('navTabGateway'),
     developer: getEl('navTabDeveloper'),
     profile: getEl('navTabProfile')
@@ -2616,7 +2618,6 @@ function switchWorkspaceTab(targetTab) {
     btnEl.setAttribute('data-active', isActive ? 'true' : 'false');
   }
 
-  // kembalikan scroll ke atas agar posisi kartu teratas konsisten di setiap tab
   window.scrollTo(0, 0);
 
   if (isDashboardTab) {
@@ -2631,6 +2632,9 @@ function switchWorkspaceTab(targetTab) {
     socketClient.emit('schedule:list');
     renderFeatureCatalogUI();
     renderVisualAutoReplyRules();
+  }
+  if (targetTab === 'commands') {
+    renderCommandDirectoryList();
   }
   if (targetTab === 'gateway') {
     updateGatewayPayloadPreview();
@@ -3633,23 +3637,60 @@ function syncBotTypeWorkspaceUI(botType = 'xu_bot', privateConfig = null) {
 let privateBotCatalogCache = [];
 let activeCmdDirCategory = 'all';
 
-// membuka modal direktori command sesuai tipe bot yang sedang aktif
+// mengarahkan pemanggilan lama direktori command langsung ke tab commands
 function openCommandDirectoryModal() {
-  activeCmdDirCategory = 'all';
-  if (getEl('cmdDirSearchInput')) getEl('cmdDirSearchInput').value = '';
-  toggleModalVisibility('commandDirectoryModal', true);
-  renderCommandDirectoryList();
+  switchWorkspaceTab('commands');
 }
 
-// menutup modal direktori command
+// menutup tampilan direktori command dengan kembali ke home jika dipanggil
 function closeCommandDirectoryModal() {
-  toggleModalVisibility('commandDirectoryModal', false);
+  if (activeWorkspaceTab === 'commands') switchWorkspaceTab('dashboard');
 }
 
-// mengganti filter kategori pada modal direktori command
+// mengganti filter kategori pada halaman direktori command
 function setCommandDirectoryCategory(categoryKey) {
   activeCmdDirCategory = String(categoryKey || 'all').toLowerCase();
   renderCommandDirectoryList();
+}
+
+// memilih ikon svg otomatis sesuai nama kategori fitur bot
+function getCommandCategoryIconSvg(categoryKey) {
+  const cat = String(categoryKey || '').toLowerCase();
+
+  if (cat.includes('info') || cat.includes('about') || cat.includes('main')) {
+    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>';
+  }
+  if (cat.includes('download') || cat.includes('dl') || cat.includes('media')) {
+    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>';
+  }
+  if (cat.includes('search') || cat.includes('stalk') || cat.includes('find')) {
+    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>';
+  }
+  if (cat.includes('jadibot') || cat.includes('bot')) {
+    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v2m-5 4h10a2 2 0 012 2v5a2 2 0 01-2 2H7a2 2 0 01-2-2v-5a2 2 0 012-2zm2.5 4h.01M14.5 14h.01M9.5 17h5"/>';
+  }
+  if (cat.includes('group') || cat.includes('grup')) {
+    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>';
+  }
+  if (cat.includes('tool') || cat.includes('util') || cat.includes('convert')) {
+    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/>';
+  }
+  if (cat.includes('owner') || cat.includes('admin') || cat.includes('mod')) {
+    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>';
+  }
+  if (cat.includes('maker') || cat.includes('sticker') || cat.includes('stiker') || cat.includes('fun')) {
+    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3a9 9 0 000 18h1.5a2.5 2.5 0 000-5H12a2 2 0 01-2-2 2 2 0 012-2h5a4 4 0 004-4 5 5 0 00-9-5zm-4.5 7h.01M10.5 7h.01M15.5 7h.01"/>';
+  }
+  if (cat.includes('prem') || cat.includes('vip') || cat.includes('store')) {
+    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>';
+  }
+  if (cat.includes('ai') || cat.includes('gpt')) {
+    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>';
+  }
+  if (cat.includes('private')) {
+    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>';
+  }
+  return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3"/>';
 }
 
 // merender daftar command secara otomatis mengikuti tipe bot xu_bot atau private_bot
@@ -3720,24 +3761,27 @@ function renderCommandDirectoryList() {
   });
 
   if (filtered.length === 0) {
-    listEl.innerHTML = '<div class="rounded-xl bg-slate-950/70 border border-dashed border-slate-800 py-8 text-center text-xs font-mono-code text-slate-500">Tidak ada command yang cocok.</div>';
+    listEl.innerHTML = '<div class="col-span-full rounded-xl bg-slate-950/70 border border-dashed border-slate-800 py-8 text-center text-xs font-mono-code text-slate-500">Tidak ada command yang cocok.</div>';
     return;
   }
 
-  listEl.innerHTML = filtered.map((item) => `
-    <div class="rounded-2xl bg-slate-950/80 border border-slate-800/90 hover:border-slate-700 p-3.5 space-y-2 transition-colors">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <span class="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 flex items-center justify-center shrink-0">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3"/></svg>
-          </span>
-          <span class="font-mono-code text-sm font-bold text-white truncate">${escapeHtmlString(activePrefix + item.cmd)}${item.usage ? ` <span class="text-[11px] font-normal text-slate-400">${escapeHtmlString(item.usage)}</span>` : ''}</span>
+  listEl.innerHTML = filtered.map((item) => {
+    const iconSvgPath = getCommandCategoryIconSvg(item.category);
+    return `
+      <div class="saas-glass-card rounded-2xl border border-slate-800/90 hover:border-slate-700 p-4 space-y-2.5 transition-colors">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-8 h-8 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">${iconSvgPath}</svg>
+            </span>
+            <span class="font-mono-code text-sm font-bold text-white truncate">${escapeHtmlString(activePrefix + item.cmd)}${item.usage ? ` <span class="text-[11px] font-normal text-slate-400">${escapeHtmlString(item.usage)}</span>` : ''}</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 font-mono-code text-[9px] font-bold text-slate-300 uppercase shrink-0">${escapeHtmlString(item.category)}</span>
         </div>
-        <span class="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 font-mono-code text-[9px] font-bold text-slate-300 uppercase shrink-0">${escapeHtmlString(item.category)}</span>
+        <p class="text-xs text-slate-400 leading-relaxed">${escapeHtmlString(item.description)}</p>
       </div>
-      <p class="text-xs text-slate-400 leading-relaxed">${escapeHtmlString(item.description)}</p>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 }
 
 // menyinkronkan katalog private bot saat payload session:ready diterima
@@ -3745,8 +3789,7 @@ socketClient.on('session:ready', (payload) => {
   if (Array.isArray(payload?.privateCatalog)) {
     privateBotCatalogCache = payload.privateCatalog;
   }
-  const modal = getEl('commandDirectoryModal');
-  if (modal && !modal.classList.contains('hidden')) {
+  if (activeWorkspaceTab === 'commands') {
     renderCommandDirectoryList();
   }
 });

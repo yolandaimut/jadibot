@@ -2228,6 +2228,29 @@
 
       </section>
 
+      <!-- tampilan tab direktori command bot tanpa popup agar scroll halaman mulus -->
+      <section id="workspaceCommandsView" class="hidden grid-cols-1 gap-4">
+        <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 space-y-3.5">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span id="cmdDirTotalBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-800 font-mono-code text-[10px] font-bold text-slate-300 uppercase">0 AVAILABLE FEATURES</span>
+              <span id="cmdDirBotTypeBadge" class="px-2 py-0.5 rounded-full accent-soft-bg border accent-border accent-text font-mono-code text-[10px] font-bold uppercase">XU BOT</span>
+            </div>
+            <h2 class="font-heading-modern text-xl sm:text-2xl font-extrabold text-white tracking-tight">Bot Command Directory</h2>
+            <p id="cmdDirSubtitle" class="text-xs text-slate-400 leading-relaxed">Jelajahi seluruh perintah aktif sesuai tipe mesin bot Anda.</p>
+          </div>
+
+          <div class="relative">
+            <input id="cmdDirSearchInput" oninput="renderCommandDirectoryList()" type="text" placeholder="Cari nama command atau kategori..." class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950/90 border border-slate-800 focus:border-[var(--accent-main)] text-xs text-slate-200 placeholder-slate-500 focus:outline-none" />
+            <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </div>
+
+          <div id="cmdDirCategoryPills" class="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px]"></div>
+        </div>
+
+        <div id="cmdDirCardsList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </section>
+
       <!-- tampilan tab api gateway multi-media, webhook forwarder & webhook delivery logs -->
       <section id="workspaceGatewayView" class="hidden grid-cols-1 lg:grid-cols-12 gap-5">
 
@@ -2838,36 +2861,6 @@
     </div>
   </div>
 
-  <!-- modal direktori command bot dinamis mengikuti tipe bot aktif -->
-  <div id="commandDirectoryModal" onclick="if (event.target === this) closeCommandDirectoryModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4">
-    <div class="modal-panel-enter w-full max-w-lg rounded-2xl bg-[#0c1018] border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[86vh]">
-      <div class="p-4 sm:p-5 border-b border-slate-800/80 space-y-3">
-        <div class="flex items-start justify-between gap-3">
-          <div class="space-y-1.5 min-w-0">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span id="cmdDirTotalBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-800 font-mono-code text-[10px] font-bold text-slate-300 uppercase">0 AVAILABLE FEATURES</span>
-              <span id="cmdDirBotTypeBadge" class="px-2 py-0.5 rounded-full accent-soft-bg border accent-border accent-text font-mono-code text-[10px] font-bold uppercase">XU BOT</span>
-            </div>
-            <h3 class="font-heading-modern text-lg sm:text-xl font-extrabold text-white tracking-tight">Bot Command Directory</h3>
-            <p id="cmdDirSubtitle" class="text-[11px] text-slate-400 leading-snug">Jelajahi seluruh perintah aktif sesuai tipe mesin bot Anda.</p>
-          </div>
-          <button type="button" onclick="closeCommandDirectoryModal()" aria-label="Tutup Direktori Command" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-          </button>
-        </div>
-
-        <div class="relative">
-          <input id="cmdDirSearchInput" oninput="renderCommandDirectoryList()" type="text" placeholder="Cari nama command atau kategori..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-[var(--accent-main)] text-xs text-slate-200 placeholder-slate-500 focus:outline-none" />
-          <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-        </div>
-
-        <div id="cmdDirCategoryPills" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px]"></div>
-      </div>
-
-      <div id="cmdDirCardsList" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
-    </div>
-  </div>
-  
   <!-- modal pusat pemberitahuan & notifikasi berlatar gelap -->
   <div id="announcementCenterModal" onclick="if (event.target === this) closeAnnouncementCenterModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4">
     <div class="modal-panel-enter w-full max-w-[360px] sm:max-w-md rounded-2xl bg-[#0d111a] border border-slate-800/90 shadow-2xl overflow-hidden flex flex-col max-h-[82vh]">
@@ -3133,6 +3126,14 @@
         <span class="bnav-label">Kelola</span>
       </button>
 
+      <!-- tombol navigasi tab commands di samping kelola -->
+      <button id="navTabCommands" type="button" onclick="switchWorkspaceTab('commands')" title="Daftar Commands" class="min-h-[44px]">
+        <span class="bnav-icon-pill">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h16"/></svg>
+        </span>
+        <span class="bnav-label">Commands</span>
+      </button>
+
       <button id="navTabGateway" type="button" onclick="switchWorkspaceTab('gateway')" title="WA API Gateway" class="min-h-[44px]">
         <span class="bnav-icon-pill">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
@@ -3353,8 +3354,9 @@
       } catch {}
     }
 
+    // menyinkronkan status aktif seluruh tombol navigasi bawah termasuk commands
     function syncBottomNavActiveState() {
-      const navIds = ['navTabDashboard', 'navTabManage', 'navTabGateway', 'navTabDeveloper', 'navTabProfile'];
+      const navIds = ['navTabDashboard', 'navTabManage', 'navTabCommands', 'navTabGateway', 'navTabDeveloper', 'navTabProfile'];
       navIds.forEach((id) => {
         const btnEl = document.getElementById(id);
         if (!btnEl) return;
