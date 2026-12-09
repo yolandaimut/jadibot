@@ -12598,8 +12598,8 @@ async function sendXuCsAiMessage(rawMessage) {
     showCyberToast('Tunggu Sebentar', 'Beri jeda sesaat sebelum mengirim pertanyaan lagi.', 'info');
     return;
   }
-  if (xuCsAiState.count >= 30) {
-    appendXuCsAiMessageBubble('a', 'Batas chat untuk sesi ini sudah tercapai. Silahkan hubungi owner lewat tombol di bawah.');
+  if (xuCsAiState.count >= 40) {
+    appendXuCsAiMessageBubble('a', 'Batas chat untuk sesi ini sudah tercapai. Silakan hubungi owner lewat tombol di bawah.');
     return;
   }
 
@@ -12640,6 +12640,83 @@ async function sendXuCsAiMessage(rawMessage) {
     if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
       getEl('xuCsAiInput')?.focus();
     }
+  }
+}
+
+// melacak tinggi layar maksimal serta status theme-color sebelumnya untuk dialog cs ai
+let xuCsAiMaxViewportHeight = 0;
+let xuCsAiPrevThemeColor = null;
+let xuCsAiCreatedThemeMeta = false;
+let xuCsAiFullscreenBound = false;
+
+// mengganti sementara meta theme-color menjadi gelap saat cs ai aktif dan memulihkannya saat ditutup
+function setXuCsAiDarkThemeColor(isActive) {
+  let metaEl = document.querySelector('meta[name="theme-color"]');
+  if (isActive) {
+    if (!metaEl) {
+      metaEl = document.createElement('meta');
+      metaEl.setAttribute('name', 'theme-color');
+      document.head.appendChild(metaEl);
+      xuCsAiCreatedThemeMeta = true;
+      xuCsAiPrevThemeColor = null;
+    } else if (xuCsAiPrevThemeColor === null) {
+      xuCsAiPrevThemeColor = metaEl.getAttribute('content') || '';
+    }
+    metaEl.setAttribute('content', '#09090b');
+    return;
+  }
+
+  if (!metaEl) return;
+  if (xuCsAiCreatedThemeMeta) {
+    metaEl.remove();
+    xuCsAiCreatedThemeMeta = false;
+  } else if (xuCsAiPrevThemeColor !== null) {
+    metaEl.setAttribute('content', xuCsAiPrevThemeColor);
+  }
+  xuCsAiPrevThemeColor = null;
+}
+
+// menyelaraskan dialog cs ai agar rapat di atas keyboard pada mode normal, fullscreen android, dan ios
+function syncXuCsAiViewportBounds() {
+  const dialog = getEl('xuCsAiDialog');
+  if (!dialog || dialog.hidden) return;
+
+  const innerH = Math.round(window.innerHeight || 0);
+  const vv = window.visualViewport;
+  const vvH = vv ? Math.round(vv.height) : innerH;
+  const vvTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+
+  if (innerH > xuCsAiMaxViewportHeight) {
+    xuCsAiMaxViewportHeight = innerH;
+  }
+
+  const layoutShrank = xuCsAiMaxViewportHeight - innerH > 100;
+  const visualOnlyShrank = !layoutShrank && Boolean(vv) && innerH - vvH > 100;
+  const fullscreenExtraGap = Boolean(vv) && vvH > innerH + 4;
+  const isKeyboardOpen =
+    layoutShrank ||
+    visualOnlyShrank ||
+    (document.activeElement === getEl('xuCsAiInput') && Math.min(innerH, vvH) < 560);
+
+  if (visualOnlyShrank) {
+    dialog.classList.add('xu-csai-vv-mode');
+    dialog.style.setProperty('--csai-vp-top', `${vvTop}px`);
+    dialog.style.setProperty('--csai-vp-height', `${vvH}px`);
+  } else if (fullscreenExtraGap) {
+    dialog.classList.add('xu-csai-vv-mode');
+    dialog.style.setProperty('--csai-vp-top', '0px');
+    dialog.style.setProperty('--csai-vp-height', `${vvH}px`);
+  } else {
+    dialog.classList.remove('xu-csai-vv-mode');
+    dialog.style.removeProperty('--csai-vp-top');
+    dialog.style.removeProperty('--csai-vp-height');
+  }
+
+  dialog.classList.toggle('xu-csai-kbd-open', isKeyboardOpen);
+
+  if (isKeyboardOpen) {
+    const viewport = getEl('xuCsAiMsgs');
+    if (viewport) viewport.scrollTop = viewport.scrollHeight;
   }
 }
 
