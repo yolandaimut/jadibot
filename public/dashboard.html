@@ -1181,11 +1181,25 @@
   }
 </style>
 <style id="xuCsAiFullscreenStyles">
-  /* kunci lapis gelap penuh di belakang dialog agar dashboard tidak pernah terlihat saat keyboard transisi */
+  /* kunci warna kanvas root dan backdrop fullscreen menjadi gelap agar tidak ada celah putih di atas keyboard */
+  html.xu-csai-open,
+  html.xu-csai-open body {
+    background-color: #09090b !important;
+  }
+
+  html.xu-csai-open::backdrop,
+  html.xu-csai-open :fullscreen::backdrop {
+    background-color: #09090b !important;
+  }
+
+  /* perpanjang lapis gelap ke bawah viewport untuk menutup celah transisi keyboard di mode fullscreen */
   body.xu-csai-open::before {
     content: '';
     position: fixed;
-    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: -160px;
+    left: 0;
     z-index: 47;
     background: #09090b;
     pointer-events: auto;
@@ -1208,6 +1222,7 @@
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
+    background-color: #09090b !important;
   }
 
   .xu-csai-chat[hidden] {
@@ -1219,7 +1234,7 @@
     flex-direction: column !important;
   }
 
-  /* mode cadangan visualViewport khusus browser yang mengabaikan interactive-widget seperti ios safari */
+  /* mode penyesuaian visualViewport untuk ios safari dan kompensasi celah keyboard fullscreen android */
   .xu-csai-chat.xu-csai-vv-mode {
     top: var(--csai-vp-top, 0px) !important;
     bottom: auto !important;
@@ -1285,6 +1300,7 @@
     padding: 6px 12px max(10px, env(safe-area-inset-bottom));
     gap: 6px;
     flex-shrink: 0;
+    background-color: #09090b;
   }
 
   /* rapatkan posisi 2 tombol aksi tepat di atas keyboard saat keyboard mobile muncul */
@@ -1328,69 +1344,67 @@
     justify-content: center;
   }
 
-  /* wadah animasi 3 titik berubah bentuk */
-  .xu-csai-typing {
+  /* wadah animasi monochrome liquid wave 4 batang */
+  .xu-csai-wave {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 4.5px;
     height: 20px;
   }
 
-  /* titik animasi morphing 3 warna adaptif */
-  .xu-csai-dot {
+  /* batang equalizer monokrom putih-perak dengan animasi gelombang halus */
+  .xu-csai-bar {
     display: inline-block;
-    width: 9px;
-    height: 9px;
+    width: 3.2px;
+    height: 18px;
     border-radius: 9999px;
-    will-change: transform, border-radius, opacity;
+    background: linear-gradient(180deg, #ffffff 0%, #a1a1aa 100%);
+    transform-origin: center center;
+    will-change: transform, opacity;
+    animation: xuCsAiWave 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
   }
 
-  .xu-csai-dot-1 {
-    background-color: #38bdf8;
-    animation: xuCsAiDotMorph 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite 0s;
+  .xu-csai-bar-1 {
+    animation-delay: 0s;
   }
 
-  .xu-csai-dot-2 {
-    background-color: #818cf8;
-    animation: xuCsAiDotMorph 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite 0.18s;
+  .xu-csai-bar-2 {
+    animation-delay: 0.14s;
   }
 
-  .xu-csai-dot-3 {
-    background-color: #c084fc;
-    animation: xuCsAiDotMorph 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite 0.36s;
+  .xu-csai-bar-3 {
+    animation-delay: 0.28s;
   }
 
-  @keyframes xuCsAiDotMorph {
+  .xu-csai-bar-4 {
+    animation-delay: 0.42s;
+  }
+
+  @keyframes xuCsAiWave {
     0%, 100% {
-      transform: translateY(0) scale(0.82) rotate(0deg);
-      border-radius: 9999px;
-      opacity: 0.45;
+      transform: scaleY(0.28);
+      opacity: 0.35;
     }
-    28% {
-      transform: translateY(-4px) scale(1.12) rotate(45deg);
-      border-radius: 2.5px;
+    40% {
+      transform: scaleY(1);
       opacity: 1;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
     }
-    56% {
-      transform: translateY(1px) scale(1.28, 0.7) rotate(90deg);
-      border-radius: 4px;
-      opacity: 0.9;
-    }
-    78% {
-      transform: translateY(-1px) scale(0.95) rotate(135deg);
-      border-radius: 9999px;
-      opacity: 0.7;
+    70% {
+      transform: scaleY(0.42);
+      opacity: 0.55;
+      box-shadow: none;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .xu-csai-dot {
+    .xu-csai-bar {
       animation: none !important;
-      opacity: 0.85;
+      transform: scaleY(0.65);
+      opacity: 0.8;
     }
   }
 </style>
-
 </head>
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
 

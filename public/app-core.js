@@ -12543,13 +12543,14 @@ function setXuCsAiBusyState(isBusy) {
   if (sendBtn) sendBtn.disabled = isBusy;
 }
 
-// menyusun markup html loader 3 titik berubah bentuk saat cs ai memproses jawaban
+// menyusun markup html loader monochrome liquid wave 4 batang saat cs ai memproses jawaban
 function buildXuCsAiTypingLoaderHtml() {
   return (
-    '<span class="xu-csai-typing" role="status" aria-label="AI sedang memproses">' +
-    '<span class="xu-csai-dot xu-csai-dot-1"></span>' +
-    '<span class="xu-csai-dot xu-csai-dot-2"></span>' +
-    '<span class="xu-csai-dot xu-csai-dot-3"></span>' +
+    '<span class="xu-csai-wave" role="status" aria-label="AI sedang memproses">' +
+    '<span class="xu-csai-bar xu-csai-bar-1"></span>' +
+    '<span class="xu-csai-bar xu-csai-bar-2"></span>' +
+    '<span class="xu-csai-bar xu-csai-bar-3"></span>' +
+    '<span class="xu-csai-bar xu-csai-bar-4"></span>' +
     '</span>'
   );
 }
@@ -12604,10 +12605,40 @@ async function sendXuCsAiMessage(rawMessage) {
   }
 }
 
-// melacak tinggi layar maksimal untuk mendeteksi status keyboard mobile pada dialog cs ai
+// melacak tinggi layar maksimal serta status theme-color sebelumnya untuk dialog cs ai
 let xuCsAiMaxViewportHeight = 0;
+let xuCsAiPrevThemeColor = null;
+let xuCsAiCreatedThemeMeta = false;
+let xuCsAiFullscreenBound = false;
 
-// menyelaraskan dialog cs ai memakai resize layout native android dan cadangan visualViewport untuk ios
+// mengganti sementara meta theme-color menjadi gelap saat cs ai aktif dan memulihkannya saat ditutup
+function setXuCsAiDarkThemeColor(isActive) {
+  let metaEl = document.querySelector('meta[name="theme-color"]');
+  if (isActive) {
+    if (!metaEl) {
+      metaEl = document.createElement('meta');
+      metaEl.setAttribute('name', 'theme-color');
+      document.head.appendChild(metaEl);
+      xuCsAiCreatedThemeMeta = true;
+      xuCsAiPrevThemeColor = null;
+    } else if (xuCsAiPrevThemeColor === null) {
+      xuCsAiPrevThemeColor = metaEl.getAttribute('content') || '';
+    }
+    metaEl.setAttribute('content', '#09090b');
+    return;
+  }
+
+  if (!metaEl) return;
+  if (xuCsAiCreatedThemeMeta) {
+    metaEl.remove();
+    xuCsAiCreatedThemeMeta = false;
+  } else if (xuCsAiPrevThemeColor !== null) {
+    metaEl.setAttribute('content', xuCsAiPrevThemeColor);
+  }
+  xuCsAiPrevThemeColor = null;
+}
+
+// menyelaraskan dialog cs ai agar rapat di atas keyboard pada mode normal, fullscreen android, dan ios
 function syncXuCsAiViewportBounds() {
   const dialog = getEl('xuCsAiDialog');
   if (!dialog || dialog.hidden) return;
@@ -12623,6 +12654,7 @@ function syncXuCsAiViewportBounds() {
 
   const layoutShrank = xuCsAiMaxViewportHeight - innerH > 100;
   const visualOnlyShrank = !layoutShrank && Boolean(vv) && innerH - vvH > 100;
+  const fullscreenExtraGap = Boolean(vv) && vvH > innerH + 4;
   const isKeyboardOpen =
     layoutShrank ||
     visualOnlyShrank ||
@@ -12631,6 +12663,10 @@ function syncXuCsAiViewportBounds() {
   if (visualOnlyShrank) {
     dialog.classList.add('xu-csai-vv-mode');
     dialog.style.setProperty('--csai-vp-top', `${vvTop}px`);
+    dialog.style.setProperty('--csai-vp-height', `${vvH}px`);
+  } else if (fullscreenExtraGap) {
+    dialog.classList.add('xu-csai-vv-mode');
+    dialog.style.setProperty('--csai-vp-top', '0px');
     dialog.style.setProperty('--csai-vp-height', `${vvH}px`);
   } else {
     dialog.classList.remove('xu-csai-vv-mode');
@@ -12646,15 +12682,25 @@ function syncXuCsAiViewportBounds() {
   }
 }
 
-// membuka dialog cs ai xu core, mengunci scroll halaman, dan memasang pelindung background
+// membuka dialog cs ai xu core, mengunci latar gelap root, dan menyinkronkan tinggi viewport
 function openXuCsAiDialog() {
   const dialog = getEl('xuCsAiDialog');
   const fab = getEl('xuCsAiFab');
   if (!dialog || !fab) return;
 
+  if (!xuCsAiFullscreenBound) {
+    xuCsAiFullscreenBound = true;
+    document.addEventListener('fullscreenchange', () => {
+      xuCsAiMaxViewportHeight = 0;
+      setTimeout(syncXuCsAiViewportBounds, 120);
+    });
+  }
+
   dialog.hidden = false;
   fab.hidden = true;
+  document.documentElement.classList.add('xu-csai-open');
   document.body.classList.add('xu-csai-open');
+  setXuCsAiDarkThemeColor(true);
   syncBodyScrollLockState();
   syncXuCsAiViewportBounds();
 
@@ -12683,7 +12729,7 @@ function openXuCsAiDialog() {
   }
 }
 
-// menutup dialog cs ai xu core, melepas fokus keyboard, dan mengembalikan scroll halaman
+// menutup dialog cs ai xu core, memulihkan latar root, dan mengembalikan scroll halaman
 function closeXuCsAiDialog() {
   const dialog = getEl('xuCsAiDialog');
   const fab = getEl('xuCsAiFab');
@@ -12694,7 +12740,9 @@ function closeXuCsAiDialog() {
   dialog.classList.remove('xu-csai-kbd-open', 'xu-csai-vv-mode');
   dialog.style.removeProperty('--csai-vp-top');
   dialog.style.removeProperty('--csai-vp-height');
+  document.documentElement.classList.remove('xu-csai-open');
   document.body.classList.remove('xu-csai-open');
+  setXuCsAiDarkThemeColor(false);
   fab.hidden = false;
   syncBodyScrollLockState();
   fab.focus();
