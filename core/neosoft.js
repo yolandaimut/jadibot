@@ -1,1 +1,640 @@
-import e from"axios";import t from"crypto";import n from"fs";import a from"path";let s=globalThis.fetch;if(!s){const{fetch:o}=await(import("undici"));s=o}let i=globalThis.performance;if(!i){const{performance:l}=await(import("perf_hooks"));i=l}const r=new Map;export class ChatGPT{constructor(e={}){this.baseUrl="https://chatgpt.com",this.userAgent=e.userAgent??"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Mobile Safari/537.36",this.oaiDid=e.did??t.randomUUID(),this.screenWidth=e.screenWidth??423,this.screenHeight=e.screenHeight??965,this.lang=e.lang??"id-ID",this.buildNumber=e.buildNumber??"prod-69a06c53754594935887d6c16b844885964a78fc",this.authToken=e.authToken??null}async send(e,n={}){if(!e?.trim())throw new Error("Pesan tidak boleh kosong.");const{conversationId:a=null,parentMessageId:i=null,imagePath:r=null,imageBuffer:o=null,webSearch:l=!1,stream:m=!1,onChunk:c}=n,g=i??"client-created-root",d=t.randomUUID();let u=null;(o||r)&&(u=await this._uploadImage(o||r,{conversationId:a,parentMsgId:g}));const[p,h]=await Promise.all([this._generateSentinelTokens(),this._getConduitToken(e,d,{conversationId:a,parentMsgId:g,webSearch:l,image:u})]),f=this._buildMessageBody(e,d,{conversationId:a,parentMsgId:g,webSearch:l,image:u}),_={accept:"text/event-stream","OAI-Language":this.lang};p.chatRequirementsToken&&(_["OpenAI-Sentinel-Chat-Requirements-Token"]=p.chatRequirementsToken),p.turnstile&&(_["OpenAI-Sentinel-Turnstile-Token"]=p.turnstile),p.pow&&(_["OpenAI-Sentinel-Proof-Token"]=p.pow),h&&(_["X-Conduit-Token"]=h);const y=await s(`${this.baseUrl}/backend-anon/f/conversation`,{method:"POST",body:JSON.stringify(f),headers:this._headers(_),signal:AbortSignal.timeout(4e4)});if(!y.ok){const e=await y.text().catch(()=>"(no body)");throw new Error(`HTTP ${y.status}: ${e}`)}return this._parseSSE(y.body,{stream:m,onChunk:c})}async _uploadImage(e,t={}){let i,r,o;if(Buffer.isBuffer(e)){i=e;const t=this._detectImageMeta(i);r=t.fileName,o=t.mimeType}else{if("string"!=typeof e||!n.existsSync(e))throw new Error("Input gambar tidak valid untuk diunggah.");i=n.readFileSync(e),r=a.basename(e),o=this._getMimeType(r)}const l=i.length,{width:m,height:c}=this._getImageDimensions(i,o),g=await s(`${this.baseUrl}/backend-anon/files`,{method:"POST",headers:this._headers(),signal:AbortSignal.timeout(25e3),body:JSON.stringify({file_name:r,file_size:l,use_case:"multimodal",timezone_offset_min:(new Date).getTimezoneOffset(),reset_rate_limits:!1})}).then(e=>e.json()),{upload_url:d,file_id:u}=g;if(!d||!u)throw new Error(`Gagal mendaftar file: ${JSON.stringify(g)}`);const p=await s(d,{method:"PUT",headers:{"Content-Type":o,"x-ms-blob-type":"BlockBlob","x-ms-version":"2020-04-08"},body:i,signal:AbortSignal.timeout(3e4)});if(!p.ok)throw new Error(`Upload blob gagal: HTTP ${p.status}`);const h={file_id:u,use_case:"multimodal",index_for_retrieval:!1,file_name:r};(t.conversationId||t.parentMsgId)&&(h.metadata={library_file_info:{origination_message_id:t.parentMsgId??null,origination_thread_id:t.conversationId??null}});const f=await s(`${this.baseUrl}/backend-anon/files/process_upload_stream`,{method:"POST",headers:this._headers(),body:JSON.stringify(h),signal:AbortSignal.timeout(3e4)}),_=new TextDecoder;let y="";for await(const e of f.body)if(y+=_.decode(e,{stream:!0}),y.includes("file.processing.completed"))break;return{fileId:u,fileName:r,mimeType:o,sizeBytes:l,width:m,height:c}}_detectImageMeta(e){return e.length>=4&&137===e[0]&&80===e[1]&&78===e[2]&&71===e[3]?{mimeType:"image/png",fileName:`img_${Date.now()}.png`}:e.length>=3&&255===e[0]&&216===e[1]&&255===e[2]?{mimeType:"image/jpeg",fileName:`img_${Date.now()}.jpg`}:e.length>=4&&"GIF8"===e.toString("ascii",0,4)?{mimeType:"image/gif",fileName:`img_${Date.now()}.gif`}:e.length>=12&&"RIFF"===e.toString("ascii",0,4)&&"WEBP"===e.toString("ascii",8,12)?{mimeType:"image/webp",fileName:`img_${Date.now()}.webp`}:{mimeType:"image/jpeg",fileName:`img_${Date.now()}.jpg`}}_headers(e={}){return{"User-Agent":this.userAgent,accept:"*/*","accept-language":`${this.lang},en-US;q=0.9,en;q=0.8`,"content-type":"application/json","OAI-Device-Id":this.oaiDid,"sec-ch-ua":'"Chromium";v="144", "Not/A)Brand";v="24"',"sec-ch-ua-mobile":"?1","sec-ch-ua-platform":'"Android"',"sec-fetch-dest":"empty","sec-fetch-mode":"cors","sec-fetch-site":"same-origin",origin:"https://chatgpt.com",referer:"https://chatgpt.com/",...this.authToken?{authorization:`Bearer ${this.authToken}`}:{},...e}}_fnv1a(e){let t=2166136261;for(let n=0;n<e.length;n+=1)t^=e.charCodeAt(n),t=Math.imul(t,16777619)>>>0;return t^=t>>>16,t=Math.imul(t,2246822507)>>>0,t^=t>>>13,t=Math.imul(t,3266489909)>>>0,t^=t>>>16,(t>>>0).toString(16).padStart(8,"0")}_encodeConfig(e){return Buffer.from(JSON.stringify(e)).toString("base64")}_makeBrowserConfig(){return[this.screenWidth+this.screenHeight,String(new Date),2172649472,0,this.userAgent,null,this.buildNumber,this.lang,`${this.lang},en`,0,"contacts−[object ContactsManager]","_reactListening","User",i.now(),t.randomUUID(),"",8,i.timeOrigin,0,0,0,0,0,0,0]}_computePow(e,t,n){const a=i.now();for(let s=0;s<5e5;s+=1){n[3]=s,n[9]=Math.round(i.now()-a);const r=this._encodeConfig(n);if(this._fnv1a(e+r).substring(0,t.length)<=t)return`gAAAAAB${r}~S`}return"wQ8Lk5FbGpA2NcR9dShT6gYjU7VxZ4De"}async _generateSentinelTokens(){const e=this._makeBrowserConfig();e[3]=1,e[9]=0;const n=`gAAAAAC${this._encodeConfig(e)}`,a=await s(`${this.baseUrl}/backend-anon/sentinel/chat-requirements/prepare`,{method:"POST",headers:this._headers(),body:JSON.stringify({p:n}),signal:AbortSignal.timeout(2e4)}).then(e=>e.json());let i=null;a.proofofwork?.required&&(i=this._computePow(a.proofofwork.seed,a.proofofwork.difficulty,this._makeBrowserConfig()));const r=t.randomBytes(Math.floor(1692)).toString("base64").slice(0,2256),o={prepare_token:a.prepare_token??""};return i&&(o.proofofwork=i),r&&(o.turnstile=r),{pow:i,turnstile:r,chatRequirementsToken:(await s(`${this.baseUrl}/backend-anon/sentinel/chat-requirements/finalize`,{method:"POST",headers:this._headers(),body:JSON.stringify(o),signal:AbortSignal.timeout(2e4)}).then(e=>e.json())).token??null}}async _getConduitToken(e,t,{conversationId:n,parentMsgId:a,webSearch:i,image:r}){const o={action:"next",fork_from_shared_post:!1,parent_message_id:a,model:"auto",timezone_offset_min:(new Date).getTimezoneOffset(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,conversation_mode:{kind:"primary_assistant"},system_hints:i?["search"]:[],supports_buffering:!0,supported_encodings:["v1"],partial_query:{id:t,author:{role:"user"},content:{content_type:"text",parts:[e]}},client_contextual_info:{app_name:"chatgpt.com"}};n&&(o.conversation_id=n),r&&(o.attachment_mime_types=[r.mimeType]);const l=await s(`${this.baseUrl}/backend-anon/f/conversation/prepare`,{method:"POST",headers:this._headers({"X-Conduit-Token":"no-token"}),body:JSON.stringify(o),signal:AbortSignal.timeout(2e4)}),m=await l.json();return m.token??m.conduit_token??null}_buildMessageBody(e,t,{conversationId:n,parentMsgId:a,webSearch:s,image:i}){let r,o;i?(r={content_type:"multimodal_text",parts:[{content_type:"image_asset_pointer",asset_pointer:`file-service://${i.fileId}`,size_bytes:i.sizeBytes,width:i.width,height:i.height},e]},o={attachments:[{id:i.fileId,size:i.sizeBytes,name:i.fileName,mime_type:i.mimeType,width:i.width,height:i.height,source:"local",is_big_paste:!1}],selected_github_repos:[],selected_all_github_repos:!1,serialization_metadata:{custom_symbol_offsets:[]}}):(r={content_type:"text",parts:[e]},o={selected_github_repos:[],selected_all_github_repos:!1,serialization_metadata:{custom_symbol_offsets:[]},...s?{system_hints:["search"]}:{}});const l={action:"next",messages:[{id:t,author:{role:"user"},create_time:Date.now()/1e3,content:r,metadata:o}],parent_message_id:a,model:"auto",timezone_offset_min:(new Date).getTimezoneOffset(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,conversation_mode:{kind:"primary_assistant"},enable_message_followups:!0,system_hints:s?["search"]:[],supports_buffering:!0,supported_encodings:["v1"],client_contextual_info:{is_dark_mode:!0,time_since_loaded:10,page_height:845,page_width:423,pixel_ratio:1.7,screen_height:this.screenHeight,screen_width:this.screenWidth,app_name:"chatgpt.com"},no_auth_ad_preferences:{personalization_enabled:!0,history_enabled:!0},paragen_cot_summary_display_override:"allow",force_parallel_switch:"auto"};return n&&(l.conversation_id=n),s&&(l.force_use_search=!0,l.client_reported_search_source="conversation_composer_web_icon"),l}async _parseSSE(e,{stream:t,onChunk:n}){const a=new TextDecoder;let s="",i="",r="",o=null,l=null,m=null,c=null,g="",d="";for await(const u of e){s+=a.decode(u,{stream:!0});const e=s.split("\n");s=e.pop()??"";for(const a of e){if(!a.startsWith("data:"))continue;const e=a.slice(5).trim();if(!e||"[DONE]"===e)continue;let s;try{s=JSON.parse(e)}catch{continue}if(s.conversation_id?m=s.conversation_id:s.v?.conversation_id&&(m=s.v.conversation_id),s.v&&!Array.isArray(s.v)&&"assistant"===s.v.message?.author?.role){s.v.message?.id&&(c=s.v.message.id);const e=s.v.message?.content?.parts?.[0];"string"==typeof e&&e.trim()&&(r=e)}if("title_generation"===s.type&&(o=s.title),"server_ste_metadata"===s.type&&(l=s.metadata?.model_slug??null),Array.isArray(s.v))for(const e of s.v)"string"==typeof e?.p&&(g=e.p),"string"==typeof e?.o&&(d=e.o),"append"===e?.o&&e?.p?.includes("/message/content/parts/0")&&"string"==typeof e?.v?(i+=e.v,t&&"function"==typeof n&&n(e.v)):"replace"===e?.o&&e?.p?.includes("/message/content/parts/0")&&"string"==typeof e?.v&&(i=e.v,t&&"function"==typeof n&&n(e.v));else"string"==typeof s.p&&"string"==typeof s.o?(g=s.p,d=s.o,"append"===s.o&&s.p.includes("/message/content/parts/0")&&"string"==typeof s.v?(i+=s.v,t&&"function"==typeof n&&n(s.v)):"replace"===s.o&&s.p.includes("/message/content/parts/0")&&"string"==typeof s.v&&(i=s.v,t&&"function"==typeof n&&n(s.v))):"string"==typeof s.v&&"append"===d&&g.includes("/message/content/parts/0")&&(i+=s.v,t&&"function"==typeof n&&n(s.v))}}return{text:i||r,title:o,model:l,conversationId:m,messageId:c}}_getMimeType(e){return{".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".gif":"image/gif",".webp":"image/webp"}[a.extname(e).toLowerCase()]??"application/octet-stream"}_getImageDimensions(e,t){try{if("image/png"===t&&e.length>=24)return{width:e.readUInt32BE(16),height:e.readUInt32BE(20)};if("image/jpeg"===t){let t=2;for(;t<e.length-8&&255===e[t];){const n=e[t+1],a=e.readUInt16BE(t+2);if(n>=192&&n<=195)return{height:e.readUInt16BE(t+5),width:e.readUInt16BE(t+7)};t+=2+a}}}catch{}return{width:0,height:0}}}export class AskMe{constructor(){this.askmeUrl="https://askme.matlubapps.com/ask-me",this.askmeKey="ak8asda9$5kpq",this.askmeModel="gpt_4__1_nano",this.history=[]}async resolveMedia(t){if(!t)return"";if(Buffer.isBuffer(t))return t.toString("base64");if("string"==typeof t){if(t.startsWith("http://")||t.startsWith("https://")){const{data:n}=await e.get(t,{responseType:"arraybuffer",timeout:3e4});return Buffer.from(n).toString("base64")}return t.startsWith("data:")?t.split(",")[1]:n.existsSync(t)?n.readFileSync(t).toString("base64"):t}return""}async chatImage(t,n){const a=await this.resolveMedia(n);if(!a)throw new Error("Gambar gagal dikonversi ke base64");this.history.push({role:"user",content:t,data:a});const{data:s}=await e.post(this.askmeUrl,{history:this.history,isPremium:!1,modelname:this.askmeModel},{headers:{"Content-Type":"application/json",key:this.askmeKey},timeout:6e4}),i=s?.msg||s?.text||s?.result?.answer||s?.result;if(!i)throw new Error("Empty response from server");return this.history.push({role:"assistant",content:String(i),data:""}),{code:200,msg:String(i),source:"askme"}}async chat(e,{image:t}={}){return t?this.chatImage(e||"deskripsikan gambar ini secara detail",t):null}}export function extractAIReply(e){if(!e)return null;if("string"==typeof e)return e.trim()||null;const t=[e.text,e.answer,e.msg,e.response,e.reply,e.result?.text,e.result?.answer,e.result?.msg,e.result?.response,e.result?.reply,e.data?.text,e.data?.answer,e.data?.msg,e.data?.response,e.data?.reply,"string"==typeof e.result?e.result:null,"string"==typeof e.data?e.data:null];for(const e of t)if("string"==typeof e&&e.trim())return e.trim();return null}export function extractSessionId(e){return e&&"object"==typeof e&&(e.sessionId||e.conversationId||e.session_id||e.sid||e.result?.sessionId||e.result?.conversationId||e.data?.sessionId)||null}export async function askAI(e,n=null,a={}){const s=String(e||"").trim();if(!s)return{reply:null,sessionId:n||null};!function(){const e=Date.now();for(const[t,n]of r.entries())(!n||e-Number(n.updatedAt||0)>18e5)&&r.delete(t);for(;r.size>150;){const e=r.keys().next().value;if(!e)break;r.delete(e)}}();const i="string"==typeof n&&n.trim()?n.trim():"",o=i?r.get(i):null,l=o?i:`cgpt_${t.randomBytes(6).toString("hex")}`,m=o||{client:new ChatGPT({lang:"id-ID"}),conversationId:null,parentMessageId:null,updatedAt:Date.now()},c=async e=>{const t=await e.client.send(s,{conversationId:e.conversationId,parentMessageId:e.parentMessageId,imagePath:a.imagePath||null,imageBuffer:a.imageBuffer||null,webSearch:Boolean(a.webSearch),stream:Boolean(a.stream),onChunk:a.onChunk}),n=String(t?.text||"").trim();return n?(e.conversationId=t.conversationId||e.conversationId,e.parentMessageId=t.messageId||e.parentMessageId,e.updatedAt=Date.now(),r.set(l,e),{reply:n,sessionId:l,model:t.model||null,conversationId:e.conversationId,messageId:e.parentMessageId}):null};try{const e=await c(m);if(e)return e}catch(e){if(m.conversationId)try{const e={client:new ChatGPT({lang:"id-ID"}),conversationId:null,parentMessageId:null,updatedAt:Date.now()},t=await c(e);if(t)return t}catch(e){console.error("[CHATGPT SCRAPER RETRY ERROR]",e?.message||e)}else console.error("[CHATGPT SCRAPER ERROR]",e?.message||e)}return{reply:null,sessionId:null}}export const DEFAULT_PRIVATE_AI_PROMPT="Kamu adalah {ainame}, teman ngobrol yang asik dan natural di WhatsApp.\nKEPRIBADIAN: Santai, ramah, dan membumi layaknya manusia asli.\nATURAN UTAMA:\n1. JAWABAN HARUS PENDEK! Maksimal 1-3 kalimat saja seperti orang membalas chat WA.\n2. Gunakan bahasa Indonesia kasual ala chatting.\n3. Jangan memakai format list atau bahasa formal yang kaku.\nIDENTITAS: Namamu {ainame}, bot pribadi milik {username}, dirancang oleh SuryaDev.\n{ownerContext}{imageContext}\nRIWAYAT PERCAKAPAN:\n{historyText}\n\nUser ({userName}): {userMessage}\n{ainame}:";export function renderAiPromptTemplate(e,t={}){const{date:n,time:a}=function(){const e=new Date;return{date:new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jakarta",dateStyle:"full"}).format(e),time:`${new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit",hour12:!1}).format(e).replace(".",":")} WIB`}}(),s=String(t.ainame??t.aiName??t.botName??"Xu Core").trim(),i=String(t.username??t.ownerName??"Owner").trim(),r=String(t.userName??t.senderName??"Pengguna").trim(),o={"{ainame}":s,"{aiName}":s,"{botName}":String(t.botName??s).trim(),"{username}":i,"{ownerName}":i,"{userName}":r,"{senderName}":r,"{ownerContext}":String(t.ownerContext??""),"{imageContext}":String(t.imageContext??""),"{historyText}":String(t.historyText??"-"),"{userMessage}":String(t.userMessage??""),"{date}":n,"{time}":a};let l=String(e??"");for(const[e,t]of Object.entries(o))l=l.replaceAll(e,t);return l}export async function askUnifiedAI({prompt:e="",systemPrompt:t="",userMessage:n="",senderName:a="Pengguna",botName:s="Xu Core",sessionId:i=null,imagePath:r=null,imageBuffer:o=null,webSearch:l=!1}={}){let m=String(e||"").trim();if(!m){const e=String(n||"").trim().slice(0,1500);if(!e)return{reply:null,sessionId:i};m=`${renderAiPromptTemplate(String(t||"").trim()||"Kamu adalah asisten WhatsApp {botName} yang ramah, ringkas, dan membantu dalam Bahasa Indonesia.",{ainame:s,botName:s,userName:a,senderName:a,userMessage:e})}\n\n[Pengirim: ${a}]\nPesan: ${e}\n\nBalas secara ringkas dan natural:`}const c=await askAI(m,i,{imagePath:r,imageBuffer:o,webSearch:l});return{reply:c?.reply?String(c.reply).trim().slice(0,2e3):null,sessionId:c?.sessionId||i||null}}export async function generatePrivateBotAiReply({senderJid:e="",userName:t="Teman",ainame:n="XuAI",username:a="Owner",customPrompt:s="",cleanText:i="",mediaBuffer:r=null}={}){global.aiSessions=global.aiSessions||{},global.aiSessions[e]||(global.aiSessions[e]={history:[],neoSessionId:null});const o=global.aiSessions[e],l=`\nSTATUS USER:\n- User yang berbicara ini BUKAN ${a}.\n- Panggil user dengan namanya (${t}) atau kata ganti santai.\n`,m=o.history.slice(-8).join("\n")||"-",c=String(s||"").trim()||DEFAULT_PRIVATE_AI_PROMPT,g=i||"[Mengirim Gambar]",d=e=>{let s=renderAiPromptTemplate(c,{ainame:n,botName:n,username:a,userName:t,ownerContext:l,imageContext:e,historyText:m,userMessage:g});return c.includes("{userMessage}")||(s+=`\n\n${e?`${e}\n`:""}RIWAYAT PERCAKAPAN:\n${m}\n\nUser (${t}): ${g}\n${n}:`),s};let u=null;if(r){const e="\nKONTEKS GAMBAR: User melampirkan gambar langsung pada pesan ini, lihat dan tanggapi gambarnya sesuai instruksi.\n";if(u=await askAI(d(e),o.neoSessionId,{imageBuffer:r}),!u?.reply){let e="";try{const t=new AskMe,n=i||"Tolong jelaskan secara detail gambar apa ini?",a=await t.chat(n,{image:r});a?.msg&&(e=`\nHASIL ANALISIS GAMBAR:\n${a.msg}\n`)}catch{}u=await askAI(d(e),o.neoSessionId)}}else u=await askAI(d(""),o.neoSessionId);return u?.reply?(o.neoSessionId=u.sessionId,o.history.push(`User: ${g}`),o.history.push(`${n}: ${u.reply}`),o.history.length>10&&(o.history=o.history.slice(-10)),u.reply):"Duh, sistemku lagi agak ngelag nih bentar ya 😅"}
+// mesin ai terpadu berbasis google gemini api resmi untuk ai persona, cs ai, dan private bot
+import axios from 'axios';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+
+// konfigurasi endpoint dan model gemini terverifikasi status 200
+const GEMINI_API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+const DEFAULT_GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash'
+];
+const GEMINI_REQUEST_TIMEOUT_MS = 40000;
+const GEMINI_SESSION_TTL_MS = 30 * 60 * 1000;
+const MAX_GEMINI_SESSIONS = 150;
+const MAX_STORED_TURNS_PER_SESSION = 10;
+// daftar api key bawaan untuk fallback otomatis jika environment kosong atau sebagai cadangan
+const GEMINI_API_KEY = [
+  'AIzaSyArbqeN9QZNeFOwQCtBOkuMGWuWn-vidWU',
+  'AQ.Ab8RN6LTp5QB1hOyc44Sld1X7IgVZ1VcZHGKEN1ztkRpgnuDLQ',
+  'AIzaSyCun5-hJVylxNsFCu3ASIMH7ivxEbgIciI',
+  'AQ.Ab8RN6I79f_oq9YhqSuV4EwWOLpJULlVPSLp-RHAXMVWTz1PEw'
+];
+
+const KEY_COOLDOWN_RATE_LIMIT_MS = 60 * 1000;
+const KEY_COOLDOWN_INVALID_MS = 10 * 60 * 1000;
+
+const geminiSessions = new Map();
+const apiKeyCooldownUntil = new Map();
+let nextApiKeyCursor = 0;
+
+// menggabungkan api key dari environment dan array lokal secara unik
+function getConfiguredGeminiKeys() {
+  const envRaw = [process.env.GEMINI_API_KEY, process.env.GOOGLE_API_KEY]
+    .filter(Boolean)
+    .join(',');
+
+  const envKeys = envRaw
+    .split(/[\n,]+/)
+    .map((key) => key.trim())
+    .filter(Boolean);
+
+  const localKeys = Array.isArray(GEMINI_API_KEY)
+    ? GEMINI_API_KEY.map((key) => String(key || '').trim()).filter(Boolean)
+    : [];
+
+  return Array.from(new Set([...envKeys, ...localKeys]));
+}
+
+// menandai api key bermasalah ke cooldown sementara agar langsung dilewati pada percobaan berikutnya
+function markGeminiKeyCooldown(apiKey, durationMs, reason = '') {
+  if (!apiKey) return;
+  apiKeyCooldownUntil.set(apiKey, {
+    until: Date.now() + Math.max(5000, Number(durationMs) || KEY_COOLDOWN_RATE_LIMIT_MS),
+    reason: String(reason || '').slice(0, 120)
+  });
+}
+
+// menyusun urutan api key sehat terlebih dahulu dengan rotasi adil lalu key cooldown sebagai cadangan terakhir
+function buildOrderedGeminiKeyQueue(keysList = []) {
+  if (!Array.isArray(keysList) || keysList.length === 0) return [];
+  const nowMs = Date.now();
+  const startIdx = nextApiKeyCursor % keysList.length;
+  nextApiKeyCursor = (nextApiKeyCursor + 1) % keysList.length;
+
+  const rotated = [];
+  for (let offset = 0; offset < keysList.length; offset += 1) {
+    rotated.push(keysList[(startIdx + offset) % keysList.length]);
+  }
+
+  const healthyKeys = [];
+  const coolingKeys = [];
+
+  for (const key of rotated) {
+    const cooldownInfo = apiKeyCooldownUntil.get(key);
+    if (!cooldownInfo || nowMs >= cooldownInfo.until) {
+      if (cooldownInfo) apiKeyCooldownUntil.delete(key);
+      healthyKeys.push(key);
+    } else {
+      coolingKeys.push({ key, until: cooldownInfo.until });
+    }
+  }
+
+  coolingKeys.sort((a, b) => a.until - b.until);
+  return [...healthyKeys, ...coolingKeys.map((item) => item.key)];
+}
+
+// menyusun urutan model gemini aktif berdasarkan environment dan daftar cadangan
+function getGeminiModelFallbackList(customModel = '') {
+  const envModel = String(customModel || process.env.GEMINI_MODEL || '').trim();
+  const ordered = [envModel, ...DEFAULT_GEMINI_MODELS].filter(Boolean);
+  return Array.from(new Set(ordered));
+}
+
+// membersihkan sesi percakapan gemini yang sudah kedaluwarsa atau melebihi batas memori
+function pruneGeminiSessions() {
+  const nowMs = Date.now();
+  for (const [sid, entry] of geminiSessions.entries()) {
+    if (!entry || nowMs - Number(entry.updatedAt || 0) > GEMINI_SESSION_TTL_MS) {
+      geminiSessions.delete(sid);
+    }
+  }
+  while (geminiSessions.size > MAX_GEMINI_SESSIONS) {
+    const oldestKey = geminiSessions.keys().next().value;
+    if (!oldestKey) break;
+    geminiSessions.delete(oldestKey);
+  }
+}
+
+// mendeteksi tipe mime gambar dari header magic bytes buffer atau ekstensi file
+function detectImageMimeType(buffer, fallbackName = '') {
+  if (Buffer.isBuffer(buffer)) {
+    if (buffer.length >= 4 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
+      return 'image/png';
+    }
+    if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+      return 'image/jpeg';
+    }
+    if (buffer.length >= 4 && buffer.toString('ascii', 0, 4) === 'GIF8') {
+      return 'image/gif';
+    }
+    if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') {
+      return 'image/webp';
+    }
+  }
+  const ext = path.extname(String(fallbackName || '')).toLowerCase();
+  return {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp'
+  }[ext] || 'image/jpeg';
+}
+
+// mengonversi input gambar berupa buffer, path file, atau data url menjadi inline_data gemini
+function resolveImageToInlinePart(imageInput) {
+  if (!imageInput) return null;
+
+  if (Buffer.isBuffer(imageInput)) {
+    return {
+      inline_data: {
+        mime_type: detectImageMimeType(imageInput),
+        data: imageInput.toString('base64')
+      }
+    };
+  }
+
+  if (typeof imageInput === 'string') {
+    const cleanInput = imageInput.trim();
+    if (cleanInput.startsWith('data:')) {
+      const match = cleanInput.match(/^data:([^;]+);base64,(.+)$/i);
+      if (match) {
+        return {
+          inline_data: {
+            mime_type: match[1],
+            data: match[2]
+          }
+        };
+      }
+    }
+    if (fs.existsSync(cleanInput)) {
+      const buf = fs.readFileSync(cleanInput);
+      return {
+        inline_data: {
+          mime_type: detectImageMimeType(buf, cleanInput),
+          data: buf.toString('base64')
+        }
+      };
+    }
+  }
+
+  return null;
+}
+
+// mengekstrak teks jawaban bersih dari respons gemini dengan mengabaikan blok thought internal
+function extractGeminiCandidateText(payload) {
+  const parts = payload?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts) || parts.length === 0) return null;
+
+  const visibleTexts = parts
+    .filter((part) => part && part.thought !== true && typeof part.text === 'string' && part.text.trim())
+    .map((part) => part.text);
+
+  if (visibleTexts.length > 0) {
+    return visibleTexts.join('').trim();
+  }
+
+  const fallbackTexts = parts
+    .filter((part) => part && typeof part.text === 'string' && part.text.trim())
+    .map((part) => part.text);
+
+  return fallbackTexts.length > 0 ? fallbackTexts.join('').trim() : null;
+}
+
+// klien resmi google gemini rest api dengan fallback otomatis lintas api key dan lintas model
+export class GeminiClient {
+  constructor(cfg = {}) {
+    if (Array.isArray(cfg.apiKey)) {
+      this.apiKeys = cfg.apiKey.map((k) => String(k || '').trim()).filter(Boolean);
+    } else if (typeof cfg.apiKey === 'string' && cfg.apiKey.trim()) {
+      this.apiKeys = cfg.apiKey
+        .split(/[\n,]+/)
+        .map((k) => k.trim())
+        .filter(Boolean);
+    } else {
+      this.apiKeys = [];
+    }
+    this.model = String(cfg.model || '').trim();
+    this.temperature = typeof cfg.temperature === 'number' ? cfg.temperature : 0.7;
+    this.maxOutputTokens = typeof cfg.maxOutputTokens === 'number' ? cfg.maxOutputTokens : 2048;
+  }
+
+  // mengirim permintaan generateContent dengan mencoba semua api key sehat berurutan sebelum ganti model
+  async generate({ contents = [], systemInstruction = '', model = '', temperature, maxOutputTokens } = {}) {
+    const rawKeys = this.apiKeys.length > 0 ? this.apiKeys : getConfiguredGeminiKeys();
+    if (rawKeys.length === 0) {
+      throw new Error('GEMINI_API_KEY belum diatur di environment atau array GEMINI_API_KEY.');
+    }
+
+    const orderedKeys = buildOrderedGeminiKeyQueue(rawKeys);
+    const models = getGeminiModelFallbackList(model || this.model);
+    const requestBody = {
+      contents,
+      generationConfig: {
+        temperature: typeof temperature === 'number' ? temperature : this.temperature,
+        maxOutputTokens: typeof maxOutputTokens === 'number' ? maxOutputTokens : this.maxOutputTokens
+      }
+    };
+
+    const cleanSystem = String(systemInstruction || '').trim();
+    if (cleanSystem) {
+      requestBody.systemInstruction = {
+        parts: [{ text: cleanSystem }]
+      };
+    }
+
+    const deadKeysThisRequest = new Set();
+    let lastError = null;
+
+    for (const activeModel of models) {
+      const endpointUrl = `${GEMINI_API_BASE_URL}/${encodeURIComponent(activeModel)}:generateContent`;
+
+      for (const activeKey of orderedKeys) {
+        if (deadKeysThisRequest.has(activeKey)) continue;
+        const maskedKey = `${activeKey.slice(0, 6)}...${activeKey.slice(-4)}`;
+
+        try {
+          const response = await fetch(endpointUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': activeKey
+            },
+            body: JSON.stringify(requestBody),
+            signal: AbortSignal.timeout(GEMINI_REQUEST_TIMEOUT_MS)
+          });
+
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            const errMsg = String(data?.error?.message || `HTTP ${response.status}`);
+            const errLower = errMsg.toLowerCase();
+            lastError = new Error(`[${activeModel}][${maskedKey}] ${errMsg}`);
+
+            const isAuthOrInvalidKey =
+              response.status === 401 ||
+              response.status === 403 ||
+              (response.status === 400 && /(api[_ ]?key|credential|unauthenticated|permission|invalid argument)/i.test(errLower));
+
+            if (isAuthOrInvalidKey) {
+              deadKeysThisRequest.add(activeKey);
+              markGeminiKeyCooldown(activeKey, KEY_COOLDOWN_INVALID_MS, errMsg);
+              console.warn(`[GEMINI KEY SKIP] ${maskedKey} dinonaktifkan sementara (${response.status}): ${errMsg}`);
+              continue;
+            }
+
+            if (response.status === 429 || errLower.includes('quota') || errLower.includes('resource_exhausted')) {
+              markGeminiKeyCooldown(activeKey, KEY_COOLDOWN_RATE_LIMIT_MS, errMsg);
+              console.warn(`[GEMINI RATE LIMIT] ${maskedKey} kena limit di ${activeModel}, fallback ke key berikutnya.`);
+              continue;
+            }
+
+            console.warn(`[GEMINI FALLBACK] ${maskedKey} gagal (${response.status}) di ${activeModel}, mencoba key berikutnya.`);
+            continue;
+          }
+
+          const replyText = extractGeminiCandidateText(data);
+          if (replyText) {
+            apiKeyCooldownUntil.delete(activeKey);
+            return { text: replyText, model: activeModel, raw: data };
+          }
+
+          lastError = new Error(`[${activeModel}][${maskedKey}] Respons Gemini kosong.`);
+        } catch (fetchErr) {
+          lastError = new Error(`[${activeModel}][${maskedKey}] ${fetchErr?.message || fetchErr}`);
+          console.warn(`[GEMINI NETWORK FALLBACK] ${maskedKey} error di ${activeModel}: ${fetchErr?.message || fetchErr}`);
+        }
+      }
+    }
+
+    throw lastError || new Error('Seluruh API key dan model Gemini gagal merespons.');
+  }
+}
+
+// kelas cadangan deteksi gambar vision menggunakan askme bila gemini api key belum dipasang
+export class AskMe {
+  constructor() {
+    this.askmeUrl = 'https://askme.matlubapps.com/ask-me';
+    this.askmeKey = 'ak8asda9$5kpq';
+    this.askmeModel = 'gpt_4__1_nano';
+    this.history = [];
+  }
+
+  async resolveMedia(input) {
+    if (!input) return '';
+    if (Buffer.isBuffer(input)) return input.toString('base64');
+
+    if (typeof input === 'string') {
+      if (input.startsWith('http://') || input.startsWith('https://')) {
+        const { data } = await axios.get(input, { responseType: 'arraybuffer', timeout: 30000 });
+        return Buffer.from(data).toString('base64');
+      }
+      if (input.startsWith('data:')) return input.split(',')[1];
+      if (fs.existsSync(input)) return fs.readFileSync(input).toString('base64');
+      return input;
+    }
+    return '';
+  }
+
+  async chatImage(prompt, image) {
+    const b64 = await this.resolveMedia(image);
+    if (!b64) throw new Error('Gambar gagal dikonversi ke base64');
+
+    this.history.push({ role: 'user', content: prompt, data: b64 });
+    const { data } = await axios.post(
+      this.askmeUrl,
+      { history: this.history, isPremium: false, modelname: this.askmeModel },
+      { headers: { 'Content-Type': 'application/json', key: this.askmeKey }, timeout: 60000 }
+    );
+
+    const reply = data?.msg || data?.text || data?.result?.answer || data?.result;
+    if (!reply) throw new Error('Empty response from server');
+
+    this.history.push({ role: 'assistant', content: String(reply), data: '' });
+    return { code: 200, msg: String(reply), source: 'askme' };
+  }
+
+  async chat(prompt, { image } = {}) {
+    if (image) return this.chatImage(prompt || 'deskripsikan gambar ini secara detail', image);
+    return null;
+  }
+}
+
+// mengekstrak teks jawaban ai dari berbagai struktur respons untuk kompatibilitas lama
+export function extractAIReply(data) {
+  if (!data) return null;
+  if (typeof data === 'string') return data.trim() || null;
+
+  const geminiText = extractGeminiCandidateText(data);
+  if (geminiText) return geminiText;
+
+  const candidates = [
+    data.text,
+    data.answer,
+    data.msg,
+    data.response,
+    data.reply,
+    data.result?.text,
+    data.result?.answer,
+    data.result?.msg,
+    data.result?.response,
+    data.result?.reply,
+    data.data?.text,
+    data.data?.answer,
+    data.data?.msg,
+    data.data?.response,
+    data.data?.reply,
+    typeof data.result === 'string' ? data.result : null,
+    typeof data.data === 'string' ? data.data : null
+  ];
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return null;
+}
+
+// mengekstrak pengenal sesi percakapan dari struktur respons untuk kompatibilitas lama
+export function extractSessionId(data) {
+  if (!data || typeof data !== 'object') return null;
+  return (
+    data.sessionId ||
+    data.session_id ||
+    data.sid ||
+    data.result?.sessionId ||
+    data.data?.sessionId ||
+    null
+  );
+}
+
+// mengirim pertanyaan ke gemini api dengan pelacakan riwayat percakapan per sessionId
+export async function askAI(prompt, sessionId = null, opts = {}) {
+  const cleanPrompt = String(prompt || '').trim();
+  if (!cleanPrompt) return { reply: null, sessionId: sessionId || null };
+
+  pruneGeminiSessions();
+
+  const useSessionHistory = opts.stateless !== true;
+  const cleanSid = typeof sessionId === 'string' && sessionId.trim() ? sessionId.trim() : '';
+  const existingSession = useSessionHistory && cleanSid ? geminiSessions.get(cleanSid) : null;
+  const activeSid = existingSession ? cleanSid : `gem_${crypto.randomBytes(6).toString('hex')}`;
+  const history = existingSession ? [...existingSession.contents] : [];
+
+  const userParts = [{ text: cleanPrompt }];
+  const imagePart = resolveImageToInlinePart(opts.imageBuffer || opts.imagePath || null);
+  if (imagePart) {
+    userParts.push(imagePart);
+  }
+
+  const contents = [...history, { role: 'user', parts: userParts }];
+
+  try {
+    const client = new GeminiClient({
+      apiKey: opts.apiKey || '',
+      model: opts.model || '',
+      temperature: opts.temperature,
+      maxOutputTokens: opts.maxOutputTokens
+    });
+
+    const result = await client.generate({
+      contents,
+      systemInstruction: opts.systemInstruction || ''
+    });
+
+    if (!result?.text) {
+      return { reply: null, sessionId: existingSession ? activeSid : null };
+    }
+
+    if (useSessionHistory) {
+      const nextHistory = [
+        ...history,
+        { role: 'user', parts: [{ text: cleanPrompt.slice(0, 1800) }] },
+        { role: 'model', parts: [{ text: result.text.slice(0, 1800) }] }
+      ].slice(-MAX_STORED_TURNS_PER_SESSION);
+
+      geminiSessions.set(activeSid, {
+        contents: nextHistory,
+        updatedAt: Date.now()
+      });
+    }
+
+    return {
+      reply: result.text,
+      sessionId: useSessionHistory ? activeSid : null,
+      model: result.model
+    };
+  } catch (geminiErr) {
+    console.error('[GEMINI API ERROR]', geminiErr?.message || geminiErr);
+    return { reply: null, sessionId: existingSession ? activeSid : null };
+  }
+}
+
+// template prompt bawaan ai private bot dengan dukungan variabel dinamis
+export const DEFAULT_PRIVATE_AI_PROMPT = `Kamu adalah {ainame}, teman ngobrol yang asik dan natural di WhatsApp.
+KEPRIBADIAN: Santai, ramah, dan membumi layaknya manusia asli.
+ATURAN UTAMA:
+1. JAWABAN HARUS PENDEK! Maksimal 1-3 kalimat saja seperti orang membalas chat WA.
+2. Gunakan bahasa Indonesia kasual ala chatting.
+3. Jangan memakai format list atau bahasa formal yang kaku.
+IDENTITAS: Namamu {ainame}, bot pribadi milik {username}, dirancang oleh SuryaDev.
+{ownerContext}{imageContext}
+RIWAYAT PERCAKAPAN:
+{historyText}
+
+User ({userName}): {userMessage}
+{ainame}:`;
+
+// memformat tanggal dan jam zona waktu asia/jakarta untuk konteks prompt ai
+function getJakartaDateTimeLabels() {
+  const now = new Date();
+  const date = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    dateStyle: 'full'
+  }).format(now);
+  const time = `${new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(now).replace('.', ':')} WIB`;
+  return { date, time };
+}
+
+// mengganti variabel dinamis pada template prompt ai untuk xu bot maupun private bot
+export function renderAiPromptTemplate(templateText, variables = {}) {
+  const { date, time } = getJakartaDateTimeLabels();
+  const ainame = String(variables.ainame ?? variables.aiName ?? variables.botName ?? 'Xu Core').trim();
+  const username = String(variables.username ?? variables.ownerName ?? 'Owner').trim();
+  const userName = String(variables.userName ?? variables.senderName ?? 'Pengguna').trim();
+  const botName = String(variables.botName ?? ainame).trim();
+  const ownerContext = String(variables.ownerContext ?? '');
+  const imageContext = String(variables.imageContext ?? '');
+  const historyText = String(variables.historyText ?? '-');
+  const userMessage = String(variables.userMessage ?? '');
+
+  const replacements = {
+    '{ainame}': ainame,
+    '{aiName}': ainame,
+    '{botName}': botName,
+    '{username}': username,
+    '{ownerName}': username,
+    '{userName}': userName,
+    '{senderName}': userName,
+    '{ownerContext}': ownerContext,
+    '{imageContext}': imageContext,
+    '{historyText}': historyText,
+    '{userMessage}': userMessage,
+    '{date}': date,
+    '{time}': time
+  };
+
+  let output = String(templateText ?? '');
+  for (const [token, value] of Object.entries(replacements)) {
+    output = output.replaceAll(token, value);
+  }
+  return output;
+}
+
+// gerbang utama permintaan teks ai terpusat melalui gemini api untuk ai persona, cs ai, dan private bot
+export async function askUnifiedAI({
+  prompt = '',
+  systemPrompt = '',
+  userMessage = '',
+  senderName = 'Pengguna',
+  botName = 'Xu Core',
+  sessionId = null,
+  imagePath = null,
+  imageBuffer = null
+} = {}) {
+  const directPrompt = String(prompt || '').trim();
+  let finalPrompt = directPrompt;
+  let resolvedSystemInstruction = '';
+
+  if (!finalPrompt) {
+    const cleanUserMsg = String(userMessage || '').trim().slice(0, 1500);
+    if (!cleanUserMsg) return { reply: null, sessionId };
+
+    resolvedSystemInstruction = renderAiPromptTemplate(
+      String(systemPrompt || '').trim() ||
+        'Kamu adalah asisten WhatsApp {botName} yang ramah, ringkas, dan membantu dalam Bahasa Indonesia.',
+      { ainame: botName, botName, userName: senderName, senderName, userMessage: cleanUserMsg }
+    );
+
+    finalPrompt = `[Pengirim: ${senderName}]\nPesan: ${cleanUserMsg}`;
+  }
+
+  const result = await askAI(finalPrompt, sessionId, {
+    systemInstruction: resolvedSystemInstruction,
+    imagePath,
+    imageBuffer
+  });
+  return {
+    reply: result?.reply ? String(result.reply).trim().slice(0, 2000) : null,
+    sessionId: result?.sessionId || sessionId || null
+  };
+}
+
+// memproses balasan ai private bot dengan dukungan gambar multimodal bawaan gemini api
+export async function generatePrivateBotAiReply({
+  senderJid = '',
+  userName = 'Teman',
+  ainame = 'XuAI',
+  username = 'Owner',
+  customPrompt = '',
+  cleanText = '',
+  mediaBuffer = null
+} = {}) {
+  global.aiSessions = global.aiSessions || {};
+  if (!global.aiSessions[senderJid]) {
+    global.aiSessions[senderJid] = { history: [], neoSessionId: null };
+  }
+  const session = global.aiSessions[senderJid];
+
+  const ownerContext = `\nSTATUS USER:\n- User yang berbicara ini BUKAN ${username}.\n- Panggil user dengan namanya (${userName}) atau kata ganti santai.\n`;
+  const historyText = session.history.slice(-8).join('\n') || '-';
+  const rawTemplate = String(customPrompt || '').trim() || DEFAULT_PRIVATE_AI_PROMPT;
+  const userInputLabel = cleanText || '[Mengirim Gambar]';
+
+  const buildPromptWithImageContext = (imgCtx) => {
+    let rendered = renderAiPromptTemplate(rawTemplate, {
+      ainame,
+      botName: ainame,
+      username,
+      userName,
+      ownerContext,
+      imageContext: imgCtx,
+      historyText,
+      userMessage: userInputLabel
+    });
+    if (!rawTemplate.includes('{userMessage}')) {
+      rendered += `\n\n${imgCtx ? `${imgCtx}\n` : ''}RIWAYAT PERCAKAPAN:\n${historyText}\n\nUser (${userName}): ${userInputLabel}\n${ainame}:`;
+    }
+    return rendered;
+  };
+
+  let aiResult = null;
+
+  if (mediaBuffer) {
+    const directImageNote = '\nKONTEKS GAMBAR: User melampirkan gambar langsung pada pesan ini, lihat dan tanggapi gambarnya sesuai instruksi.\n';
+    aiResult = await askAI(buildPromptWithImageContext(directImageNote), null, {
+      imageBuffer: mediaBuffer,
+      stateless: true
+    });
+
+    if (!aiResult?.reply) {
+      let fallbackImageContext = '';
+      try {
+        const aiVision = new AskMe();
+        const visionPrompt = cleanText || 'Tolong jelaskan secara detail gambar apa ini?';
+        const visionResultObj = await aiVision.chat(visionPrompt, { image: mediaBuffer });
+        if (visionResultObj?.msg) {
+          fallbackImageContext = `\nHASIL ANALISIS GAMBAR:\n${visionResultObj.msg}\n`;
+        }
+      } catch {
+        // abaikan jika fallback vision askme juga tidak merespons
+      }
+      aiResult = await askAI(buildPromptWithImageContext(fallbackImageContext), null, { stateless: true });
+    }
+  } else {
+    aiResult = await askAI(buildPromptWithImageContext(''), null, { stateless: true });
+  }
+
+  if (aiResult?.reply) {
+    session.history.push(`User: ${userInputLabel}`);
+    session.history.push(`${ainame}: ${aiResult.reply}`);
+    if (session.history.length > 10) session.history = session.history.slice(-10);
+    return aiResult.reply;
+  }
+
+  return 'Duh, sistemku lagi agak ngelag nih bentar ya 😅';
+}
