@@ -1363,12 +1363,12 @@
     flex-shrink: 0;
   }
 
-  /* lapisan rotasi untuk ayunan jungkat-jungkit lalu putaran penuh segitiga */
+  /* lapisan rotasi diam saat fase gelombang lalu berputar penuh saat fase segitiga */
   .xu-csai-orbit {
     position: absolute;
     inset: 0;
     will-change: transform;
-    animation: xuCsAiOrbit 6.4s linear infinite;
+    animation: xuCsAiOrbit 6.6s linear infinite;
   }
 
   /* gaya dasar masing-masing titik putih monokrom */
@@ -1385,15 +1385,15 @@
   }
 
   .xu-csai-gdot-1 {
-    animation: xuCsAiDot1 6.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    animation: xuCsAiDot1 6.6s linear infinite;
   }
 
   .xu-csai-gdot-2 {
-    animation: xuCsAiDot2 6.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    animation: xuCsAiDot2 6.6s linear infinite;
   }
 
   .xu-csai-gdot-3 {
-    animation: xuCsAiDot3 6.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    animation: xuCsAiDot3 6.6s linear infinite;
   }
 
   /* teks status dinamis di samping 3 titik dengan efek sapuan muncul kiri ke kanan */
@@ -1425,158 +1425,190 @@
     }
   }
 
+  /* rotasi orbit hanya aktif saat 3 titik memasuki fase segitiga */
   @keyframes xuCsAiOrbit {
-    0% {
+    0%, 55% {
       transform: rotate(0deg);
-      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      animation-timing-function: cubic-bezier(0.3, 0, 0.7, 1);
     }
-    5.5% {
-      transform: rotate(-34deg);
-      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-    }
-    11% {
-      transform: rotate(0deg);
-      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-    }
-    16.5% {
-      transform: rotate(34deg);
-      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-    }
-    22% {
-      transform: rotate(0deg);
-      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-    }
-    27.5% {
-      transform: rotate(-34deg);
-      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-    }
-    33% {
-      transform: rotate(0deg);
-      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-    }
-    38.5% {
-      transform: rotate(28deg);
-      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-    }
-    43% {
-      transform: rotate(0deg);
-      animation-timing-function: linear;
-    }
-    95% {
+    95%, 100% {
       transform: rotate(360deg);
+    }
+  }
+
+  /* titik 1: gelombang sinus vertikal kiri lalu berpindah ke sudut kiri-bawah segitiga */
+  @keyframes xuCsAiDot1 {
+    0% {
+      transform: translate(-5.5px, 0px) scale(1);
+      animation-timing-function: cubic-bezier(0.33, 0.66, 0.66, 1);
+    }
+    4.5% {
+      transform: translate(-5.5px, 3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+    13.5% {
+      transform: translate(-5.5px, -3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+    22.5% {
+      transform: translate(-5.5px, 3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+    31.5% {
+      transform: translate(-5.5px, -3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+    40.5% {
+      transform: translate(-5.5px, 3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+    49.5% {
+      transform: translate(-5.5px, -3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.34);
+    }
+    54% {
+      transform: translate(-5.5px, 0px) scale(1);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    59% {
+      transform: translate(-4.16px, 2.4px) scale(1);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    66% {
+      transform: translate(-1.38px, 0.8px) scale(1.06);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    73%, 78% {
+      transform: translate(-4.16px, 2.4px) scale(1);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    85% {
+      transform: translate(-1.38px, 0.8px) scale(1.06);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    92% {
+      transform: translate(-4.16px, 2.4px) scale(1);
       animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
     100% {
-      transform: rotate(360deg);
+      transform: translate(-5.5px, 0px) scale(1);
     }
   }
 
-  @keyframes xuCsAiDot1 {
-    0%, 43% {
-      transform: translate(-6px, 0px) scale(1);
-    }
-    48%, 53% {
-      transform: translate(0px, -5.4px) scale(1);
-    }
-    57% {
-      transform: translate(0px, -1.25px) scale(1.06);
-    }
-    62%, 67% {
-      transform: translate(0px, -5.4px) scale(1);
-    }
-    71% {
-      transform: translate(0px, -1.25px) scale(1.06);
-    }
-    76%, 81% {
-      transform: translate(0px, -5.4px) scale(1);
-    }
-    85% {
-      transform: translate(0px, -1.25px) scale(1.06);
-    }
-    90% {
-      transform: translate(0px, -5.1px) scale(1);
-    }
-    96%, 100% {
-      transform: translate(-6px, 0px) scale(1);
-    }
-  }
-
+  /* titik 2: gelombang sinus vertikal tengah beda fase 90 derajat lalu naik ke puncak segitiga */
   @keyframes xuCsAiDot2 {
-    0%, 11%, 22%, 33%, 43% {
-      transform: translate(0px, 0px) scale(1);
+    0% {
+      transform: translate(0px, -3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
-    5.5%, 27.5% {
-      transform: translate(0px, 0.7px) scale(1);
+    9% {
+      transform: translate(0px, 3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
-    16.5%, 38.5% {
-      transform: translate(0px, -0.7px) scale(1);
+    18% {
+      transform: translate(0px, -3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
-    48%, 53% {
-      transform: translate(4.68px, 2.7px) scale(1);
+    27% {
+      transform: translate(0px, 3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
-    57% {
-      transform: translate(1.08px, 0.62px) scale(1.06);
+    36% {
+      transform: translate(0px, -3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
-    62%, 67% {
-      transform: translate(4.68px, 2.7px) scale(1);
+    45% {
+      transform: translate(0px, 3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
-    71% {
-      transform: translate(1.08px, 0.62px) scale(1.06);
+    54% {
+      transform: translate(0px, -3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
-    76%, 81% {
-      transform: translate(4.68px, 2.7px) scale(1);
+    59% {
+      transform: translate(0px, -4.8px) scale(1);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    66% {
+      transform: translate(0px, -1.6px) scale(1.06);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    73%, 78% {
+      transform: translate(0px, -4.8px) scale(1);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
     }
     85% {
-      transform: translate(1.08px, 0.62px) scale(1.06);
+      transform: translate(0px, -1.6px) scale(1.06);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
     }
-    90% {
-      transform: translate(4.42px, 2.55px) scale(1);
+    92% {
+      transform: translate(0px, -4.8px) scale(1);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
-    96%, 100% {
-      transform: translate(0px, 0px) scale(1);
+    100% {
+      transform: translate(0px, -3.2px) scale(1);
     }
   }
 
+  /* titik 3: gelombang sinus vertikal kanan berlawanan titik 1 lalu berpindah ke sudut kanan-bawah segitiga */
   @keyframes xuCsAiDot3 {
-    0%, 43% {
-      transform: translate(6px, 0px) scale(1);
+    0% {
+      transform: translate(5.5px, 0px) scale(1);
+      animation-timing-function: cubic-bezier(0.33, 0.66, 0.66, 1);
     }
-    48%, 53% {
-      transform: translate(-4.68px, 2.7px) scale(1);
+    4.5% {
+      transform: translate(5.5px, -3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
-    57% {
-      transform: translate(-1.08px, 0.62px) scale(1.06);
+    13.5% {
+      transform: translate(5.5px, 3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
-    62%, 67% {
-      transform: translate(-4.68px, 2.7px) scale(1);
+    22.5% {
+      transform: translate(5.5px, -3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
-    71% {
-      transform: translate(-1.08px, 0.62px) scale(1.06);
+    31.5% {
+      transform: translate(5.5px, 3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
-    76%, 81% {
-      transform: translate(-4.68px, 2.7px) scale(1);
+    40.5% {
+      transform: translate(5.5px, -3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+    49.5% {
+      transform: translate(5.5px, 3.2px) scale(1);
+      animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.34);
+    }
+    54% {
+      transform: translate(5.5px, 0px) scale(1);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    59% {
+      transform: translate(4.16px, 2.4px) scale(1);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    66% {
+      transform: translate(1.38px, 0.8px) scale(1.06);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    73%, 78% {
+      transform: translate(4.16px, 2.4px) scale(1);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
     }
     85% {
-      transform: translate(-1.08px, 0.62px) scale(1.06);
+      transform: translate(1.38px, 0.8px) scale(1.06);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
     }
-    90% {
-      transform: translate(-4.42px, 2.55px) scale(1);
+    92% {
+      transform: translate(4.16px, 2.4px) scale(1);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
-    96%, 100% {
-      transform: translate(6px, 0px) scale(1);
+    100% {
+      transform: translate(5.5px, 0px) scale(1);
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .xu-csai-orbit,
-    .xu-csai-gdot,
-    .xu-csai-status-text {
-      animation: none !important;
-      -webkit-mask-image: none !important;
-      mask-image: none !important;
-      opacity: 1 !important;
-    }
-  }
 </style>
 </head>
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
