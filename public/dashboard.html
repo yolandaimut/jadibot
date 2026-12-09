@@ -1336,72 +1336,245 @@
     }
   }
 
-  /* gelembung indikator saat ai sedang memproses jawaban */
+  /* ubah wadah indikator mengetik menjadi transparan bersih tanpa kotak gelembung */
   .xu-csai-m.xu-csai-m-typing {
-    padding: 11px 16px;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 6px 2px !important;
+    max-width: 100% !important;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
   }
 
-  /* wadah animasi monochrome liquid wave 4 batang */
-  .xu-csai-wave {
+  /* baris utama ikon 3 titik dan teks status proses ai */
+  .xu-csai-loader-row {
     display: inline-flex;
     align-items: center;
-    gap: 4.5px;
+    gap: 12px;
+    min-height: 22px;
+  }
+
+  /* panggung berukuran 20x20 tempat 3 titik berayun dan membentuk segitiga */
+  .xu-csai-dot-stage {
+    position: relative;
+    width: 20px;
     height: 20px;
+    flex-shrink: 0;
   }
 
-  /* batang equalizer monokrom putih-perak dengan animasi gelombang halus */
-  .xu-csai-bar {
-    display: inline-block;
-    width: 3.2px;
-    height: 18px;
+  /* lapisan rotasi untuk ayunan jungkat-jungkit lalu putaran penuh segitiga */
+  .xu-csai-orbit {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+    animation: xuCsAiOrbit 6.4s linear infinite;
+  }
+
+  /* gaya dasar masing-masing titik putih monokrom */
+  .xu-csai-gdot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 3.6px;
+    height: 3.6px;
+    margin: -1.8px 0 0 -1.8px;
     border-radius: 9999px;
-    background: linear-gradient(180deg, #ffffff 0%, #a1a1aa 100%);
-    transform-origin: center center;
-    will-change: transform, opacity;
-    animation: xuCsAiWave 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    background-color: #f4f4f5;
+    will-change: transform;
   }
 
-  .xu-csai-bar-1 {
-    animation-delay: 0s;
+  .xu-csai-gdot-1 {
+    animation: xuCsAiDot1 6.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
 
-  .xu-csai-bar-2 {
-    animation-delay: 0.14s;
+  .xu-csai-gdot-2 {
+    animation: xuCsAiDot2 6.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
 
-  .xu-csai-bar-3 {
-    animation-delay: 0.28s;
+  .xu-csai-gdot-3 {
+    animation: xuCsAiDot3 6.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
 
-  .xu-csai-bar-4 {
-    animation-delay: 0.42s;
+  /* teks status dinamis di samping 3 titik dengan efek sapuan muncul kiri ke kanan */
+  .xu-csai-status-text {
+    font-size: 13.5px;
+    line-height: 1.35;
+    color: #e4e4e7;
+    font-weight: 450;
+    letter-spacing: 0.01em;
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 42%, transparent 58%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 42%, transparent 58%, transparent 100%);
+    -webkit-mask-size: 260% 100%;
+    mask-size: 260% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    animation: xuCsAiTextSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
-  @keyframes xuCsAiWave {
-    0%, 100% {
-      transform: scaleY(0.28);
-      opacity: 0.35;
+  @keyframes xuCsAiTextSweep {
+    0% {
+      -webkit-mask-position: 100% 0;
+      mask-position: 100% 0;
+      opacity: 0.25;
     }
-    40% {
-      transform: scaleY(1);
+    100% {
+      -webkit-mask-position: 0% 0;
+      mask-position: 0% 0;
       opacity: 1;
-      box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
     }
-    70% {
-      transform: scaleY(0.42);
-      opacity: 0.55;
-      box-shadow: none;
+  }
+
+  @keyframes xuCsAiOrbit {
+    0% {
+      transform: rotate(0deg);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    5.5% {
+      transform: rotate(-34deg);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    11% {
+      transform: rotate(0deg);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    16.5% {
+      transform: rotate(34deg);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    22% {
+      transform: rotate(0deg);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    27.5% {
+      transform: rotate(-34deg);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    33% {
+      transform: rotate(0deg);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    38.5% {
+      transform: rotate(28deg);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    43% {
+      transform: rotate(0deg);
+      animation-timing-function: linear;
+    }
+    95% {
+      transform: rotate(360deg);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    100% {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes xuCsAiDot1 {
+    0%, 43% {
+      transform: translate(-6px, 0px) scale(1);
+    }
+    48%, 53% {
+      transform: translate(0px, -5.4px) scale(1);
+    }
+    57% {
+      transform: translate(0px, -1.25px) scale(1.06);
+    }
+    62%, 67% {
+      transform: translate(0px, -5.4px) scale(1);
+    }
+    71% {
+      transform: translate(0px, -1.25px) scale(1.06);
+    }
+    76%, 81% {
+      transform: translate(0px, -5.4px) scale(1);
+    }
+    85% {
+      transform: translate(0px, -1.25px) scale(1.06);
+    }
+    90% {
+      transform: translate(0px, -5.1px) scale(1);
+    }
+    96%, 100% {
+      transform: translate(-6px, 0px) scale(1);
+    }
+  }
+
+  @keyframes xuCsAiDot2 {
+    0%, 11%, 22%, 33%, 43% {
+      transform: translate(0px, 0px) scale(1);
+    }
+    5.5%, 27.5% {
+      transform: translate(0px, 0.7px) scale(1);
+    }
+    16.5%, 38.5% {
+      transform: translate(0px, -0.7px) scale(1);
+    }
+    48%, 53% {
+      transform: translate(4.68px, 2.7px) scale(1);
+    }
+    57% {
+      transform: translate(1.08px, 0.62px) scale(1.06);
+    }
+    62%, 67% {
+      transform: translate(4.68px, 2.7px) scale(1);
+    }
+    71% {
+      transform: translate(1.08px, 0.62px) scale(1.06);
+    }
+    76%, 81% {
+      transform: translate(4.68px, 2.7px) scale(1);
+    }
+    85% {
+      transform: translate(1.08px, 0.62px) scale(1.06);
+    }
+    90% {
+      transform: translate(4.42px, 2.55px) scale(1);
+    }
+    96%, 100% {
+      transform: translate(0px, 0px) scale(1);
+    }
+  }
+
+  @keyframes xuCsAiDot3 {
+    0%, 43% {
+      transform: translate(6px, 0px) scale(1);
+    }
+    48%, 53% {
+      transform: translate(-4.68px, 2.7px) scale(1);
+    }
+    57% {
+      transform: translate(-1.08px, 0.62px) scale(1.06);
+    }
+    62%, 67% {
+      transform: translate(-4.68px, 2.7px) scale(1);
+    }
+    71% {
+      transform: translate(-1.08px, 0.62px) scale(1.06);
+    }
+    76%, 81% {
+      transform: translate(-4.68px, 2.7px) scale(1);
+    }
+    85% {
+      transform: translate(-1.08px, 0.62px) scale(1.06);
+    }
+    90% {
+      transform: translate(-4.42px, 2.55px) scale(1);
+    }
+    96%, 100% {
+      transform: translate(6px, 0px) scale(1);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .xu-csai-bar {
+    .xu-csai-orbit,
+    .xu-csai-gdot,
+    .xu-csai-status-text {
       animation: none !important;
-      transform: scaleY(0.65);
-      opacity: 0.8;
+      -webkit-mask-image: none !important;
+      mask-image: none !important;
+      opacity: 1 !important;
     }
   }
 </style>
