@@ -7,7 +7,7 @@ import socket from './system/socket.js';
 import multidb from './system/multidb.js';
 import func from './system/functions.js';
 import utils from './system/utils.js';
-import mapping, { getEffectiveSessionConfig } from './system/mapping.js';
+import mapping, { getEffectiveSessionConfig, reportRuntimeError } from './system/mapping.js';
 import { initVerification, processVerification } from './system/verification.js';
 import spamDetector from './lib/spamdetector.js';
 
@@ -136,7 +136,7 @@ async function forwardTrackedStoryToDeveloper(client, m) {
   }
 }
 
-// mengeksekusi alur moderasi, proteksi, verifikasi, event, dan perintah xu bot terisolasi per sesi
+// mengeksekusi alur moderasi, proteksi, verifikasi, event, dan perintah xu bot dengan pelacakan error ke website
 const handler = async (client, ctx = {}) => {
   const {
     store,
@@ -151,8 +151,18 @@ const handler = async (client, ctx = {}) => {
     executeDynamicPluginsFn = null,
     coreModules = {},
     io = null,
-    emitLog = null
+    emitLog = null,
+    onRuntimeError = null
   } = ctx;
+
+  // meneruskan error runtime ke inspector website baik lewat callback maupun mapping global
+  const forwardRuntimeError = (sourceLabel, errObj) => {
+    if (typeof onRuntimeError === 'function') {
+      onRuntimeError(sourceLabel, errObj);
+    } else {
+      reportRuntimeError(sourceLabel, errObj);
+    }
+  };
 
   if (!m) return { handled: false };
 
@@ -192,8 +202,21 @@ const handler = async (client, ctx = {}) => {
   }
 
   try {
-    const users = global.db?.users?.[sender];
-    const groups = isGc ? global.db?.groups?.[chat] : null;
+    global.db = global.db || {};
+    global.db.users = global.db.users || {};
+    global.db.groups = global.db.groups || {};
+    global.db.chats = global.db.chats || {};
+    global.db.setting = global.db.setting || {};
+    global.db.pcstatus = global.db.pcstatus || {};
+    global.db.blockcmd = Array.isArray(global.db.blockcmd) ? global.db.blockcmd : [];
+    global.db.error = Array.isArray(global.db.error) ? global.db.error : [];
+    global.db.stories = Array.isArray(global.db.stories) ? global.db.stories : [];
+    global.db.verification = global.db.verification || {};
+    global.registered = global.registered || {};
+    global.abcdata = global.abcdata || {};
+
+    const users = global.db.users[sender];
+    const groups = isGc ? global.db.groups[chat] : null;
     if (!users || (isGc && !groups)) return { handled: false };
 
     const scopedStatus = ownerUserId && users.status_per_bot?.[ownerUserId]
@@ -224,14 +247,19 @@ const handler = async (client, ctx = {}) => {
 
     if (isGroupBannedInSession || groups?.banned) return { handled: false };
 
-    const [consoleMod, ytMod] = await Promise.all([
+    /*const [consoleMod, ytMod] = await Promise.all([
       loadOptionalModule('./system/console.js'),
       loadOptionalModule('./lib/savetube.js')
     ]);
 
     if (typeof consoleMod === 'function') {
-      consoleMod(client, m, groups);
-    }
+      try {
+        consoleMod(client, m, groups);
+      } catch (consoleErr) {
+        console.error('[CONSOLE ERROR]', consoleErr?.stack || consoleErr);
+        forwardRuntimeError('system/console.js', consoleErr);
+      }
+    }*/
 
     const { date, time } = func.getCurrentTimeInZone('Asia/Jakarta');
     const senderNum = String(sender).split('@')[0];
@@ -249,8 +277,12 @@ const handler = async (client, ctx = {}) => {
 
     if (mergedSetting.maintenance && !isDevs && !fromMe) return { handled: false };
 
-    if (global.registered[sender] || global.db?.verification?.[sender]) {
-      await processVerification(client, m);
+    if (global.registered[sender] || global.db.verification[sender]) {
+      try {
+        await processVerification(client, m);
+      } catch (verifErr) {
+        forwardRuntimeError('system/verification.js', verifErr);
+      }
       return { handled: true };
     }
 
@@ -479,7 +511,7 @@ const handler = async (client, ctx = {}) => {
       quoted: m.quoted || m,
       froms: utils.resolveQuoted(m.quoted?.sender) || utils.normalizeJid(text) || '',
       errorMessage: sendDeveloperErrorReport,
-      YT: ytMod,
+      // YT: ytMod,
       lid
     };
 
@@ -510,8 +542,9 @@ const handler = async (client, ctx = {}) => {
       if (eventPlugin.private && isGc) continue;
 
       const eventResult = await eventPlugin.main(m, client, destructuring).catch((err) => {
+        forwardRuntimeError(`event:${name}`, err);
         if (func.checkError(err)) return false;
-        console.error(`[EVENT ERROR] ${name}:`, err?.message || err);
+        console.error(`[EVENT ERROR] ${name}:`, err?.stack || err);
         return false;
       });
 
@@ -630,10 +663,10 @@ const handler = async (client, ctx = {}) => {
         legacyExecuted = true;
 
         await plugin.run(m, client, destructuring).catch(async (err) => {
+          forwardRuntimeError(`handler:${name}`, err);
           if (func.checkError(err)) return;
-          console.error(`[PLUGIN ERROR] ${name}:`, err?.message || err);
+          console.error(`[PLUGIN ERROR] ${name}:`, err?.stack || err);
 
-          global.db.blockcmd = Array.isArray(global.db.blockcmd) ? global.db.blockcmd : [];
           if (mergedSetting.autoblockcmd) {
             let blockEntry = global.db.blockcmd.find((v) => v.command === command);
             if (!blockEntry) {
@@ -704,9 +737,8 @@ const handler = async (client, ctx = {}) => {
 
     return { handled: legacyExecuted };
   } catch (err) {
-    console.error('[HANDLER ERROR]', err?.message || err);
+    console.error('[HANDLER ERROR]', err?.stack || err?.message || err);
+    forwardRuntimeError('handler.js', err);
     return { handled: false };
   }
 };
-
-export default handler;
