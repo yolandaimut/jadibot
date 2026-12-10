@@ -2608,22 +2608,115 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <label for="cfgNoPrefixCheck" class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-950/65 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
+            <div class="rounded-xl bg-slate-950/75 border border-slate-800/90 p-3.5 space-y-3">
+              <div class="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
                 <div>
-                  <p class="text-xs font-semibold text-slate-200">Mode Tanpa Prefix</p>
-                  <p class="text-[10px] font-mono-code text-slate-500">isNoPrefix</p>
+                  <p class="text-xs font-bold text-white flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full accent-bg"></span>
+                    Saklar Mesin &amp; Moderasi Xu Bot
+                  </p>
+                  <p class="text-[10px] text-slate-400 mt-0.5">tersinkron real-time ke konfigurasi sesi bot tanpa restart</p>
                 </div>
-                <input id="cfgNoPrefixCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer" />
-              </label>
+                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 font-mono-code text-[9px] text-slate-400 shrink-0">12 opsi</span>
+              </div>
 
-              <label for="cfgAllowedPcCheck" class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-950/65 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
-                <div>
-                  <p class="text-xs font-semibold text-slate-200">Izinkan Chat Pribadi</p>
-                  <p class="text-[10px] font-mono-code text-slate-500">allowedPc</p>
-                </div>
-                <input id="cfgAllowedPcCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer" />
-              </label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label for="cfgNoPrefixCheck" class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-slate-200 truncate">Mode Tanpa Prefix</p>
+                    <p class="text-[10px] font-mono-code text-slate-500">isNoPrefix</p>
+                  </div>
+                  <input id="cfgNoPrefixCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0" />
+                </label>
+
+                <label for="cfgAllowedPcCheck" class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-slate-200 truncate">Izinkan Chat Pribadi</p>
+                    <p class="text-[10px] font-mono-code text-slate-500">allowedPc</p>
+                  </div>
+                  <input id="cfgAllowedPcCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0" />
+                </label>
+
+                <label for="cfgMultiprefixCheck" class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-slate-200 truncate">Multi Prefix</p>
+                    <p class="text-[10px] font-mono-code text-slate-500">multiprefix</p>
+                  </div>
+                  <input id="cfgMultiprefixCheck" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0" />
+                </label>
+
+                <label for="cfgButtonCheck" class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-slate-200 truncate">Mode Tombol Interaktif</p>
+                    <p class="text-[10px] font-mono-code text-slate-500">button</p>
+                  </div>
+                  <input id="cfgButtonCheck" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0" />
+                </label>
+
+                <label for="cfgAntispamCheck" class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-slate-200 truncate">Proteksi Anti-Spam</p>
+                    <p class="text-[10px] font-mono-code text-slate-500">antispam</p>
+                  </div>
+                  <input id="cfgAntispamCheck" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0" />
+                </label>
+
+                <label for="cfgAutoblockcmdCheck" class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-slate-200 truncate">Auto-Block Command Error</p>
+                    <p class="text-[10px] font-mono-code text-slate-500">autoblockcmd</p>
+                  </div>
+                  <input id="cfgAutoblockcmdCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0" />
+                </label>
+
+                <label for="cfgVerifyCheck" class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-slate-200 truncate">Wajib Verifikasi User</p>
+                    <p class="text-[10px] font-mono-code text-slate-500">verify</p>
+                  </div>
+                  <input id="cfgVerifyCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0" />
+                </label>
+
+                <label for="cfgGroupmodeCheck" class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-slate-200 truncate">Khusus Grup (Group Mode)</p>
+                    <p class="text-[10px] font-mono-code text-slate-500">groupmode</p>
+                  </div>
+                  <input id="cfgGroupmodeCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0" />
+                </label>
+
+                <label for="cfgAutoreadswCheck" class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-slate-200 truncate">Auto-Read Status WA</p>
+                    <p class="text-[10px] font-mono-code text-slate-500">autoreadsw</p>
+                  </div>
+                  <input id="cfgAutoreadswCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0" />
+                </label>
+
+                <label for="cfgAutoreactCheck" class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-slate-200 truncate">Auto-React Status WA</p>
+                    <p class="text-[10px] font-mono-code text-slate-500">autoreact</p>
+                  </div>
+                  <input id="cfgAutoreactCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0" />
+                </label>
+
+                <label for="cfgAutolevelupCheck" class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-slate-200 truncate">Auto Level Up RPG</p>
+                    <p class="text-[10px] font-mono-code text-slate-500">autolevelup</p>
+                  </div>
+                  <input id="cfgAutolevelupCheck" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0" />
+                </label>
+
+                <label for="cfgMaintenanceCheck" class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-rose-950/25 border border-rose-500/30 hover:border-rose-500/50 cursor-pointer transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-rose-300 truncate">Mode Maintenance</p>
+                    <p class="text-[10px] font-mono-code text-rose-400/80">maintenance</p>
+                  </div>
+                  <input id="cfgMaintenanceCheck" type="checkbox" class="w-4 h-4 accent-rose-500 rounded cursor-pointer shrink-0" />
+                </label>
+              </div>
             </div>
 
             <button type="button" onclick="saveBotConfigurationForm()" class="w-full py-2.5 px-4 rounded-xl accent-bg text-slate-950 font-bold text-xs transition-all active:scale-95 accent-shadow">
@@ -3891,54 +3984,109 @@
     </div>
   </div>
 
-  <!-- modal pengaturan grup visual dengan preset template welcome 1-klik -->
-  <div id="groupVisualConfigModal" onclick="if (event.target === this) toggleModalVisibility('groupVisualConfigModal', false)" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
-    <div class="modal-panel-enter w-full max-w-md rounded-2xl bg-slate-900/95 border border-slate-800 p-5 space-y-4 shadow-2xl text-xs">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+  <!-- modal pengaturan per-grup terpadu xu bot group control -->
+  <div id="groupVisualConfigModal" onclick="if (event.target === this) toggleModalVisibility('groupVisualConfigModal', false)" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3 sm:p-4">
+    <div class="modal-panel-enter w-full max-w-lg rounded-2xl bg-slate-900/95 border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[88vh] text-xs">
+      <div class="px-5 py-4 border-b border-slate-800/90 flex items-center justify-between gap-3 bg-slate-950/70 shrink-0">
         <div class="min-w-0">
-          <h3 class="text-sm font-bold text-white truncate">Pengaturan Grup Visual</h3>
+          <h3 class="text-sm font-bold text-white truncate">Xu Bot Group Control</h3>
           <p id="groupCfgModalSubtitle" class="text-[10px] font-mono-code text-slate-400 truncate mt-0.5">-</p>
         </div>
-        <button type="button" onclick="toggleModalVisibility('groupVisualConfigModal', false)" class="text-slate-400 hover:text-white">✕</button>
+        <button type="button" onclick="toggleModalVisibility('groupVisualConfigModal', false)" aria-label="Tutup Pengaturan Grup" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0">✕</button>
       </div>
 
-      <input id="groupCfgTargetJid" type="hidden" value="" />
+      <div class="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4">
+        <input id="groupCfgTargetJid" type="hidden" value="" />
 
-      <div class="grid grid-cols-2 gap-2.5">
-        <label class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
-          <span class="font-semibold text-slate-200">Anti-Link</span>
-          <input id="groupCfgAntiLinkCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
-        </label>
-        <label class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
-          <span class="font-semibold text-slate-200">Anti-Toxic</span>
-          <input id="groupCfgAntiToxicCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
-        </label>
-      </div>
-
-      <div class="space-y-1.5">
-        <label class="flex items-center justify-between cursor-pointer">
-          <span class="font-semibold text-slate-200">Pesan Welcome (@user, @group)</span>
-          <input id="groupCfgWelcomeCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
-        </label>
-        <div class="flex flex-wrap items-center gap-1.5 font-mono-code text-[10px]">
-          <button type="button" onclick="applyGroupWelcomePreset('community')" class="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-semibold transition-colors">Komunitas</button>
-          <button type="button" onclick="applyGroupWelcomePreset('store')" class="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold transition-colors">Toko Online</button>
-          <button type="button" onclick="applyGroupWelcomePreset('formal')" class="px-2 py-0.5 rounded bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-violet-300 font-semibold transition-colors">Formal</button>
+        <div class="space-y-2">
+          <p class="text-[10px] font-mono-code font-bold uppercase tracking-wider text-slate-400">Proteksi &amp; Keamanan Grup</p>
+          <div class="grid grid-cols-2 gap-2">
+            <label for="groupCfgAntiLinkCheck" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+              <span class="font-semibold text-slate-200">Anti-Link</span>
+              <input id="groupCfgAntiLinkCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded shrink-0" />
+            </label>
+            <label for="groupCfgAntiToxicCheck" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+              <span class="font-semibold text-slate-200">Anti-Toxic</span>
+              <input id="groupCfgAntiToxicCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded shrink-0" />
+            </label>
+            <label for="groupCfgAntiDeleteCheck" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+              <span class="font-semibold text-slate-200">Anti-Delete</span>
+              <input id="groupCfgAntiDeleteCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded shrink-0" />
+            </label>
+            <label for="groupCfgAntiHackedCheck" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+              <span class="font-semibold text-slate-200">Anti-Hacked</span>
+              <input id="groupCfgAntiHackedCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded shrink-0" />
+            </label>
+            <label for="groupCfgAntiBotCheck" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+              <span class="font-semibold text-slate-200">Anti-Bot</span>
+              <input id="groupCfgAntiBotCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded shrink-0" />
+            </label>
+            <label for="groupCfgAntiLuarCheck" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+              <span class="font-semibold text-slate-200">Anti Nomor Luar</span>
+              <input id="groupCfgAntiLuarCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded shrink-0" />
+            </label>
+          </div>
         </div>
-        <textarea id="groupCfgWelcomeText" rows="2" placeholder="Selamat datang @user di @group!" class="w-full bg-slate-950 border border-slate-800 focus:border-[var(--accent-main)] rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none"></textarea>
+
+        <div class="space-y-2">
+          <p class="text-[10px] font-mono-code font-bold uppercase tracking-wider text-slate-400">Otomasi &amp; Moderasi</p>
+          <div class="grid grid-cols-2 gap-2">
+            <label for="groupCfgDetectCheck" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+              <span class="font-semibold text-slate-200">Deteksi Event</span>
+              <input id="groupCfgDetectCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded shrink-0" />
+            </label>
+            <label for="groupCfgVerificationCheck" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+              <span class="font-semibold text-slate-200">Verifikasi Masuk</span>
+              <input id="groupCfgVerificationCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded shrink-0" />
+            </label>
+            <label for="groupCfgAutoSholatCheck" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+              <span class="font-semibold text-slate-200">Auto Adzan</span>
+              <input id="groupCfgAutoSholatCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded shrink-0" />
+            </label>
+            <label for="groupCfgAutoKickSiderCheck" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+              <span class="font-semibold text-slate-200">Auto Kick Sider</span>
+              <input id="groupCfgAutoKickSiderCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded shrink-0" />
+            </label>
+            <label for="groupCfgMuteCheck" class="col-span-2 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-rose-950/20 border border-rose-500/30 cursor-pointer">
+              <div>
+                <span class="font-semibold text-rose-300 block">Mute Bot di Grup Ini</span>
+                <span class="text-[10px] text-slate-400">hanya admin/owner/premium yang dapat memicu perintah</span>
+              </div>
+              <input id="groupCfgMuteCheck" type="checkbox" class="w-4 h-4 accent-rose-500 rounded shrink-0" />
+            </label>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="groupCfgCityInput" class="block font-semibold text-slate-200">Kota Jadwal Sholat &amp; Alarm Dinamis</label>
+          <input id="groupCfgCityInput" type="text" maxlength="48" placeholder="Contoh: semarang, jakarta, surabaya, bandung" class="w-full bg-slate-950 border border-slate-800 focus:border-[var(--accent-main)] rounded-xl px-3 py-2 text-xs font-mono-code text-slate-200 focus:outline-none" />
+        </div>
+
+        <div class="space-y-1.5 pt-2 border-t border-slate-800/80">
+          <label for="groupCfgWelcomeCheck" class="flex items-center justify-between cursor-pointer">
+            <span class="font-semibold text-slate-200">Pesan Welcome (@user, @group)</span>
+            <input id="groupCfgWelcomeCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+          </label>
+          <div class="flex flex-wrap items-center gap-1.5 font-mono-code text-[10px]">
+            <button type="button" onclick="applyGroupWelcomePreset('community')" class="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-semibold transition-colors">Komunitas</button>
+            <button type="button" onclick="applyGroupWelcomePreset('store')" class="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold transition-colors">Toko Online</button>
+            <button type="button" onclick="applyGroupWelcomePreset('formal')" class="px-2 py-0.5 rounded bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-violet-300 font-semibold transition-colors">Formal</button>
+          </div>
+          <textarea id="groupCfgWelcomeText" rows="2" placeholder="Selamat datang @user di @group!" class="w-full bg-slate-950 border border-slate-800 focus:border-[var(--accent-main)] rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none"></textarea>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="groupCfgGoodbyeCheck" class="flex items-center justify-between cursor-pointer">
+            <span class="font-semibold text-slate-200">Pesan Goodbye (@user, @group)</span>
+            <input id="groupCfgGoodbyeCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+          </label>
+          <textarea id="groupCfgGoodbyeText" rows="2" placeholder="Sampai jumpa @user dari @group." class="w-full bg-slate-950 border border-slate-800 focus:border-[var(--accent-main)] rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none"></textarea>
+        </div>
       </div>
 
-      <div class="space-y-1.5">
-        <label class="flex items-center justify-between cursor-pointer">
-          <span class="font-semibold text-slate-200">Pesan Goodbye (@user, @group)</span>
-          <input id="groupCfgGoodbyeCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
-        </label>
-        <textarea id="groupCfgGoodbyeText" rows="2" placeholder="Sampai jumpa @user dari @group." class="w-full bg-slate-950 border border-slate-800 focus:border-[var(--accent-main)] rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none"></textarea>
-      </div>
-
-      <div class="flex items-center justify-end gap-2 pt-1">
+      <div class="px-5 py-3 border-t border-slate-800/90 bg-slate-950/80 flex items-center justify-end gap-2 shrink-0">
         <button type="button" onclick="toggleModalVisibility('groupVisualConfigModal', false)" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold">Batal</button>
-        <button type="button" onclick="saveGroupVisualConfig()" class="px-4 py-2 rounded-xl accent-bg text-slate-950 font-bold active:scale-95">Simpan Grup</button>
+        <button type="button" onclick="saveGroupVisualConfig()" class="px-4 py-2 rounded-xl accent-bg text-slate-950 font-bold active:scale-95">Simpan Kontrol Grup</button>
       </div>
     </div>
   </div>

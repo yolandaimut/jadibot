@@ -3454,26 +3454,52 @@ async function submitVerifyPasswordOtp() {
   }
 }
 
+// membuka modal xu bot group control terpadu dan mengisi seluruh opsi moderasi serta kota adzan
 function openGroupVisualConfigModal(jid, subject) {
   const cfg = currentGroupConfigsMap[jid] || {};
   if (getEl('groupCfgTargetJid')) getEl('groupCfgTargetJid').value = jid;
   if (getEl('groupCfgModalSubtitle')) getEl('groupCfgModalSubtitle').textContent = `${subject} (${jid})`;
+
   if (getEl('groupCfgAntiLinkCheck')) getEl('groupCfgAntiLinkCheck').checked = Boolean(cfg.antiLink);
   if (getEl('groupCfgAntiToxicCheck')) getEl('groupCfgAntiToxicCheck').checked = Boolean(cfg.antiToxic);
+  if (getEl('groupCfgAntiDeleteCheck')) getEl('groupCfgAntiDeleteCheck').checked = Boolean(cfg.antidelete);
+  if (getEl('groupCfgAntiHackedCheck')) getEl('groupCfgAntiHackedCheck').checked = Boolean(cfg.antihacked);
+  if (getEl('groupCfgAntiBotCheck')) getEl('groupCfgAntiBotCheck').checked = Boolean(cfg.antibot);
+  if (getEl('groupCfgAntiLuarCheck')) getEl('groupCfgAntiLuarCheck').checked = Boolean(cfg.antiluar);
+  if (getEl('groupCfgDetectCheck')) getEl('groupCfgDetectCheck').checked = Boolean(cfg.detect);
+  if (getEl('groupCfgVerificationCheck')) getEl('groupCfgVerificationCheck').checked = Boolean(cfg.verification);
+  if (getEl('groupCfgAutoSholatCheck')) getEl('groupCfgAutoSholatCheck').checked = Boolean(cfg.autosholat);
+  if (getEl('groupCfgAutoKickSiderCheck')) getEl('groupCfgAutoKickSiderCheck').checked = Boolean(cfg.autokicksider);
+  if (getEl('groupCfgMuteCheck')) getEl('groupCfgMuteCheck').checked = Boolean(cfg.mute);
+  if (getEl('groupCfgCityInput')) getEl('groupCfgCityInput').value = String(cfg.city || 'semarang');
+
   if (getEl('groupCfgWelcomeCheck')) getEl('groupCfgWelcomeCheck').checked = Boolean(cfg.welcomeEnabled);
   if (getEl('groupCfgWelcomeText')) getEl('groupCfgWelcomeText').value = cfg.welcomeMessage || 'Selamat datang @user di grup @group!';
   if (getEl('groupCfgGoodbyeCheck')) getEl('groupCfgGoodbyeCheck').checked = Boolean(cfg.goodbyeEnabled);
   if (getEl('groupCfgGoodbyeText')) getEl('groupCfgGoodbyeText').value = cfg.goodbyeMessage || 'Sampai jumpa @user dari @group.';
+
   toggleModalVisibility('groupVisualConfigModal', true);
 }
 
+// mengirim seluruh perubahan pengaturan per-grup terpadu ke server dan global.db.groups
 function saveGroupVisualConfig() {
   const jid = String(getEl('groupCfgTargetJid')?.value || '').trim();
   if (!jid) return;
+
   socketClient.emit('manage:group:config', {
     jid,
     antiLink: Boolean(getEl('groupCfgAntiLinkCheck')?.checked),
     antiToxic: Boolean(getEl('groupCfgAntiToxicCheck')?.checked),
+    antidelete: Boolean(getEl('groupCfgAntiDeleteCheck')?.checked),
+    antihacked: Boolean(getEl('groupCfgAntiHackedCheck')?.checked),
+    antibot: Boolean(getEl('groupCfgAntiBotCheck')?.checked),
+    antiluar: Boolean(getEl('groupCfgAntiLuarCheck')?.checked),
+    detect: Boolean(getEl('groupCfgDetectCheck')?.checked),
+    verification: Boolean(getEl('groupCfgVerificationCheck')?.checked),
+    autosholat: Boolean(getEl('groupCfgAutoSholatCheck')?.checked),
+    autokicksider: Boolean(getEl('groupCfgAutoKickSiderCheck')?.checked),
+    mute: Boolean(getEl('groupCfgMuteCheck')?.checked),
+    city: String(getEl('groupCfgCityInput')?.value || 'semarang').trim() || 'semarang',
     welcomeEnabled: Boolean(getEl('groupCfgWelcomeCheck')?.checked),
     welcomeMessage: String(getEl('groupCfgWelcomeText')?.value || '').trim(),
     goodbyeEnabled: Boolean(getEl('groupCfgGoodbyeCheck')?.checked),
@@ -4369,7 +4395,7 @@ function savePrivateBotConfigForm() {
   });
 }
 
-// mengisi seluruh form pengaturan xu bot dan private bot dari penyimpanan terpisah
+// mengisi seluruh form pengaturan dinamis xu bot dan private bot dari penyimpanan terpisah
 function populateSettingsForm(settingsObj, privateSettingsObj = null, botTypeArg = '') {
   if (!settingsObj) return;
   currentDisabledCategories = Array.isArray(settingsObj.disabledCategories) ? settingsObj.disabledCategories : [];
@@ -4433,6 +4459,16 @@ function populateSettingsForm(settingsObj, privateSettingsObj = null, botTypeArg
 
   if (getEl('cfgNoPrefixCheck')) getEl('cfgNoPrefixCheck').checked = settingsObj.isNoPrefix ?? true;
   if (getEl('cfgAllowedPcCheck')) getEl('cfgAllowedPcCheck').checked = settingsObj.allowedPc ?? true;
+  if (getEl('cfgMultiprefixCheck')) getEl('cfgMultiprefixCheck').checked = settingsObj.multiprefix ?? true;
+  if (getEl('cfgButtonCheck')) getEl('cfgButtonCheck').checked = settingsObj.button ?? true;
+  if (getEl('cfgAntispamCheck')) getEl('cfgAntispamCheck').checked = settingsObj.antispam ?? true;
+  if (getEl('cfgAutoblockcmdCheck')) getEl('cfgAutoblockcmdCheck').checked = Boolean(settingsObj.autoblockcmd);
+  if (getEl('cfgVerifyCheck')) getEl('cfgVerifyCheck').checked = Boolean(settingsObj.verify);
+  if (getEl('cfgGroupmodeCheck')) getEl('cfgGroupmodeCheck').checked = Boolean(settingsObj.groupmode);
+  if (getEl('cfgAutoreadswCheck')) getEl('cfgAutoreadswCheck').checked = Boolean(settingsObj.autoreadsw);
+  if (getEl('cfgAutoreactCheck')) getEl('cfgAutoreactCheck').checked = Boolean(settingsObj.autoreact);
+  if (getEl('cfgAutolevelupCheck')) getEl('cfgAutolevelupCheck').checked = settingsObj.autolevelup ?? true;
+  if (getEl('cfgMaintenanceCheck')) getEl('cfgMaintenanceCheck').checked = Boolean(settingsObj.maintenance);
   if (getEl('cfgAiEnabledCheck')) getEl('cfgAiEnabledCheck').checked = Boolean(settingsObj.isAiEnabled);
   if (getEl('cfgAiGroupReplyCheck')) getEl('cfgAiGroupReplyCheck').checked = Boolean(settingsObj.aiGroupAutoReply);
   if (getEl('cfgAutoResetLimitCheck')) getEl('cfgAutoResetLimitCheck').checked = limitCfg.autoResetEnabled ?? true;
@@ -4441,6 +4477,7 @@ function populateSettingsForm(settingsObj, privateSettingsObj = null, botTypeArg
   renderFeatureCatalogUI();
 }
 
+// menyimpan seluruh konfigurasi dinamis xu bot termasuk saklar moderasi dan ai persona
 function saveBotConfigurationForm() {
   const rawToxic = getEl('cfgToxicInput')?.value || '';
   const rawOwners = getEl('cfgOwnersInput')?.value || '';
@@ -4465,6 +4502,16 @@ function saveBotConfigurationForm() {
     disabledCategories: currentDisabledCategories,
     isNoPrefix: Boolean(getEl('cfgNoPrefixCheck')?.checked),
     allowedPc: Boolean(getEl('cfgAllowedPcCheck')?.checked),
+    multiprefix: Boolean(getEl('cfgMultiprefixCheck')?.checked),
+    button: Boolean(getEl('cfgButtonCheck')?.checked),
+    antispam: Boolean(getEl('cfgAntispamCheck')?.checked),
+    autoblockcmd: Boolean(getEl('cfgAutoblockcmdCheck')?.checked),
+    verify: Boolean(getEl('cfgVerifyCheck')?.checked),
+    groupmode: Boolean(getEl('cfgGroupmodeCheck')?.checked),
+    autoreadsw: Boolean(getEl('cfgAutoreadswCheck')?.checked),
+    autoreact: Boolean(getEl('cfgAutoreactCheck')?.checked),
+    autolevelup: Boolean(getEl('cfgAutolevelupCheck')?.checked),
+    maintenance: Boolean(getEl('cfgMaintenanceCheck')?.checked),
     isAiEnabled: Boolean(getEl('cfgAiEnabledCheck')?.checked),
     aiGroupAutoReply: Boolean(getEl('cfgAiGroupReplyCheck')?.checked),
     aiSystemPrompt: String(getEl('cfgAiSystemPromptInput')?.value || '').trim()
@@ -5222,7 +5269,7 @@ function confirmDeleteManagedUser() {
   closeDeleteUserModal();
 }
 
-// merender daftar grup aktif tanpa tombol pengaturan visual saat mode private bot aktif
+// merender daftar grup aktif beserta lencana fitur kontrol grup xu bot yang sedang menyala
 function renderManagedGroupsTable() {
   const cardGrid = getEl('managedGroupsCardGrid');
   const query = String(getEl('manageGroupSearchInput')?.value || '').trim().toLowerCase();
@@ -5282,12 +5329,39 @@ function renderManagedGroupsTable() {
     return;
   }
 
+  const featureBadgeSpecs = [
+    ['antiLink', 'Link', 'bg-sky-500/15 text-sky-300 border-sky-500/30'],
+    ['antiToxic', 'Toxic', 'bg-sky-500/15 text-sky-300 border-sky-500/30'],
+    ['antidelete', 'AntiDel', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'],
+    ['antihacked', 'AntiHack', 'bg-amber-500/15 text-amber-300 border-amber-500/30'],
+    ['antibot', 'AntiBot', 'bg-amber-500/15 text-amber-300 border-amber-500/30'],
+    ['antiluar', 'ID-Only', 'bg-violet-500/15 text-violet-300 border-violet-500/30'],
+    ['detect', 'Detect', 'bg-slate-800 text-slate-300 border-slate-700'],
+    ['verification', 'Verify', 'bg-violet-500/15 text-violet-300 border-violet-500/30'],
+    ['autosholat', 'Adzan', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'],
+    ['autokicksider', 'Sider', 'bg-amber-500/15 text-amber-300 border-amber-500/30'],
+    ['mute', 'MUTED', 'bg-rose-500/15 text-rose-300 border-rose-500/30']
+  ];
+
   cardGrid.innerHTML = isolatedGroups.map((groupItem) => {
     const isBanned = Boolean(groupItem.banned);
     const isActive = !isBanned;
+    const cfg = currentGroupConfigsMap[groupItem.jid] || {};
+
+    const activeFeatureChips = !isPrivateMode
+      ? featureBadgeSpecs
+          .filter(([key]) => Boolean(cfg[key]))
+          .map(([, label, cls]) => `<span class="px-1.5 py-0.5 rounded border font-mono-code text-[9px] font-semibold ${cls}">${label}</span>`)
+          .join('')
+      : '';
+
+    const activeChipsRowHtml = activeFeatureChips
+      ? `<div class="flex flex-wrap items-center gap-1">${activeFeatureChips}</div>`
+      : '';
+
     const visualConfigBtnHtml = isPrivateMode
       ? ''
-      : `<button type="button" data-jid="${escapeHtmlString(groupItem.jid)}" data-subject="${escapeHtmlString(groupItem.subject || groupItem.jid)}" onclick="openGroupVisualConfigModal(this.dataset.jid, this.dataset.subject)" class="px-2 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[10px] font-semibold text-slate-200 transition-colors">Atur</button>`;
+      : `<button type="button" data-jid="${escapeHtmlString(groupItem.jid)}" data-subject="${escapeHtmlString(groupItem.subject || groupItem.jid)}" onclick="openGroupVisualConfigModal(this.dataset.jid, this.dataset.subject)" class="px-2.5 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[10px] font-semibold text-slate-200 transition-colors">Kontrol</button>`;
 
     return `
       <div class="bg-slate-900/40 backdrop-blur-md border border-slate-800 hover:border-slate-700 rounded-xl p-3 flex flex-col justify-between gap-2.5 transition-all">
@@ -5297,10 +5371,11 @@ function renderManagedGroupsTable() {
             <p class="text-[10px] font-mono-code text-slate-500 truncate mt-0.5">${escapeHtmlString(groupItem.jid)}</p>
           </div>
           <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/90 border border-slate-800 text-[10px] font-mono-code text-slate-300 shrink-0">
-            <svg class="w-3 h-3 accent-text" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <svg class="w-3 h-3 accent-text" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656-.126-1.283-.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             <strong>${Number(groupItem.participantsCount || 0)}</strong>
           </span>
         </div>
+        ${activeChipsRowHtml}
         <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/70">
           <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold ${isActive ? 'text-emerald-300' : 'text-rose-300'}">
             <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]' : 'bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.8)]'}"></span>
@@ -11789,8 +11864,12 @@ socketClient.on('gateway:webhook:test:result', (res) => {
 
 socketClient.on('manage:group:config:saved', (res) => {
   if (res?.isSuccess) {
+    if (res.jid && res.config) {
+      currentGroupConfigsMap[res.jid] = res.config;
+      renderManagedGroupsTable();
+    }
     toggleModalVisibility('groupVisualConfigModal', false);
-    showCyberToast('Grup Diperbarui', 'Pengaturan Welcome, Goodbye, dan moderasi grup disimpan.', 'success');
+    showCyberToast('Kontrol Grup Disimpan', 'Seluruh proteksi, jadwal adzan, dan pesan grup diperbarui.', 'success');
   }
 });
 
