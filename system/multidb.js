@@ -83,3 +83,5 @@ class MultiDB {
     }
   };
 }
+
+export default new MultiDB();
