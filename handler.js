@@ -742,3 +742,5 @@ const handler = async (client, ctx = {}) => {
     return { handled: false };
   }
 };
+
+export default handler;
