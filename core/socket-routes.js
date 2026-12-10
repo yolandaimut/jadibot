@@ -62,6 +62,7 @@ import {
   generateUserApiKey,
   getAllUsersGlobalMonitorSnapshot,
   getAllWhatsappUsersCrossBotSnapshot,
+  getCommunityBlockedUserIds,
   getCommunityMembersList,
   getCommunityMessagesPage,
   getDatabaseHealthAndSnapshots,
@@ -79,6 +80,7 @@ import {
   hideWaChatForUser,
   importUserBotConfig,
   isPlatformAdminUser,
+  isUserBlockedFromCommunity,
   listFeatureSuggestions,
   listPlatformAuditLogs,
   listVouchers,
@@ -95,6 +97,7 @@ import {
   reviewFeatureSuggestion,
   revokeUserApiKey,
   rollbackDatabaseToSnapshot,
+  setCommunityMemberBlockedStatus,
   setUserCommunityClearedAt,
   toggleCommunityMessageReaction,
   toggleUserPinnedHomeChat,
@@ -2370,7 +2373,7 @@ export function registerSocketHandlers(io, coreModules) {
       }
     });
 
-    // mengirim payload inisialisasi beranda chat beserta pin beranda dan pin pesan valid
+    // mengirim payload inisialisasi beranda chat beserta status blokir dan daftar blokir developer
     clientSocket.on('community:init', () => {
       try {
         clientSocket.join('community_room');
@@ -2392,6 +2395,8 @@ export function registerSocketHandlers(io, coreModules) {
         clientSocket.emit('community:ready', {
           profile: latestProfile,
           isAdmin,
+          isCommunityBlocked: !isAdmin && isUserBlockedFromCommunity(authenticatedGoogleId),
+          blockedUserIds: isAdmin ? getCommunityBlockedUserIds() : [],
           messages: initialPage.messages,
           hasMoreMessages: initialPage.hasMore,
           communityClearedAt: userClearedAt,
@@ -2619,8 +2624,20 @@ export function registerSocketHandlers(io, coreModules) {
       }
     });
 
-    // mengirim pesan komunitas termasuk album multi-media dan voice note
+    // mengirim pesan komunitas termasuk album multi-media dan voice note dengan proteksi blokir member
     clientSocket.on('community:message:send', (payload) => {
+      if (!isAdmin && isUserBlockedFromCommunity(authenticatedGoogleId)) {
+        clientSocket.emit('community:block:status', {
+          isBlocked: true,
+          isAdmin: false,
+          blockedUserIds: []
+        });
+        clientSocket.emit('community:error', {
+          errorMessage: GLOBAL_MESSAGES.errors.communityBlockedSendDenied
+        });
+        return;
+      }
+
       try {
         const latestProfile = getOrSyncUserProfile(sessionUser, isAdmin);
         const savedResult = appendCommunityChatMessage({
@@ -2772,6 +2789,79 @@ export function registerSocketHandlers(io, coreModules) {
         io.emit('community:pins:update', pinnedMessages);
       } catch (err) {
         clientSocket.emit('community:error', { errorMessage: err.message });
+      }
+    });
+
+    // mengirim status blokir komunitas user aktif dan daftar blokir khusus developer
+    clientSocket.on('community:block:check', () => {
+      clientSocket.emit('community:block:status', {
+        isBlocked: !isAdmin && isUserBlockedFromCommunity(authenticatedGoogleId),
+        isAdmin: Boolean(isAdmin),
+        blockedUserIds: isAdmin ? getCommunityBlockedUserIds() : []
+      });
+    });
+
+    // memblokir atau membuka blokir member xu core community khusus developer
+    clientSocket.on('community:member:block', async (payload = {}) => {
+      if (!isAdmin) {
+        clientSocket.emit('community:member:block:result', {
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.communityBlockAdminOnly
+        });
+        return;
+      }
+
+      try {
+        const targetUserId = String(payload?.targetUserId || '').trim();
+        const shouldBlock = Boolean(payload?.block);
+
+        if (!targetUserId || targetUserId === authenticatedGoogleId) {
+          clientSocket.emit('community:member:block:result', {
+            isSuccess: false,
+            errorMessage: GLOBAL_MESSAGES.errors.communityCannotBlockSelfOrAdmin
+          });
+          return;
+        }
+
+        const result = setCommunityMemberBlockedStatus(targetUserId, shouldBlock);
+
+        appendPlatformAuditLog({
+          actorId: authenticatedGoogleId,
+          actorName: sessionUser.fullName || sessionUser.givenName || 'Developer',
+          actorRole: 'DEVELOPER',
+          category: 'USER_MOD',
+          action: result.isBlocked ? 'COMMUNITY_BLOCK_MEMBER' : 'COMMUNITY_UNBLOCK_MEMBER',
+          target: result.targetUserId,
+          detail: result.isBlocked
+            ? GLOBAL_MESSAGES.audit.communityMemberBlocked
+            : GLOBAL_MESSAGES.audit.communityMemberUnblocked
+        });
+
+        await flushDatabaseToVaultImmediate();
+
+        io.to(`user_${result.targetUserId}`).emit('community:block:status', {
+          isBlocked: result.isBlocked,
+          isAdmin: false,
+          blockedUserIds: []
+        });
+
+        io.to('platform_admins').emit('community:block:status', {
+          isBlocked: false,
+          isAdmin: true,
+          blockedUserIds: result.blockedUserIds
+        });
+
+        clientSocket.emit('community:member:block:result', {
+          isSuccess: true,
+          targetUserId: result.targetUserId,
+          isBlocked: result.isBlocked,
+          blockedUserIds: result.blockedUserIds
+        });
+      } catch (blockErr) {
+        clientSocket.emit('community:member:block:result', {
+          isSuccess: false,
+          errorMessage: blockErr?.message || GLOBAL_MESSAGES.errors.communityBlockFailed
+        });
       }
     });
 
@@ -3402,6 +3492,13 @@ export function registerSocketHandlers(io, coreModules) {
     });
 
     clientSocket.on('public:chat:send', (payload) => {
+      if (!isAdmin && isUserBlockedFromCommunity(authenticatedGoogleId)) {
+        clientSocket.emit('community:error', {
+          errorMessage: GLOBAL_MESSAGES.errors.communityBlockedSendDenied
+        });
+        return;
+      }
+
       const cleanText = String(payload?.text || '').trim();
       if (!cleanText) return;
       const added = appendPublicChatMessage({

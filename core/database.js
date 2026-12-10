@@ -255,6 +255,7 @@ export function readMasterDatabaseFile() {
     userProfiles: {},
     directMessages: {},
     communityWelcomedIds: [],
+    communityBlockedUsers: [],
     featureSuggestions: [],
     auditLogs: [],
     dbSnapshots: [],
@@ -308,6 +309,9 @@ export function readMasterDatabaseFile() {
         : {},
       communityWelcomedIds: Array.isArray(parsedContent.communityWelcomedIds)
         ? parsedContent.communityWelcomedIds
+        : [],
+      communityBlockedUsers: Array.isArray(parsedContent.communityBlockedUsers)
+        ? parsedContent.communityBlockedUsers
         : [],
       announcement: parsedContent.announcement && typeof parsedContent.announcement === 'object'
         ? parsedContent.announcement
@@ -3821,4 +3825,72 @@ export function deleteDatabaseSnapshotById(snapshotId) {
   masterDb.dbSnapshots = nextList;
   writeMasterDatabaseFileAtomic(masterDb, { immediate: true });
   return true;
+}
+
+// mengambil daftar id akun yang sedang diblokir dari xu core community
+export function getCommunityBlockedUserIds() {
+  const masterDb = readMasterDatabaseFile();
+  const rawList = Array.isArray(masterDb.communityBlockedUsers) ? masterDb.communityBlockedUsers : [];
+  return Array.from(
+    new Set(
+      rawList
+        .map((id) => String(id || '').trim())
+        .filter(Boolean)
+    )
+  );
+}
+
+// memeriksa apakah user tertentu sedang diblokir dari xu core community
+export function isUserBlockedFromCommunity(googleUserId) {
+  const cleanId = String(googleUserId || '').trim();
+  if (!cleanId) return false;
+  const masterDb = readMasterDatabaseFile();
+  const profile = masterDb.userProfiles?.[cleanId];
+  const isDevAccount =
+    isPlatformAdminById(cleanId) ||
+    Boolean(profile?.isAdmin) ||
+    String(profile?.role || '').toUpperCase() === 'DEVELOPER';
+  if (isDevAccount) return false;
+  return getCommunityBlockedUserIds().includes(cleanId);
+}
+
+// mengatur status blokir atau buka blokir member pada xu core community secara atomik
+export function setCommunityMemberBlockedStatus(targetUserId, isBlocked = true) {
+  const cleanTargetId = String(targetUserId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!cleanTargetId) {
+    throw new Error(GLOBAL_MESSAGES.errors.invalidUserId);
+  }
+
+  const masterDb = readMasterDatabaseFile();
+  const targetProfile = masterDb.userProfiles?.[cleanTargetId];
+  const isTargetDev =
+    isPlatformAdminById(cleanTargetId) ||
+    Boolean(targetProfile?.isAdmin) ||
+    String(targetProfile?.role || '').toUpperCase() === 'DEVELOPER';
+
+  if (isTargetDev) {
+    throw new Error(GLOBAL_MESSAGES.errors.communityCannotBlockSelfOrAdmin);
+  }
+
+  const currentSet = new Set(
+    (Array.isArray(masterDb.communityBlockedUsers) ? masterDb.communityBlockedUsers : [])
+      .map((id) => String(id || '').trim())
+      .filter(Boolean)
+  );
+
+  const nextBlockedState = Boolean(isBlocked);
+  if (nextBlockedState) {
+    currentSet.add(cleanTargetId);
+  } else {
+    currentSet.delete(cleanTargetId);
+  }
+
+  masterDb.communityBlockedUsers = Array.from(currentSet);
+  writeMasterDatabaseFileAtomic(masterDb, { immediate: true });
+
+  return {
+    targetUserId: cleanTargetId,
+    isBlocked: nextBlockedState,
+    blockedUserIds: masterDb.communityBlockedUsers
+  };
 }
