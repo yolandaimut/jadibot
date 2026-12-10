@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Xu Core Logo">
+  <defs>
+    <linearGradient id="xuCoreHexInlineGrad" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818cf8" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+  </defs>
+  <polygon points="32,10 51,21 51,43 32,54 13,43 13,21" stroke="url(#xuCoreHexInlineGrad)" stroke-width="3.4" stroke-linejoin="round" />
+  <path fill="url(#xuCoreHexInlineGrad)" d="M18.5 23H21.8L24.8 32L21.8 41H18.5L21.5 32L18.5 23Z" />
+  <path fill="url(#xuCoreHexInlineGrad)" d="M29.2 23H32.5L29.5 32L32.5 41H29.2L26.2 32L29.2 23Z" />
+  <path fill="currentColor" d="M34.5 23H37.8V36.5L39 37.7H41L42.2 36.5V23H45.5V37.6L42.1 41H37.9L34.5 37.6V23Z" />
+</svg>
+

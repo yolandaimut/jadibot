@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Dashboard — Xu Core</title>
+  <!-- ikon tab browser xu core -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" />
+  <link rel="shortcut icon" href="/favicon.svg?v=1" />
   <script>
     // terapkan tema monokrom tersimpan sebelum splash dan konten dirender
     (function () {
@@ -1617,20 +1620,26 @@
   <header class="header-shell sticky top-0 z-40 flex items-center justify-between gap-2 w-full overflow-visible py-2 backdrop-blur-xl shadow-[0_4px_20px_rgba(0,0,0,0.28)]">
     <!-- grup kiri: logo statis dan tipografi besar xu core tanpa animasi canvas -->
     <div class="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
-      <a href="/dashboard" class="flex items-center gap-2.5 shrink-0 select-none" aria-label="Xu Core">
-        <div class="w-8 h-8 rounded-xl bg-slate-900 border accent-border flex items-center justify-center relative overflow-hidden shrink-0 group/icon shadow-sm">
-          <div class="absolute inset-0 bg-[var(--accent-soft)] opacity-25"></div>
-          <svg class="w-[18px] h-[18px] text-[var(--accent-main)] relative z-10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M12 2.5V5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            <rect x="4" y="6" width="16" height="13" rx="3" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.14" />
-            <path d="M2 11.5V14.5M22 11.5V14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            <rect x="7.5" y="10" width="9" height="3.2" rx="1" fill="currentColor" />
-            <path d="M9.5 16H14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
-        </div>
+      <a href="/dashboard" class="flex items-center gap-2 shrink-0 select-none group" aria-label="Xu Core">
+        <!-- logo utama xu core desain tile segi enam -->
+        <svg class="w-9 h-9 shrink-0 transition-transform duration-200 group-hover:scale-105" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="xuCoreHexDashGrad" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#818cf8" />
+              <stop offset="100%" stop-color="#06b6d4" />
+            </linearGradient>
+          </defs>
+          <rect x="4" y="4" width="56" height="56" rx="16" fill="#090d16" />
+          <rect x="4" y="4" width="56" height="56" rx="16" stroke="url(#xuCoreHexDashGrad)" stroke-width="2" stroke-opacity="0.35" />
+          <polygon points="32,12 49,22 49,42 32,52 15,42 15,22" stroke="url(#xuCoreHexDashGrad)" stroke-width="3.2" stroke-linejoin="round" />
+          <path fill="url(#xuCoreHexDashGrad)" d="M18.5 23H21.8L24.8 32L21.8 41H18.5L21.5 32L18.5 23Z" />
+          <path fill="url(#xuCoreHexDashGrad)" d="M29.2 23H32.5L29.5 32L32.5 41H29.2L26.2 32L29.2 23Z" />
+          <path fill="#f8fafc" d="M34.5 23H37.8V36.5L39 37.7H41L42.2 36.5V23H45.5V37.6L42.1 41H37.9L34.5 37.6V23Z" />
+        </svg>
 
         <span class="xu-brand-wordmark shrink-0">Xu Core</span>
       </a>
+
     </div>
 
     <!-- grup kanan: toggle tema monokrom, lonceng notifikasi, dan popover profil -->

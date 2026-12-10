@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Panel Developer — Xu Core</title>
+  <!-- ikon tab browser xu core -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" />
+  <link rel="shortcut icon" href="/favicon.svg?v=1" />
   <!-- memuat splash dan pengendali layar penuh global -->
   <script src="/xu-splash.js?v=1"></script>
   <script src="/tailwind.js" defer></script>
@@ -308,19 +311,22 @@
 
   <!-- header navigasi panel developer ringkas dengan dropdown profil -->
   <header class="sticky top-0 z-40 flex items-center justify-between gap-2 w-full px-3 py-2 sm:px-6 sm:py-2.5 theme-header backdrop-blur-xl">
-    <a href="/developer" class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden select-none" aria-label="Xu Core Developer">
-      <div class="w-8 h-8 rounded-xl theme-input flex items-center justify-center relative overflow-hidden shrink-0 group/icon shadow-sm">
-        <div class="absolute inset-0 bg-[var(--accent-soft)] opacity-30 transition-opacity duration-300 group-hover/icon:opacity-60"></div>
-        <span class="absolute inset-0.5 rounded-full border border-dashed border-[var(--accent-main)] animate-[spinClockwise_4s_linear_infinite] opacity-55 pointer-events-none"></span>
-        <span class="absolute inset-1.5 rounded-full border border-dotted border-[var(--ink-muted)] animate-[spinCounterClockwise_3s_linear_infinite] opacity-50 pointer-events-none"></span>
-        <svg class="w-[18px] h-[18px] text-[var(--accent-main)] relative z-10 animate-[corePulseGlow_2s_ease-in-out_infinite] transition-transform duration-300 group-hover/icon:scale-110" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <path d="M12 2.5V5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          <rect x="4" y="6" width="16" height="13" rx="3" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.14" />
-          <path d="M2 11.5V14.5M22 11.5V14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          <rect x="7.5" y="10" width="9" height="3.2" rx="1" fill="currentColor" />
-          <path d="M9.5 16H14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-        </svg>
-      </div>
+    <a href="/developer" class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden select-none group" aria-label="Xu Core Developer">
+      <!-- logo utama developer desain tile segi enam -->
+      <svg class="w-9 h-9 shrink-0 transition-transform duration-200 group-hover:scale-105" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="xuCoreHexDevGrad" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#818cf8" />
+            <stop offset="100%" stop-color="#06b6d4" />
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="56" height="56" rx="16" fill="#090d16" />
+        <rect x="4" y="4" width="56" height="56" rx="16" stroke="url(#xuCoreHexDevGrad)" stroke-width="2" stroke-opacity="0.35" />
+        <polygon points="32,12 49,22 49,42 32,52 15,42 15,22" stroke="url(#xuCoreHexDevGrad)" stroke-width="3.2" stroke-linejoin="round" />
+        <path fill="url(#xuCoreHexDevGrad)" d="M18.5 23H21.8L24.8 32L21.8 41H18.5L21.5 32L18.5 23Z" />
+        <path fill="url(#xuCoreHexDevGrad)" d="M29.2 23H32.5L29.5 32L32.5 41H29.2L26.2 32L29.2 23Z" />
+        <path fill="#f8fafc" d="M34.5 23H37.8V36.5L39 37.7H41L42.2 36.5V23H45.5V37.6L42.1 41H37.9L34.5 37.6V23Z" />
+      </svg>
 
       <span class="sr-only">XU CORE DEVELOPER</span>
       <canvas id="headerBrandTextCanvas" class="brand-canvas" aria-hidden="true"></canvas>
