@@ -534,6 +534,72 @@
     ::-webkit-scrollbar-thumb { background: #52525b; border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--accent-main); }
   </style>
+<style id="xuBadgeShimmerStyles">
+  /* animasi kilau cahaya melintas kiri ke kanan untuk badge official dan developer */
+  @keyframes xuBadgeGlossySweep {
+    0% {
+      transform: translateX(-165%) skewX(-24deg);
+    }
+    40%, 100% {
+      transform: translateX(285%) skewX(-24deg);
+    }
+  }
+
+  #roomSourceBadge.xu-badge-shimmer,
+  #communityMessagesContainer .role-hex-developer {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  #roomSourceBadge.xu-badge-shimmer::after,
+  #communityMessagesContainer .role-hex-developer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 58%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.14) 24%,
+      rgba(255, 255, 255, 0.72) 50%,
+      rgba(255, 255, 255, 0.14) 76%,
+      transparent 100%
+    );
+    transform: translateX(-165%) skewX(-24deg);
+    animation: xuBadgeGlossySweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  :root[data-theme="light"] #roomSourceBadge.xu-badge-shimmer::after {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.2) 24%,
+      rgba(255, 255, 255, 0.9) 50%,
+      rgba(255, 255, 255, 0.2) 76%,
+      transparent 100%
+    );
+  }
+</style>
+<style id="xuCommunityBlockStyles">
+  /* tampilan banner blokir merah penuh gaya whatsapp untuk tema gelap dan terang */
+  #communityBlockedBanner {
+    background: rgba(127, 29, 29, 0.94);
+    border-top: 1px solid rgba(244, 63, 94, 0.52);
+    color: #ffe4e6;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  :root[data-theme="light"] #communityBlockedBanner {
+    background: #fef2f2;
+    border-top: 1px solid rgba(225, 29, 72, 0.38);
+    color: #be123c;
+  }
+</style>
+
 </head>
 <body class="community-backdrop flex flex-col h-[100dvh] w-screen overflow-hidden selection:bg-slate-700 selection:text-white antialiased">
 
@@ -757,16 +823,18 @@
         </div>
       </header>
 
-      <!-- --- popup menu titik tiga melayang di lapisan tertinggi menimpa bar pesan disematkan --- -->
+      <!-- popup menu titik tiga melayang di lapisan tertinggi menimpa bar pesan disematkan -->
       <div id="roomMoreMenuPopup" onclick="event.stopPropagation()" class="hidden popup-enter fixed right-3 sm:right-5 top-16 w-60 rounded-2xl bg-[#070b14] border border-slate-700/95 shadow-[0_22px_58px_rgba(0,0,0,0.98)] p-1.5 space-y-0.5 z-[80] text-xs">
         <button type="button" onclick="closeRoomMoreMenu(); openInChatSearchBar();" class="w-full text-left px-3 py-2.5 rounded-xl bg-[#070b14] hover:bg-slate-900 text-slate-200 hover:text-white font-semibold flex items-center gap-2.5 transition-colors">
           <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           <span>Cari Pesan</span>
         </button>
+
         <button type="button" onclick="closeRoomMoreMenu(); window.XuCoreMusic?.open();" class="w-full text-left px-3 py-2.5 rounded-xl bg-[#070b14] hover:bg-slate-900 text-slate-200 hover:text-white font-semibold flex items-center gap-2.5 transition-colors">
           <svg class="w-4 h-4 accent-text shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
           <span>Music Player</span>
         </button>
+
         <button id="roomMenuPinnedBtn" type="button" onclick="closeRoomMoreMenu(); openPinnedMessagesModal();" class="w-full text-left px-3 py-2.5 rounded-xl bg-[#070b14] hover:bg-slate-900 text-slate-200 hover:text-white font-semibold flex items-center gap-2.5 transition-colors">
           <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 17v5"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
           <span>Pesan Disematkan</span>
@@ -784,7 +852,15 @@
 
         <div id="roomMenuAdminDivider" class="hidden my-1 border-t border-slate-800"></div>
 
-        <button id="roomMenuClearGlobalBtn" type="button" onclick="closeRoomMoreMenu(); openClearChatConfirmModal('global');" class="hidden w-full text-left px-3 py-2.5 rounded-xl bg-[#180910] hover:bg-rose-950/70 text-rose-300 font-bold flex items-center gap-2.5 transition-colors">
+        <!-- tombol khusus developer untuk membuka panel blokir member komunitas -->
+        <button id="openCommunityBlockManagerBtn" type="button" onclick="openCommunityBlockManagerModal()" class="hidden w-full text-left px-3 py-2.5 rounded-xl bg-[#180910] hover:bg-rose-950/70 text-rose-300 font-bold items-center gap-2.5 transition-colors">
+          <svg class="w-4 h-4 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 11-12.728 12.728 9 9 0 0112.728-12.728zM6.343 6.343l11.314 11.314" />
+          </svg>
+          <span>Kelola Blokir Member</span>
+        </button>
+
+        <button id="roomMenuClearGlobalBtn" type="button" onclick="closeRoomMoreMenu(); openClearChatConfirmModal('global');" class="hidden w-full text-left px-3 py-2.5 rounded-xl bg-[#180910] hover:bg-rose-950/70 text-rose-300 font-bold items-center gap-2.5 transition-colors">
           <svg class="w-4 h-4 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"/></svg>
           <span>Hapus Semua Chat (Admin)</span>
         </button>
@@ -877,7 +953,7 @@
           </button>
         </div>
 
-        <form onsubmit="submitActiveRoomMessageForm(event)" class="relative chat-glass-bar rounded-full border border-slate-800/90 px-2 py-1.5 flex items-center gap-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.5)]">
+        <form id="chatRoomComposerBar" onsubmit="submitActiveRoomMessageForm(event)" class="relative chat-glass-bar rounded-full border border-slate-800/90 px-2 py-1.5 flex items-center gap-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.5)]">
           <button id="roomAttachBtn" type="button" onclick="toggleChatAttachMenu(event)" title="Lampiran Foto, Video & Stiker" aria-label="Lampiran" class="w-9 h-9 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-[var(--accent-main)] flex items-center justify-center shrink-0 transition-all active:scale-90">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
           </button>
@@ -907,6 +983,14 @@
           </button>
         </form>
       </footer>
+
+      <!-- banner blokir merah penuh gaya whatsapp pengganti seluruh form input chat -->
+      <div id="communityBlockedBanner" role="alert" class="hidden w-full items-center justify-center gap-2 px-4 pt-3.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] text-center select-none shrink-0 z-30">
+        <svg class="w-4 h-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 11-12.728 12.728 9 9 0 0112.728-12.728zM6.343 6.343l11.314 11.314" />
+        </svg>
+        <span class="text-xs sm:text-sm font-semibold tracking-wide">You are blocked from chat</span>
+      </div>
 
       <!-- panel docked emoji dan stiker yang dapat digeser naik ke tinggi maksimal gaya whatsapp -->
       <div id="stickerBottomSheet" class="hidden shrink-0 w-full rounded-t-2xl bg-[#0b101d] border-t border-slate-800/90 px-3 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] flex-col gap-2 overflow-hidden z-30">
@@ -1361,6 +1445,34 @@
   <!-- muat modul inti dan pemutar musik berurutan setelah socket.io secara non-blocking -->
   <script src="/app-core.js" defer></script>
   <script src="/music-player.js" defer></script>
+
+  <!-- modal manajemen blokir dan buka blokir member xu core community khusus developer -->
+  <div id="communityBlockManagerModal" onclick="if (event.target === this) closeCommunityBlockManagerModal()" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4">
+    <div class="popup-enter w-full max-w-md rounded-2xl bg-[#0c111d]/98 border border-slate-800 shadow-[0_24px_64px_rgba(0,0,0,0.88)] overflow-hidden flex flex-col max-h-[84vh] text-xs">
+      <div class="px-4 py-3.5 border-b border-slate-800/90 flex items-center justify-between gap-3 bg-slate-950/75 shrink-0">
+        <div class="min-w-0">
+          <h3 class="font-heading-modern text-sm sm:text-base font-extrabold text-white truncate">Kelola Blokir Community</h3>
+          <p class="text-[10px] font-mono-code text-slate-400 mt-0.5">blokir atau buka blokir akses kirim pesan member</p>
+        </div>
+        <button type="button" onclick="closeCommunityBlockManagerModal()" aria-label="Tutup Modal Blokir" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0">✕</button>
+      </div>
+
+      <div class="p-3.5 border-b border-slate-800/80 space-y-2.5 shrink-0 bg-slate-950/40">
+        <input id="communityBlockSearchInput" type="text" oninput="renderCommunityBlockManagerList()" placeholder="Cari nama atau ID member..." class="w-full bg-slate-950 border border-slate-800 focus:border-rose-500/60 rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none" />
+        <div class="flex items-center justify-between gap-2 font-mono-code text-[10px]">
+          <div class="flex items-center gap-1.5">
+            <button id="communityBlockFilterAllBtn" type="button" onclick="setCommunityBlockFilterMode('all')" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-white font-semibold transition-colors">Semua</button>
+            <button id="communityBlockFilterBlockedBtn" type="button" onclick="setCommunityBlockFilterMode('blocked')" class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 hover:text-slate-200 font-semibold transition-colors">Diblokir</button>
+          </div>
+          <span id="communityBlockCountBadge" class="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold">0 diblokir</span>
+        </div>
+      </div>
+
+      <div id="communityBlockManagerList" class="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-2">
+        <div class="rounded-xl bg-slate-950/70 border border-dashed border-slate-800 p-5 text-center text-[11px] font-mono-code text-slate-500">memuat daftar member komunitas...</div>
+      </div>
+    </div>
+  </div>
 
   <!-- --- kontrol ganti tema monokrom hitam / putih sinkron dengan dashboard & splash --- -->
   <script>

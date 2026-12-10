@@ -6994,13 +6994,23 @@ function toggleStickerBottomSheet() {
   }
 }
 
-// mengirim pesan teks aktif beserta tipe eksplisit dan membuka ulang tombol kirim
+// mengirim pesan teks aktif beserta penjaga blokir komunitas dan tipe eksplisit
 function submitActiveRoomMessageForm(event) {
   if (event) event.preventDefault();
   const inputEl = getEl('communityMessageInput');
   const messageText = String(inputEl?.value || '').trim();
   if (!messageText) {
     syncChatSendActionButton();
+    return;
+  }
+
+  if (activeChatRoomType === 'community' && isCurrentUserCommunityBlocked && !isCurrentUserAdmin) {
+    if (inputEl) {
+      inputEl.value = '';
+      inputEl.blur();
+    }
+    syncCommunityBlockedComposerUI();
+    showCyberToast('Komunitas', 'You are blocked from chat', 'danger');
     return;
   }
 
@@ -7771,7 +7781,7 @@ function toggleMembersDrawer(forceOpen) {
   }
 }
 
-// merender daftar anggota komunitas dengan lencana segi-enam bersih tanpa titik
+// merender daftar anggota komunitas dengan tombol blokir atau buka blokir khusus developer
 function renderCommunityMembersDrawer() {
   const listEl = getEl('membersDrawerListContainer');
   const totalBadge = getEl('membersDrawerTotalLabel');
@@ -7813,6 +7823,18 @@ function renderCommunityMembersDrawer() {
       ? '<span class="role-hex-badge role-hex-developer mt-1">DEVELOPER</span>'
       : '<span class="role-hex-badge role-hex-member mt-1">MEMBER</span>';
 
+    const memberUid = String(member.userId || '').trim();
+    const isBlocked = Boolean(memberUid && communityBlockedUserIdsSet.has(memberUid));
+    const canModerate = Boolean(isCurrentUserAdmin && !isDev && memberUid && memberUid !== currentGoogleUserId);
+    const blockedTagHtml = canModerate && isBlocked
+      ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/35 text-rose-300 font-mono-code text-[8px] font-bold">DIBLOKIR</span>'
+      : '';
+    const devBlockBtnHtml = canModerate
+      ? (isBlocked
+        ? `<button type="button" data-uid="${escapeHtmlString(memberUid)}" onclick="toggleCommunityMemberBlock(this.dataset.uid, false, this)" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-mono-code text-[9px] font-bold transition-all active:scale-95 shrink-0">Buka</button>`
+        : `<button type="button" data-uid="${escapeHtmlString(memberUid)}" onclick="toggleCommunityMemberBlock(this.dataset.uid, true, this)" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 font-mono-code text-[9px] font-bold transition-all active:scale-95 shrink-0">Blokir</button>`)
+      : '';
+
     return `
       <div class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-900/60 hover:bg-slate-900 border border-slate-800/80 transition-colors">
         <div class="relative shrink-0">
@@ -7820,10 +7842,14 @@ function renderCommunityMembersDrawer() {
           <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#080d18] ${member.isOnline ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : 'bg-slate-600'}"></span>
         </div>
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-bold text-white truncate">${escapeHtmlString(displayName)}</p>
+          <div class="flex items-center gap-1.5 min-w-0">
+            <p class="text-xs font-bold text-white truncate">${escapeHtmlString(displayName)}</p>
+            ${blockedTagHtml}
+          </div>
           ${handleText}
           <div>${roleBadgeHtml}</div>
         </div>
+        ${devBlockBtnHtml}
       </div>
     `;
   }).join('');
@@ -8673,7 +8699,7 @@ function backToChatHomeView() {
   renderChatHomeView();
 }
 
-// membuka ruang chat aktif dengan pembersihan dom bersih dan pelindung scroll awal
+// membuka ruang chat aktif dengan shimmer official dan sinkronisasi status blokir komunitas
 function openUnifiedChatRoom(roomType, targetId = '') {
   isInitializingRoomScroll = true;
   isLoadingOlderHistory = false;
@@ -8724,13 +8750,15 @@ function openUnifiedChatRoom(roomType, targetId = '') {
   getEl('roomMembersDrawerBtn')?.classList.toggle('hidden', !isCommunity);
   getEl('roomAttachBtn')?.classList.remove('hidden');
   getEl('roomStickerShortcutBtn')?.classList.remove('hidden');
+  syncCommunityBlockedComposerUI();
 
   if (isCommunity) {
+    socketClient.emit('community:block:check');
     avatarEl?.classList.add('hidden');
     if (titleEl) titleEl.textContent = 'Xu Core Community';
     if (badgeEl) {
       badgeEl.textContent = 'Official';
-      badgeEl.className = 'inline-flex items-center px-1.5 py-0.5 rounded-full accent-soft-bg border accent-border accent-text font-mono-code text-[9px] font-bold uppercase shrink-0';
+      badgeEl.className = 'xu-badge-shimmer inline-flex items-center px-1.5 py-0.5 rounded-full accent-soft-bg border accent-border accent-text font-mono-code text-[9px] font-bold uppercase shrink-0';
     }
     const onlineCount = communityMembersCache.filter((member) => member.isOnline).length;
     if (subEl) subEl.innerHTML = `<span id="communityMembersCountLabel">${communityMembersCache.length} anggota</span> • <span id="communityOnlineCountLabel" class="text-emerald-400">${onlineCount} online</span>`;
@@ -9681,6 +9709,166 @@ function renderCommunityMessagesTimeline(shouldScrollBottom = true, forceRender 
   if (shouldScrollBottom) {
     requestAnimationFrame(() => forceScrollChatToBottomInstant());
   }
+}
+
+// state global status blokir xu core community untuk user dan kontrol khusus developer
+let isCurrentUserCommunityBlocked = false;
+let communityBlockedUserIdsSet = new Set();
+let communityBlockFilterMode = 'all';
+
+// menyembunyikan seluruh footer form input chat dan menampilkan banner merah gaya whatsapp saat diblokir
+function syncCommunityBlockedComposerUI() {
+  const isInCommunity = activeChatRoomType === 'community';
+  const shouldShowBlockedBanner = isInCommunity && isCurrentUserCommunityBlocked && !isCurrentUserAdmin;
+
+  const inputFooterEl = getEl('chatRoomInputFooter');
+  const blockedBannerEl = getEl('communityBlockedBanner');
+  const inputEl = getEl('communityMessageInput');
+  const replyPreviewEl = getEl('communityReplyPreviewBar');
+
+  if (typeof syncRoomMoreMenuOptions === 'function') {
+    syncRoomMoreMenuOptions();
+  }
+
+  if (inputFooterEl) {
+    inputFooterEl.classList.toggle('hidden', shouldShowBlockedBanner);
+  }
+
+  if (inputEl) {
+    inputEl.disabled = shouldShowBlockedBanner;
+    if (shouldShowBlockedBanner) {
+      inputEl.value = '';
+      inputEl.blur();
+    }
+  }
+
+  if (shouldShowBlockedBanner) {
+    if (typeof closeChatAttachMenu === 'function') closeChatAttachMenu();
+    if (typeof closeStickerBottomSheet === 'function') closeStickerBottomSheet();
+    if (typeof clearCommunityReplyTarget === 'function') clearCommunityReplyTarget();
+    if (replyPreviewEl) replyPreviewEl.classList.add('hidden');
+  }
+
+  if (blockedBannerEl) {
+    blockedBannerEl.classList.toggle('hidden', !shouldShowBlockedBanner);
+    blockedBannerEl.classList.toggle('flex', shouldShowBlockedBanner);
+  }
+}
+
+// membuka modal manajemen blokir member xu core community khusus akun developer
+function openCommunityBlockManagerModal() {
+  if (!isCurrentUserAdmin) return;
+  if (typeof closeRoomMoreMenu === 'function') closeRoomMoreMenu();
+  socketClient.emit('community:block:check');
+  renderCommunityBlockManagerList();
+  toggleModalVisibility('communityBlockManagerModal', true);
+}
+
+// menutup modal manajemen blokir member xu core community
+function closeCommunityBlockManagerModal() {
+  toggleModalVisibility('communityBlockManagerModal', false);
+}
+
+// mengubah tab filter tampilan daftar member di modal blokir komunitas
+function setCommunityBlockFilterMode(mode) {
+  communityBlockFilterMode = mode === 'blocked' ? 'blocked' : 'all';
+  const allBtn = getEl('communityBlockFilterAllBtn');
+  const blockedBtn = getEl('communityBlockFilterBlockedBtn');
+
+  if (allBtn) {
+    allBtn.className = communityBlockFilterMode === 'all'
+      ? 'px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-white font-semibold transition-colors'
+      : 'px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 hover:text-slate-200 font-semibold transition-colors';
+  }
+  if (blockedBtn) {
+    blockedBtn.className = communityBlockFilterMode === 'blocked'
+      ? 'px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 font-semibold transition-colors'
+      : 'px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 hover:text-slate-200 font-semibold transition-colors';
+  }
+
+  renderCommunityBlockManagerList();
+}
+
+// merender daftar member komunitas beserta tombol blokir atau buka blokir khusus developer
+function renderCommunityBlockManagerList() {
+  const listEl = getEl('communityBlockManagerList');
+  const badgeEl = getEl('communityBlockCountBadge');
+  if (!listEl || !isCurrentUserAdmin) return;
+
+  if (badgeEl) {
+    badgeEl.textContent = `${communityBlockedUserIdsSet.size} diblokir`;
+  }
+
+  const query = String(getEl('communityBlockSearchInput')?.value || '').trim().toLowerCase();
+  const membersList = Array.isArray(communityMembersCache) ? communityMembersCache : [];
+
+  const filteredMembers = membersList.filter((member) => {
+    if (!member || !member.userId) return false;
+    const roleLabel = String(member.role || '').toUpperCase();
+    if (member.isAdmin || roleLabel === 'DEVELOPER' || roleLabel === 'ADMIN' || member.userId === currentGoogleUserId) {
+      return false;
+    }
+
+    const isBlocked = communityBlockedUserIdsSet.has(member.userId);
+    if (communityBlockFilterMode === 'blocked' && !isBlocked) return false;
+
+    if (!query) return true;
+    const hay = `${member.displayName || ''} ${member.name || ''} ${member.handle || ''} ${member.userId || ''}`.toLowerCase();
+    return hay.includes(query);
+  });
+
+  if (filteredMembers.length === 0) {
+    listEl.innerHTML = '<div class="rounded-xl bg-slate-950/70 border border-dashed border-slate-800 p-5 text-center text-[11px] font-mono-code text-slate-500">tidak ada member yang cocok</div>';
+    return;
+  }
+
+  listEl.innerHTML = filteredMembers.map((member) => {
+    const uid = String(member.userId || '');
+    const displayName = String(member.displayName || member.name || 'Member');
+    const avatarUrl = member.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=0f172a&color=38bdf8`;
+    const isBlocked = communityBlockedUserIdsSet.has(uid);
+    const safeUid = escapeHtmlString(uid);
+    const safeName = escapeHtmlString(displayName);
+    const safeAvatar = escapeHtmlString(avatarUrl);
+
+    const statusBadgeHtml = isBlocked
+      ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/35 text-rose-300 font-mono-code text-[9px] font-bold">DIBLOKIR</span>'
+      : '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono-code text-[9px] font-semibold">AKTIF</span>';
+
+    const actionBtnHtml = isBlocked
+      ? `<button type="button" data-uid="${safeUid}" onclick="toggleCommunityMemberBlock(this.dataset.uid, false, this)" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-mono-code text-[10px] font-bold transition-all active:scale-95 shrink-0">Buka Blokir</button>`
+      : `<button type="button" data-uid="${safeUid}" onclick="toggleCommunityMemberBlock(this.dataset.uid, true, this)" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 font-mono-code text-[10px] font-bold transition-all active:scale-95 shrink-0">Blokir</button>`;
+
+    return `
+      <div class="rounded-xl bg-slate-950/75 border border-slate-800/90 p-2.5 flex items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="${safeAvatar}" alt="${safeName}" class="w-8 h-8 rounded-full object-cover border border-slate-700 shrink-0" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <p class="text-xs font-bold text-white truncate">${safeName}</p>
+              ${statusBadgeHtml}
+            </div>
+            <p class="text-[10px] font-mono-code text-slate-500 truncate">${safeUid}</p>
+          </div>
+        </div>
+        ${actionBtnHtml}
+      </div>
+    `;
+  }).join('');
+}
+
+// mengirim perintah blokir atau buka blokir member xu core community khusus developer
+function toggleCommunityMemberBlock(targetUserId, shouldBlock, triggerBtn = null) {
+  const cleanUid = String(targetUserId || '').trim();
+  if (!cleanUid || !isCurrentUserAdmin) return;
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = '...';
+  }
+  socketClient.emit('community:member:block', {
+    targetUserId: cleanUid,
+    block: Boolean(shouldBlock)
+  });
 }
 
 // cache buffer audio terdekode agar durasi asli terbaca akurat tanpa bug webm chrome
@@ -10782,15 +10970,22 @@ let dmHasMoreHistory = false;
 let isLoadingOlderHistory = false;
 let userCommunityClearedAt = 0;
 
+// menyinkronkan opsi menu titik tiga termasuk tombol kelola blokir khusus developer
 function syncRoomMoreMenuOptions() {
   const isCommunity = activeChatRoomType === 'community';
   const showGlobalAdmin = isCommunity && isCurrentUserAdmin;
+  const blockManagerBtn = getEl('openCommunityBlockManagerBtn');
 
   getEl('roomMenuPinnedBtn')?.classList.toggle('hidden', !isCommunity);
   getEl('roomMenuMembersBtn')?.classList.toggle('hidden', !isCommunity);
   getEl('roomMenuClearSelfBtn')?.classList.toggle('hidden', !isCommunity);
   getEl('roomMenuAdminDivider')?.classList.toggle('hidden', !showGlobalAdmin);
   getEl('roomMenuClearGlobalBtn')?.classList.toggle('hidden', !showGlobalAdmin);
+
+  if (blockManagerBtn) {
+    blockManagerBtn.classList.toggle('hidden', !showGlobalAdmin);
+    blockManagerBtn.classList.toggle('flex', showGlobalAdmin);
+  }
 }
 
 // buka atau tutup menu titik tiga dan posisikan tepat di bawah tombol di lapisan teratas
@@ -11203,15 +11398,55 @@ socketClient.on('inbox:reply:result', (res) => {
   }
 });
 
+// menerima pembaruan status blokir komunitas secara real-time dari server
+socketClient.on('community:block:status', (payload = {}) => {
+  if (typeof payload?.isAdmin === 'boolean') {
+    isCurrentUserAdmin = payload.isAdmin;
+  }
+  isCurrentUserCommunityBlocked = !isCurrentUserAdmin && Boolean(payload?.isBlocked);
+  if (Array.isArray(payload?.blockedUserIds)) {
+    communityBlockedUserIdsSet = new Set(payload.blockedUserIds);
+  }
+  syncCommunityBlockedComposerUI();
+  renderCommunityMembersDrawer();
+  if (isCurrentUserAdmin) {
+    renderCommunityBlockManagerList();
+  }
+});
+
+// menerima hasil aksi blokir atau buka blokir dari panel developer
+socketClient.on('community:member:block:result', (res = {}) => {
+  if (!res.isSuccess) {
+    renderCommunityBlockManagerList();
+    renderCommunityMembersDrawer();
+    showCyberToast('Aksi Gagal', res.errorMessage || 'Gagal memperbarui status blokir.', 'danger');
+    return;
+  }
+
+  if (Array.isArray(res.blockedUserIds)) {
+    communityBlockedUserIdsSet = new Set(res.blockedUserIds);
+  }
+  renderCommunityBlockManagerList();
+  renderCommunityMembersDrawer();
+  showCyberToast(
+    res.isBlocked ? 'Member Diblokir' : 'Blokir Dibuka',
+    res.isBlocked
+      ? 'Member tidak lagi dapat mengirim pesan di Xu Core Community.'
+      : 'Member kini dapat mengirim pesan kembali di Xu Core Community.',
+    res.isBlocked ? 'info' : 'success'
+  );
+});
+
 // sinkronkan ulang komunitas saat reconnect dengan throttle agar tidak ganda
 socketClient.on('connect', () => {
   if (activePageName === 'chat' || getEl('communityMessagesContainer')) {
     emitCommunityInitThrottled(false);
     socketClient.emit('inbox:list');
   }
+  socketClient.emit('community:block:check');
 });
 
-// inisialisasi beranda chat dari server dengan mempertahankan cache 24 jam wa inbox
+// inisialisasi beranda chat dari server termasuk status blokir komunitas dan daftar blokir developer
 socketClient.on('community:ready', async (payload) => {
   if (!payload) return;
 
@@ -11229,6 +11464,11 @@ socketClient.on('community:ready', async (payload) => {
   }
 
   isCurrentUserAdmin = Boolean(payload.isAdmin);
+  isCurrentUserCommunityBlocked = !isCurrentUserAdmin && Boolean(payload.isCommunityBlocked);
+  if (Array.isArray(payload.blockedUserIds)) {
+    communityBlockedUserIdsSet = new Set(payload.blockedUserIds);
+  }
+
   if (payload.profile) {
     currentGoogleUserId = incomingUid || currentGoogleUserId;
     currentUserEmail = payload.profile.email || currentUserEmail;
@@ -11260,7 +11500,11 @@ socketClient.on('community:ready', async (payload) => {
 
   persistChatLocalCaches();
   syncRoomMoreMenuOptions();
+  syncCommunityBlockedComposerUI();
   renderCommunityMembersDrawer();
+  if (isCurrentUserAdmin) {
+    renderCommunityBlockManagerList();
+  }
 
   const isFirstServerReveal = !hasChatHomeServerReady;
   if (isFirstServerReveal) {
