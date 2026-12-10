@@ -12041,7 +12041,7 @@ async function copyInspectorErrorLogs() {
     }
     showCyberToast('Berhasil Disalin', 'Seluruh log error inspector telah disalin.', 'success');
   } catch {
-    showCyberToast('Gagal Menyalin', 'Akses clipboard ditolak oleh browser.', 'error');
+    showCyberToast('Gagal Menyalin', 'Akses clipboard ditolak oleh browser.', 'danger');
   }
 }
 
@@ -12056,9 +12056,14 @@ function syncInspectorCopyButtonVisibility() {
   const logText = (viewportEl?.innerText || viewportEl?.textContent || '').trim().toLowerCase();
   const hasActiveError =
     badgeText.includes('error') ||
-    (logText.length > 0 && !logText.includes('tidak ada error') && !logText.includes('no error') && !logText.includes('bersih'));
+    (logText.length > 0 &&
+      !logText.includes('tidak ada error') &&
+      !logText.includes('belum ada error') &&
+      !logText.includes('no error') &&
+      !logText.includes('bersih'));
 
   copyBtn.classList.toggle('hidden', !hasActiveError);
+  copyBtn.classList.toggle('inline-flex', hasActiveError);
 }
 
 // memantau perubahan status dan log inspector secara otomatis
