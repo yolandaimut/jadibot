@@ -68,7 +68,7 @@ import Extra from '../system/extra.js';
 import defaultSerialize from '../system/serialize.js';
 import socketRegistry from '../system/socket.js';
 import Queue from '../system/queque.js';
-import { deleteSessionConfig, setSessionConfig } from '../system/mapping.js';
+import { deleteSessionConfig, setRuntimeErrorReporter, setSessionConfig } from '../system/mapping.js';
 import xuMessageHandler from '../handler.js';
 
 const incomingMessageQueue = new Queue({ maxQueueSize: 20, itemTimeoutMs: 45000 });
@@ -1565,8 +1565,12 @@ async function processSubscriptionExpiryReminders(io, nowMs) {
   }
 }
 
-// menjalankan worker jadwal pesan, auto-reset limit harian, notifikasi h-3/h-1, dan auto-backup zip
+// menjalankan worker jadwal pesan, pengingat masa aktif, auto-backup, dan mengaktifkan pelapor error website
 export function startMessageSchedulerWorker(io, coreModules = {}) {
+  setRuntimeErrorReporter((sourceLabel, errorObj) => {
+    emitAdminRuntimeError(io, sourceLabel, errorObj);
+  });
+
   if (schedulerWorkerInterval) return;
 
   schedulerWorkerInterval = setInterval(async () => {
@@ -1655,8 +1659,8 @@ export function startMessageSchedulerWorker(io, coreModules = {}) {
         lastAutoBackupCheckMs = nowMs;
         await runScheduledAutoBackupToAdmin(io, false);
       }
-    } catch (schedulerErr) {
-      emitAdminRuntimeError(io, 'session-manager.js (scheduler)', schedulerErr);
+    } catch (err) {
+      emitAdminRuntimeError(io, 'session-manager.js (scheduler)', err);
     }
   }, 15000);
 
@@ -1705,7 +1709,7 @@ export function syncBotSettingsToGlobalDb(botJid, settingsObject) {
     botName: settingsObject.botName || CONFIG.platformName,
     botname: settingsObject.botName || CONFIG.platformName,
     packname: settingsObject.packname || CONFIG.platformName,
-    author: settingsObject.author || 'Surya Core',
+    author: settingsObject.author || 'Xu Core',
     header: settingsObject.menuConfig?.header || CONFIG.header,
     footer: settingsObject.menuConfig?.footer || CONFIG.footer,
     thumbnailUrl: settingsObject.menuConfig?.thumbnailUrl || '',
@@ -2566,7 +2570,7 @@ export async function startWhatsAppSession(
       }
     });
 
-    // router pesan masuk terantre per sesi+chat dengan circuit breaker, detects, antidelete, dan handler xu_bot
+    // router pesan masuk terantre dengan circuit breaker, pelacakan error website, detects, dan antidelete
     client.ev.on('messages.upsert', async ({ messages, type }) => {
       if (type !== 'notify' && type !== 'append') return;
 
@@ -2621,7 +2625,10 @@ export async function startWhatsAppSession(
             emitLog(
               googleUserId,
               'WARN',
-              `[CIRCUIT BREAKER] Lonjakan trafik ekstrem di ${rawChatBucket.split('@')[0]}. Pesan ditahan ${breakerCheck.remainingSec} detik.`
+              formatMsg(GLOBAL_MESSAGES.logs.circuitBreakerChatFlood, {
+                target: rawChatBucket.split('@')[0],
+                remainingSec: breakerCheck.remainingSec
+              })
             );
           }
           continue;
@@ -2793,19 +2800,27 @@ export async function startWhatsAppSession(
 
               if (resolvedIdentity.isGroup && typeof coreModules.metadata === 'function') {
                 if (!global.db?.metadata?.[remoteJid]) {
-                  await coreModules.metadata(client, remoteJid, false).catch(() => {});
+                  await coreModules.metadata(client, remoteJid, false).catch((metaErr) => {
+                    emitAdminRuntimeError(io, 'system/metadata.js', metaErr);
+                  });
                 } else {
-                  coreModules.metadata(client, remoteJid, false).catch(() => {});
+                  coreModules.metadata(client, remoteJid, false).catch((metaErr) => {
+                    emitAdminRuntimeError(io, 'system/metadata.js', metaErr);
+                  });
                 }
               }
 
               if (typeof coreModules.database === 'function') {
-                coreModules.database(client, queuedMessage, {
-                  senderJid: resolvedIdentity.senderPn || resolvedIdentity.senderJid,
-                  chatJid: remoteJid,
-                  ownerUserId: googleUserId,
-                  defaultLimit: currentDatabase.settings?.limitConfig?.defaultLimit ?? 15
-                });
+                try {
+                  coreModules.database(client, queuedMessage, {
+                    senderJid: resolvedIdentity.senderPn || resolvedIdentity.senderJid,
+                    chatJid: remoteJid,
+                    ownerUserId: googleUserId,
+                    defaultLimit: currentDatabase.settings?.limitConfig?.defaultLimit ?? 15
+                  });
+                } catch (dbErr) {
+                  emitAdminRuntimeError(io, 'system/database.js', dbErr);
+                }
               }
 
               const isRevokeMsg = queuedMessage.message?.protocolMessage?.type === 0;
@@ -2815,10 +2830,14 @@ export async function startWhatsAppSession(
                   ? await Promise.resolve(coreModules.store.loadMessage(deletedKey?.id)).catch(() => null)
                   : null;
                 if (originalMsg) {
-                  if (typeof coreModules.antidelete === 'function') {
-                    await coreModules.antidelete(client, queuedMessage, originalMsg);
-                  } else if (resolvedIdentity.isGroup && global.db?.groups?.[remoteJid]?.antidelete && !originalMsg.key?.fromMe) {
-                    await client.sendMessage(remoteJid, { forward: originalMsg }, { quoted: originalMsg }).catch(() => {});
+                  try {
+                    if (typeof coreModules.antidelete === 'function') {
+                      await coreModules.antidelete(client, queuedMessage, originalMsg);
+                    } else if (resolvedIdentity.isGroup && global.db?.groups?.[remoteJid]?.antidelete && !originalMsg.key?.fromMe) {
+                      await client.sendMessage(remoteJid, { forward: originalMsg }, { quoted: originalMsg }).catch(() => {});
+                    }
+                  } catch (antiDelErr) {
+                    emitAdminRuntimeError(io, 'system/antidelete.js', antiDelErr);
                   }
                 }
                 return;
@@ -2968,7 +2987,8 @@ export async function startWhatsAppSession(
                   executeDynamicPluginsFn: executeDynamicPlugins,
                   coreModules,
                   io,
-                  emitLog
+                  emitLog,
+                  onRuntimeError: (sourceLabel, err) => emitAdminRuntimeError(io, sourceLabel, err)
                 });
 
                 const sentCountAfterPlugins = Number(readBotDatabase(googleUserId).totalMessagesSent || 0);
@@ -3022,9 +3042,9 @@ export async function startWhatsAppSession(
                   }
                 }
               }
-            } catch (upsertErr) {
-              console.error('[MESSAGES UPSERT ERROR]', upsertErr?.message || upsertErr);
-              emitAdminRuntimeError(io, 'session-manager.js (messages.upsert)', upsertErr);
+            } catch (err) {
+              console.error('[MESSAGES UPSERT ERROR]', err?.message || err);
+              emitAdminRuntimeError(io, 'session-manager.js (messages.upsert)', err);
             }
           },
           350,

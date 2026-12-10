@@ -14,6 +14,7 @@ import {
   schedulePluginsVaultSync,
   syncPluginsToVaultImmediate
 } from './supabase-vault.js';
+import { reportRuntimeError } from '../system/mapping.js';
 
 const executeFileAsync = promisify(execFile);
 const pluginModuleCache = new Map();
@@ -457,7 +458,7 @@ export function deletePluginFile(googleUserId, rawFileName, emitLog) {
   return true;
 }
 
-// menjalankan plugin dinamis dengan isolasi limit, premium reseller, dan ban per bot
+// menjalankan plugin dinamis xu bot dengan isolasi limit, ban per bot, dan pelaporan error ke website
 export async function executeDynamicPlugins({
   googleUserId,
   m,
@@ -467,187 +468,186 @@ export async function executeDynamicPlugins({
   io,
   emitLog
 }) {
-  const relativePluginFiles = scanPluginFilesRecursive(PLUGINS_ROOT_DIR);
-  const disabledSet = readDisabledPluginsSet();
-  const incomingCommand = String(m.command || '').toLowerCase();
+  try {
+    const relativePluginFiles = scanPluginFilesRecursive(PLUGINS_ROOT_DIR);
+    const disabledSet = readDisabledPluginsSet();
+    const incomingCommand = String(m.command || '').toLowerCase();
 
-  const users = global.db?.users?.[m.sender] || null;
-  const groups = (m.isGc || m.isGroup) ? global.db?.groups?.[m.chat] || null : null;
+    const users = global.db?.users?.[m.sender] || null;
+    const groups = (m.isGc || m.isGroup) ? global.db?.groups?.[m.chat] || null : null;
 
-  const scopedUserStatus = users?.status_per_bot?.[googleUserId] || null;
-  const xuBannedGroups = Array.isArray(botDatabase?.settings?.bannedGroups)
-    ? botDatabase.settings.bannedGroups
-    : [];
-  const isUserBanned = scopedUserStatus ? Boolean(scopedUserStatus.banned) : Boolean(users?.banned);
-  const isGroupBanned = Boolean((m.isGc || m.isGroup) && xuBannedGroups.includes(m.chat));
-  const isUserPremiumReseller = scopedUserStatus ? Boolean(scopedUserStatus.premium) : Boolean(users?.premium);
+    const scopedUserStatus = users?.status_per_bot?.[googleUserId] || null;
+    const xuBannedGroups = Array.isArray(botDatabase?.settings?.bannedGroups)
+      ? botDatabase.settings.bannedGroups
+      : [];
+    const isUserBanned = scopedUserStatus ? Boolean(scopedUserStatus.banned) : Boolean(users?.banned);
+    const isGroupBanned = Boolean((m.isGc || m.isGroup) && xuBannedGroups.includes(m.chat));
+    const isUserPremiumReseller = scopedUserStatus ? Boolean(scopedUserStatus.premium) : Boolean(users?.premium);
 
-  if (isUserBanned && !m.isOwner && !m.fromMe) return;
-  if (isGroupBanned && !m.isOwner && !m.fromMe) return;
+    if (isUserBanned && !m.isOwner && !m.fromMe) return;
+    if (isGroupBanned && !m.isOwner && !m.fromMe) return;
 
-  const dbSettings = botDatabase?.settings || {};
-  const customMessages = dbSettings.customMessages || {};
-  const defaultUserLimit = Number(dbSettings.limitConfig?.defaultLimit ?? 25);
-  const disabledBotCategories = new Set(
-    (Array.isArray(dbSettings.disabledCategories) ? dbSettings.disabledCategories : [])
-      .map((cat) => String(cat).toLowerCase())
-  );
+    const dbSettings = botDatabase?.settings || {};
+    const customMessages = dbSettings.customMessages || {};
+    const defaultUserLimit = Number(dbSettings.limitConfig?.defaultLimit ?? 25);
+    const disabledBotCategories = new Set(
+      (Array.isArray(dbSettings.disabledCategories) ? dbSettings.disabledCategories : [])
+        .map((cat) => String(cat).toLowerCase())
+    );
 
-  const setting = {
-    ...(m.setting || {}),
-    botName: dbSettings.botName || m.setting?.botName || CONFIG.platformName,
-    packname: dbSettings.packname || m.setting?.packname || CONFIG.platformName,
-    author: dbSettings.author || m.setting?.author || 'Surya Core',
-    isNoPrefix: dbSettings.isNoPrefix ?? m.setting?.isNoPrefix ?? true,
-    allowedPc: dbSettings.allowedPc ?? m.setting?.allowedPc ?? true,
-    toxic: Array.isArray(dbSettings.toxic) && dbSettings.toxic.length > 0
-      ? dbSettings.toxic
-      : (m.setting?.toxic || [])
-  };
+    const setting = {
+      ...(m.setting || {}),
+      botName: dbSettings.botName || m.setting?.botName || CONFIG.platformName,
+      packname: dbSettings.packname || m.setting?.packname || CONFIG.platformName,
+      author: dbSettings.author || m.setting?.author || 'Surya Core',
+      isNoPrefix: dbSettings.isNoPrefix ?? m.setting?.isNoPrefix ?? true,
+      allowedPc: dbSettings.allowedPc ?? m.setting?.allowedPc ?? true,
+      toxic: Array.isArray(dbSettings.toxic) && dbSettings.toxic.length > 0
+        ? dbSettings.toxic
+        : (m.setting?.toxic || [])
+    };
 
-  const { date, time } =
-    typeof coreModules.functions?.getCurrentTimeInZone === 'function'
-      ? coreModules.functions.getCurrentTimeInZone('Asia/Jakarta')
-      : { date: '', time: '' };
+    const { date, time } =
+      typeof coreModules.functions?.getCurrentTimeInZone === 'function'
+        ? coreModules.functions.getCurrentTimeInZone('Asia/Jakarta')
+        : { date: '', time: '' };
 
-  const senderName = users?.name || m.pushname || 'User';
-  const botName = setting.botName || CONFIG.platformName;
-  const packname = (setting.packname || botName)
-    .replaceAll('+date', date)
-    .replaceAll('+time', time)
-    .replaceAll('+name', senderName);
-  const author = (setting.author || 'Surya Core')
-    .replaceAll('+date', date)
-    .replaceAll('+time', time)
-    .replaceAll('+name', senderName);
+    const senderName = users?.name || m.pushname || 'User';
+    const botName = setting.botName || CONFIG.platformName;
+    const packname = (setting.packname || botName)
+      .replaceAll('+date', date)
+      .replaceAll('+time', time)
+      .replaceAll('+name', senderName);
+    const author = (setting.author || 'Surya Core')
+      .replaceAll('+date', date)
+      .replaceAll('+time', time)
+      .replaceAll('+name', senderName);
 
-  const executionContext = {
-    cfg: {
-      ...(coreModules.mapping?.cfg || CONFIG),
-      botName,
-      header: dbSettings.menuConfig?.header || setting.header || CONFIG.header,
-      footer: dbSettings.menuConfig?.footer || setting.footer || CONFIG.footer,
-      isNoPrefix: setting.isNoPrefix,
-      allowedPc: setting.allowedPc,
-      mess: {
-        ...CONFIG.mess,
-        ...customMessages
-      }
-    },
-    func: coreModules.functions,
-    extra: coreModules.extra,
-    utils: coreModules.utils,
-    store: coreModules.store,
-    socket: coreModules.socket,
-    multidb: coreModules.multidb,
-    packname,
-    author,
-    users,
-    groups,
-    setting,
-    date,
-    time,
-    quoted: m.quoted || m,
-    botDatabase,
-    googleUserId,
-    isFromMe: m.fromMe,
-    replyMessage: m.reply
-  };
+    const executionContext = {
+      cfg: {
+        ...(coreModules.mapping?.cfg || CONFIG),
+        botName,
+        header: dbSettings.menuConfig?.header || setting.header || CONFIG.header,
+        footer: dbSettings.menuConfig?.footer || setting.footer || CONFIG.footer,
+        isNoPrefix: setting.isNoPrefix,
+        allowedPc: setting.allowedPc,
+        mess: {
+          ...CONFIG.mess,
+          ...customMessages
+        }
+      },
+      func: coreModules.functions,
+      extra: coreModules.extra,
+      utils: coreModules.utils,
+      store: coreModules.store,
+      socket: coreModules.socket,
+      multidb: coreModules.multidb,
+      packname,
+      author,
+      users,
+      groups,
+      setting,
+      date,
+      time,
+      quoted: m.quoted || m,
+      botDatabase,
+      googleUserId,
+      isFromMe: m.fromMe,
+      replyMessage: m.reply
+    };
 
-  for (const relativeFilePath of relativePluginFiles) {
-    if (disabledSet.has(relativeFilePath)) continue;
+    for (const relativeFilePath of relativePluginFiles) {
+      if (disabledSet.has(relativeFilePath)) continue;
 
-    try {
-      const plugin = await loadPluginModuleWithHotReload(relativeFilePath, false);
-      const pluginObj = plugin?.default;
-      if (!pluginObj || typeof pluginObj !== 'object') continue;
+      try {
+        const plugin = await loadPluginModuleWithHotReload(relativeFilePath, false);
+        const pluginObj = plugin?.default;
+        if (!pluginObj || typeof pluginObj !== 'object') continue;
 
-      const pathParts = relativeFilePath.split('/');
-      const folderCat = pathParts.length > 1 ? pathParts[0] : 'general';
-      const pluginCategory = String(pluginObj.type || folderCat).toLowerCase();
+        const pathParts = relativeFilePath.split('/');
+        const folderCat = pathParts.length > 1 ? pathParts[0] : 'general';
+        const pluginCategory = String(pluginObj.type || folderCat).toLowerCase();
 
-      if (disabledBotCategories.has(pluginCategory)) continue;
+        if (disabledBotCategories.has(pluginCategory)) continue;
 
-      if (typeof pluginObj.before === 'function') {
-        const shouldStop = await pluginObj.before(m, client, executionContext);
-        if (shouldStop === true) break;
-      }
-
-      if (pluginObj.cmd && incomingCommand) {
-        const commandsArray = (Array.isArray(pluginObj.cmd) ? pluginObj.cmd : [pluginObj.cmd])
-          .map((item) => String(item).toLowerCase());
-        const aliasArray = Array.isArray(pluginObj.alias)
-          ? pluginObj.alias.map((item) => String(item).toLowerCase())
-          : [];
-
-        if (!commandsArray.includes(incomingCommand) && !aliasArray.includes(incomingCommand)) {
-          continue;
+        if (typeof pluginObj.before === 'function') {
+          const shouldStop = await pluginObj.before(m, client, executionContext);
+          if (shouldStop === true) break;
         }
 
-        if (
-          pluginObj.restrict &&
-          m.text &&
-          Array.isArray(setting.toxic) &&
-          setting.toxic.length > 0 &&
-          !m.isOwner &&
-          !m.isPrem &&
-          !isUserPremiumReseller &&
-          !m.fromMe
-        ) {
-          const escapeFn = coreModules.functions?.escapeRegExp || ((s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-          const toxicPattern = new RegExp(
-            `\\b(${setting.toxic.map((w) => escapeFn(w)).join('|')})\\b`,
-            'i'
-          );
-          if (toxicPattern.test(m.text)) {
-            await m.reply('✗ Teks mengandung kata yang dilarang.');
-            continue;
-          }
-        }
+        if (pluginObj.cmd && incomingCommand) {
+          const commandsArray = (Array.isArray(pluginObj.cmd) ? pluginObj.cmd : [pluginObj.cmd])
+            .map((item) => String(item).toLowerCase());
+          const aliasArray = Array.isArray(pluginObj.alias)
+            ? pluginObj.alias.map((item) => String(item).toLowerCase())
+            : [];
 
-        const isPremiumReseller = Boolean(m.isPrem || isUserPremiumReseller);
-        if (pluginObj.limit && users && !m.isOwner && !m.isDevs && !isPremiumReseller && !m.isVIP && !m.fromMe) {
-          const limitCost = typeof pluginObj.limit === 'number' ? pluginObj.limit : 1;
-          const activeLimit = scopedUserStatus
-            ? Number(scopedUserStatus.limit ?? defaultUserLimit)
-            : Number(users.limit ?? defaultUserLimit);
-
-          if (activeLimit < limitCost) {
-            await m.reply(customMessages.limit || '✗ Limit kamu habis! Tunggu reset harian atau upgrade premium.');
+          if (!commandsArray.includes(incomingCommand) && !aliasArray.includes(incomingCommand)) {
             continue;
           }
 
-          if (scopedUserStatus) {
-            scopedUserStatus.limit = activeLimit - limitCost;
-            scopedUserStatus.updatedAt = Date.now();
-          } else {
-            users.limit = activeLimit - limitCost;
+          if (
+            pluginObj.restrict &&
+            m.text &&
+            Array.isArray(setting.toxic) &&
+            setting.toxic.length > 0 &&
+            !m.isOwner &&
+            !m.isPrem &&
+            !isUserPremiumReseller &&
+            !m.fromMe
+          ) {
+            const escapeFn = coreModules.functions?.escapeRegExp || ((s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+            const toxicPattern = new RegExp(
+              `\\b(${setting.toxic.map((w) => escapeFn(w)).join('|')})\\b`,
+              'i'
+            );
+            if (toxicPattern.test(m.text)) {
+              await m.reply('✗ Teks mengandung kata yang dilarang.');
+              continue;
+            }
           }
-        }
 
-        if (typeof coreModules.functions?.addcommand === 'function') {
-          coreModules.functions.addcommand(incomingCommand);
-        }
+          const isPremiumReseller = Boolean(m.isPrem || isUserPremiumReseller);
+          if (pluginObj.limit && users && !m.isOwner && !m.isDevs && !isPremiumReseller && !m.isVIP && !m.fromMe) {
+            const limitCost = typeof pluginObj.limit === 'number' ? pluginObj.limit : 1;
+            const activeLimit = scopedUserStatus
+              ? Number(scopedUserStatus.limit ?? defaultUserLimit)
+              : Number(users.limit ?? defaultUserLimit);
 
-        await pluginObj.run(m, client, executionContext);
+            if (activeLimit < limitCost) {
+              await m.reply(customMessages.limit || '✗ Limit kamu habis! Tunggu reset harian atau upgrade premium.');
+              continue;
+            }
+
+            if (scopedUserStatus) {
+              scopedUserStatus.limit = activeLimit - limitCost;
+              scopedUserStatus.updatedAt = Date.now();
+            } else {
+              users.limit = activeLimit - limitCost;
+            }
+          }
+
+          if (typeof coreModules.functions?.addcommand === 'function') {
+            coreModules.functions.addcommand(incomingCommand);
+          }
+
+          await pluginObj.run(m, client, executionContext);
+        }
+      } catch (runtimeError) {
+        const fullPluginPath = path.join(PLUGINS_ROOT_DIR, relativeFilePath);
+        const parsedDetails = extractErrorLineDetails(runtimeError.stack || runtimeError.message, fullPluginPath);
+
+        emitLog(
+          googleUserId,
+          'ERROR',
+          `Runtime Error di [${relativeFilePath}]${parsedDetails.lineNumber ? ` baris ${parsedDetails.lineNumber}` : ''}: ${runtimeError.message}`
+        );
+
+        reportRuntimeError(`plugins/${relativeFilePath}`, runtimeError);
       }
-    } catch (runtimeError) {
-      const fullPluginPath = path.join(PLUGINS_ROOT_DIR, relativeFilePath);
-      const parsedDetails = extractErrorLineDetails(runtimeError.stack || runtimeError.message, fullPluginPath);
-
-      emitLog(
-        googleUserId,
-        'ERROR',
-        `Runtime Error di [${relativeFilePath}]${parsedDetails.lineNumber ? ` baris ${parsedDetails.lineNumber}` : ''}: ${runtimeError.message}`
-      );
-
-      io.to(`user_${googleUserId}`).emit('plugin:error', {
-        fileName: relativeFilePath,
-        errorType: runtimeError.name || 'RuntimeError',
-        lineNumber: parsedDetails.lineNumber,
-        errorMessage: parsedDetails.cleanedErrorText
-      });
     }
+  } catch (fatalPluginErr) {
+    reportRuntimeError('core/plugin-manager.js', fatalPluginErr);
   }
 }
 
