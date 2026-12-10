@@ -98,8 +98,8 @@ function resolveEffectiveMessages(botDatabase, effectiveCfg) {
     restrict: cfgMess.restrict,
     notverified: cfgMess.notverified,
     block: {
-      system: cfgMess.block?.system
-      owner: cfgMess.block?.owner
+      system: cfgMess.block?.system,
+      owner: cfgMess.block?.owner,
     }
   };
 }
