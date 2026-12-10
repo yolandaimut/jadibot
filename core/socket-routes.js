@@ -1,1 +1,4256 @@
-import e from"express";import t from"fs";import s from"os";import r from"path";import{Readable as o}from"stream";import{GOOGLE_CLIENT_ID as a,MAIN_DATABASE_FILE_PATH as i,PLUGINS_ROOT_DIR as n,PUBLIC_ROOT_DIR as c,SESSIONS_VOLUME_ROOT as u,WEB_PUSH_VAPID as m}from"./config.js";import{GLOBAL_MESSAGES as d,formatMsg as l}from"./messages.js";import{clearSessionCookie as p,createSignedSessionToken as g,getSessionUserFromCookieHeader as y,loginLocalEmailAccount as b,registerLocalEmailAccount as h,setSessionCookie as f,verifyGoogleCredentialToken as S}from"./auth.js";import{addGlobalAnnouncement as w,addPinnedCommunityMessage as v,appendCommunityChatMessage as j,appendDmMessage as M,appendPublicChatMessage as C,appendUserStickerUrls as A,appendWebhookDeliveryLog as x,calculateDirectorySizeBytes as I,changeLocalAccountPassword as N,clearAllGlobalAnnouncements as U,clearCommunityMessagesGlobal as k,clearPublicChatMessages as T,clearWebhookDeliveryLogs as _,createAutoWelcomeIfFirstVisit as E,createFeatureSuggestion as D,createPasswordResetOtp as R,createVoucher as O,deleteCommunityMessageAuthorized as B,deleteDmMessageAuthorized as F,deleteDmRoomForUser as L,deleteGlobalAnnouncementById as P,deletePublicChatMessage as $,deleteUserAccountPermanently as q,deleteVoucher as G,enqueuePendingMediaDeletion as H,exportUserBotConfig as W,extendUserSubscriptionAtomic as J,findAuthAccountByEmail as K,findUserByApiKey as z,flushDatabaseToVaultImmediate as V,formatBytesReadable as X,generateUserApiKey as Y,getAllUsersGlobalMonitorSnapshot as Z,getCommunityMembersList as Q,getCommunityMessagesPage as ee,getDmMessagesPage as te,getGlobalAnnouncement as se,getGlobalAnnouncements as re,getOrSyncUserProfile as oe,getPinnedCommunityMessages as ae,getPublicChatMessages as ie,getUserCommunityClearedAt as ne,getUserDmRoomsList as ce,getUserHiddenWaChats as ue,getUserPinnedHomeChats as me,getUserStickerUrls as de,hideWaChatForUser as le,importUserBotConfig as pe,isPlatformAdminUser as ge,listFeatureSuggestions as ye,listVouchers as be,markCommunityMessagesViewed as he,markDmRoomRead as fe,popExpiredUnreferencedMediaUrls as Se,readBotDatabase as we,recordApiKeyUsage as ve,redeemVoucherForUser as je,removePinnedCommunityMessage as Me,removeUserStickerByUrl as Ce,removeUserStickerUrl as Ae,reviewFeatureSuggestion as xe,revokeUserApiKey as Ie,setUserCommunityClearedAt as Ne,toggleCommunityMessageReaction as Ue,toggleUserPinnedHomeChat as ke,updateUserProfileAtomic as Te,updateVoucher as _e,verifyAndResetPasswordWithOtp as Ee,writeBotDatabaseAtomic as De}from"./database.js";import{deletePluginFile as Re,getAvailablePluginsList as Oe,getFeatureCatalogList as Be,scanPluginFilesRecursive as Fe,togglePluginEnabledState as Le,validateAndSavePlugin as Pe}from"./plugin-manager.js";import{activeBotSessions as $e,advanceTrafficVelocityBucket as qe,broadcastToBotGroups as Ge,clearUserSessionPreKeys as He,computeNextJakartaDailyTimestamp as We,destroyBotSession as Je,emitAdminGlobalSessionsSnapshot as Ke,emitAdminRuntimeError as ze,emitTerminalLog as Ve,emitUserStatsSnapshot as Xe,getLiveInboxSnapshot as Ye,getRealtimeTrafficSnapshot as Ze,isBotSubscriptionExpired as Qe,markLiveInboxChatRead as et,recordLiveInboxMessage as tt,recordRealtimeActivityHit as st,resetAllUsersLimit as rt,resolveTargetWhatsappJid as ot,restartWhatsAppSession as at,sendDirectWhatsAppMessage as it,sendSystemOtpWhatsAppMessage as nt,startMessageSchedulerWorker as ct,startWhatsAppSession as ut,syncBotSettingsToGlobalDb as mt,syncSessionStateToSocket as dt,updateBotWhatsappProfile as lt}from"./session-manager.js";import{PACKAGE_CATALOG as pt,cancelQrisOrder as gt,createQrisOrder as yt,getQrisOrderStatus as bt,handleTakoWebhookPayload as ht,listUserQrisOrders as ft}from"./qris-checkout.js";import{deleteMediaFromSupabaseStorage as St,resolveLocalUploadFilePath as wt,uploadMediaToSupabaseStorage as vt}from"./supabase-storage.js";import{runScheduledBackupNow as jt}from"./auto-backup.js";import{extractMusicVideoId as Mt,getMusicAlbumOrPlaylist as Ct,getMusicArtistProfile as At,getMusicLyrics as xt,getMusicSuggestions as It,invalidateMusicStreamCache as Nt,resolveMusicAudioStream as Ut,searchMusicCatalog as kt,translateMusicLines as Tt,translateMusicText as _t}from"./music-service.js";import{getVaultSyncStatus as Et,syncAllVaultDataNow as Dt}from"./supabase-vault.js";import{ensurePrivateBotGlobalDb as Rt}from"./private-bot-adapter.js";import{broadcastWebPushToAll as Ot,removeUserPushSubscription as Bt,saveUserPushSubscription as Ft,sendWebPushToUser as Lt}from"./web-push.js";import{askUnifiedAI as Pt}from"./neosoft.js";let $t=null,qt=null,Gt=null,Ht=null,Wt=0,Jt=0,Kt=0;const zt=new Set;let Vt=!1;async function Xt(e,t,s=null,r=!0){return e&&(e.emit("announcements:update",t),e.emit("announcement:update",se())),r&&s&&s.text?Ot({title:l(d.push.announcementTitle,{title:s.title||d.push.announcementDefaultTitle}),body:String(s.text).slice(0,180),tag:`ann_${s.id||Date.now()}`,url:"/dashboard"}).catch(()=>({sentCount:0,removedCount:0})):{sentCount:0,removedCount:0}}function Yt(e,t){e&&0!==e.engine.clientsCount&&(e.to("platform_admins").emit("traffic:velocity",t),e.except("platform_admins").emit("traffic:velocity",{...t,topEndpoints:[]}))}function Zt(e){if(!e||0===e.engine.clientsCount)return;const t=Date.now();t-Kt<400||(Kt=t,Yt(e,Ze()))}function Qt(){const e=s.cpus();let t=0,r=0;for(const s of e)t+=s.times.idle,r+=s.times.user+s.times.nice+s.times.sys+s.times.idle+s.times.irq;return{idle:t,total:r}}let es=null,ts=!1;function ss(e,t="",s={}){return!!String(t||"").endsWith("@lid")||!(!e||!s[`${e}@lid`])||!(!(e&&e.length>=14)||e.startsWith("62"))}function rs(e,t,s=25){const r=Boolean(e?.status_per_bot&&"object"==typeof e.status_per_bot),o=r?e.status_per_bot[t]:null;return o&&"object"==typeof o?{limit:Number(o.limit??s),premium:Boolean(o.premium),banned:Boolean(o.banned)}:!r&&e&&"object"==typeof e?{limit:Number(e.limit??s),premium:Boolean(e.premium),banned:Boolean(e.banned)}:{limit:s,premium:!1,banned:!1}}function os(e,t,s=25){global.db=global.db||{},global.db.users=global.db.users||{};const r=global.db.users[e]||{name:e.split("@")[0]},o=rs(r,t,s);return r.status_per_bot&&"object"==typeof r.status_per_bot||(r.status_per_bot={}),r.status_per_bot[t]||(r.status_per_bot[t]={limit:o.limit,premium:o.premium,banned:o.banned,updatedAt:Date.now()}),global.db.users[e]=r,r}async function as(e,{forceGroupRefresh:t=!1,botType:s=""}={}){const r=we(e),o=global.db?.users||{},a=global.db?.metadata||{},i=r.settings?.limitConfig?.defaultLimit??25,n=$e.get(e),c="private_bot"===s||"xu_bot"===s?s:n?.botType||r.botType||"xu_bot",u=new Set("private_bot"===c?Array.isArray(r.privateSettings?.bannedGroups)?r.privateSettings.bannedGroups:[]:Array.isArray(r.settings?.bannedGroups)?r.settings.bannedGroups:[]),m="CONNECTED"===n?.status?n.socketInstance:null,d=String(m?.user?.jid||n?.botJid||(n?.profile?.number?`${n.profile.number}@s.whatsapp.net`:"")||(r.phoneNumber?`${r.phoneNumber}@s.whatsapp.net`:"")).trim(),l=d.split("@")[0].split(":")[0].replace(/\D/g,""),p=String(m?.user?.lid||"").split("@")[0].split(":")[0].replace(/\D/g,""),g=new Set((r.uniqueUsers||[]).map(e=>String(e||"").split("@")[0].split(":")[0].replace(/\D/g,"")).filter(Boolean)),y=new Map;for(const[t,s]of Object.entries(o)){if(!/(@s\.whatsapp\.net|@lid)$/i.test(t))continue;const r=t.split("@")[0].split(":")[0].replace(/\D/g,"");if(!r)continue;const a=Boolean(s?.status_per_bot?.[e]);if(!g.has(r)&&!a)continue;const n=ss(r,t,o),c=n?`${r}@lid`:`${r}@s.whatsapp.net`,u=rs(s,e,i);y.set(r,{jid:c,rawJid:t,number:r,name:s?.name||r,limit:u.limit,premium:u.premium,banned:u.banned,status_per_bot:{[e]:u},isLid:n})}for(const t of g){if(y.has(t))continue;const s=ss(t,"",o),r=s?`${t}@lid`:`${t}@s.whatsapp.net`,a=o[r]||o[`${t}@s.whatsapp.net`]||o[`${t}@lid`]||{},n=rs(a,e,i);y.set(t,{jid:r,rawJid:r,number:t,name:a?.name||t,limit:n.limit,premium:n.premium,banned:n.banned,status_per_bot:{[e]:n},isLid:s})}const b=new Map;let h=null;if(m&&"function"==typeof m.groupFetchAllParticipating){const e=Date.now();if(!t&&n.participatingGroupsCache&&e-Number(n.participatingGroupsFetchedAt||0)<2e4)h=n.participatingGroupsCache;else try{h=await m.groupFetchAllParticipating(),n.participatingGroupsCache=h||{},n.participatingGroupsFetchedAt=e}catch{h=n.participatingGroupsCache||null}}if(h&&"object"==typeof h)for(const[t,s]of Object.entries(h)){if(!t||!t.endsWith("@g.us"))continue;const r=u.has(t),o=Array.isArray(s?.participants)?s.participants:[];global.db=global.db||{},global.db.metadata=global.db.metadata||{},global.db.metadata[t]={...global.db.metadata[t]||{},...s},b.set(t,{jid:t,ownerUserId:e,ownerBotJid:d,botType:c,subject:s?.subject||t.split("@")[0],participantsCount:o.length,banned:r})}else if(l)for(const[t,s]of Object.entries(a)){if(!t.endsWith("@g.us"))continue;const r=Array.isArray(s?.participants)?s.participants:[];if(!r.some(e=>{const t=String(e?.id||e?.jid||e?.phoneNumber||"").split("@")[0].split(":")[0].replace(/\D/g,"");return!!t&&(t===l||p&&t===p)}))continue;const o=u.has(t);b.set(t,{jid:t,ownerUserId:e,ownerBotJid:d,botType:c,subject:s?.subject||t.split("@")[0],participantsCount:r.length,banned:o})}return{ownerUserId:e,activeBotJid:d,botType:c,users:Array.from(y.values()).sort((e,t)=>Number(t.premium)-Number(e.premium)),groups:Array.from(b.values())}}async function is({action:e="",targetUserIds:t=[],durationDays:s=30}={}){const r=String(e||"").trim().toLowerCase();if(!["force_restart","force_logout","clear_prekeys","extend"].includes(r))throw new Error(d.errors.invalidAdminAction);const o=Array.from(new Set((Array.isArray(t)?t:[t]).map(e=>String(e||"").trim().replace(/[^a-zA-Z0-9_-]/g,"")).filter(Boolean)));if(0===o.length)throw new Error(d.errors.targetUserRequired);const a=[];for(const e of o)try{if("force_restart"===r){const t=await at(Gt,Ht||{},e);a.push({userId:e,isSuccess:t,message:t?d.success.restartTriggered:d.success.sessionNotFoundForRestart})}else if("force_logout"===r)await Je(Gt,Ht||{},e,!0,"ADMIN_FORCE_LOGOUT"),a.push({userId:e,isSuccess:!0,message:d.success.sessionForceLoggedOut});else if("clear_prekeys"===r){const t=He(Gt,e);a.push({userId:e,isSuccess:t.isSuccess,deletedCount:t.deletedCount,freedLabel:t.freedLabel})}else if("extend"===r){const t=J(e,s);Xe(Gt,e,t),a.push({userId:e,isSuccess:!0,expiresAt:t.subscription?.expiresAt||0})}}catch(t){a.push({userId:e,isSuccess:!1,errorMessage:t.message})}return"extend"===r&&await V(),Ke(Gt),{action:r,processedCount:a.length,successCount:a.filter(e=>e.isSuccess).length,results:a,monitor:Z($e)}}export function registerHttpRoutes(s){const v="113793372874509761088";function j(e){if(!e)return!1;const t=String(e.email||"").trim().toLowerCase(),s=String(e.googleId||"").trim();return"suryadev2105@gmail.com"===t||s===v}function M(e,t,s){const r=y(e.headers.cookie);return r?(e.sessionUser=r,s()):(t.setHeader("Cache-Control","no-store"),t.redirect(302,"/login"))}function C(e,t,s){const r=y(e.headers.cookie);return r?(e.sessionUser=r,s()):t.status(401).json({isSuccess:!1,errorMessage:d.errors.authRequired})}function x(e,t,s){const r=y(e.headers.cookie);return r?j(r)?(e.adminSessionUser=r,s()):t.status(403).json({isSuccess:!1,errorMessage:d.errors.adminOnly}):t.status(401).json({isSuccess:!1,errorMessage:d.errors.authRequired})}s.use((e,t,s)=>{const r=String(e.path||"/").split("?")[0];/\.(css|js|png|jpg|jpeg|svg|ico|webp|woff2?)$/i.test(r)||r.startsWith("/socket.io")||(st(e.method,r),Zt(Gt)),s()});const I=[{route:"/chat",file:"chat.html"},{route:"/sewabot",file:"sewabot.html"},{route:"/dokumentasi",file:"dokumentasi.html"},{route:"/tutorial",file:"tutorial.html"},{route:"/terms-of-service",file:"terms-of-service.html"},{route:"/privacy-policy",file:"privacy-policy.html"}];for(const e of I)s.get(e.route,M,(t,s)=>(s.setHeader("Cache-Control","no-store"),s.sendFile(r.join(c,e.file))));s.get("/",(e,t)=>{t.setHeader("Cache-Control","no-store");const s=y(e.headers.cookie);return t.redirect(302,s?"/dashboard":"/login")}),s.get(["/login","/login.html"],(e,t)=>(t.setHeader("Cache-Control","no-store"),y(e.headers.cookie)?t.redirect(302,"/dashboard"):t.sendFile(r.join(c,"login.html")))),s.get(["/dashboard","/dashboard.html"],(e,s)=>{s.setHeader("Cache-Control","no-store");const o=y(e.headers.cookie);if(!o)return s.redirect(302,"/login");const a=function(e){const s=r.join(c,"dashboard.html"),o=t.readFileSync(s,"utf-8");if(!j(e))return o;const a=['            <a id="navAdminPanelLink" href="/developer" onclick="toggleUserDropdownMenu()" class="w-full text-left px-3 py-2 flex items-center justify-between text-rose-300 hover:bg-rose-500/10 transition-colors font-semibold">','              <span class="flex items-center gap-2">','                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>',"                <span>Panel Developer</span>","              </span>",'              <span class="role-hex-badge role-hex-developer shrink-0">DEVELOPER</span>',"            </a>"].join("\n");return o.replace(/(<div[^>]*id="userDropdownMenuPopup"[\s\S]*?<div\s+class="py-1">)/,`$1\n${a}`)}(o);return s.status(200).type("html").send(a)}),s.get(["/admin","/admin/","/admin.html"],(e,t)=>(t.setHeader("Cache-Control","no-store"),t.status(404).type("text/plain").send(d.errors.pageNotFound))),s.get(["/developer","/developer/","/developer.html"],(e,s)=>{s.setHeader("Cache-Control","no-store");const o=y(e.headers.cookie);if(!o)return s.redirect(302,"/login");if(!j(o))return s.redirect(302,"/dashboard");const a=r.join(c,"developer.html");return t.existsSync(a)?s.sendFile(a):s.status(404).send(d.errors.pageNotFound)}),s.get("/app-core.js",(e,t)=>{const s=String(e.headers["user-agent"]||"").trim(),o=String(e.headers["sec-fetch-dest"]||"").toLowerCase(),a=String(e.headers["sec-fetch-site"]||"").toLowerCase(),i=String(e.headers.referer||"").toLowerCase(),n=!s||/(axios|curl|wget|node-fetch|undici|got\/|python|requests|httpx|aiohttp|postman|insomnia|httpie|scrapy|okhttp|go-http-client|java\/|libwww|headless|puppeteer|playwright|phantomjs)/i.test(s)||!s.includes("Mozilla/"),u="script"===o&&"same-origin"===a,m=i.includes("/dashboard")||i.includes("/chat"),d=y(e.headers.cookie);return!n&&u&&m&&d?(t.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private"),t.setHeader("Pragma","no-cache"),t.setHeader("Expires","0"),t.sendFile(r.join(c,"app-core.js"))):t.status(403).type("text/plain").send("403 Forbidden")}),s.get("/music-player.js",(e,t)=>{const s=String(e.headers["user-agent"]||"").trim(),o=String(e.headers["sec-fetch-dest"]||"").toLowerCase(),a=String(e.headers["sec-fetch-site"]||"").toLowerCase(),i=String(e.headers.referer||"").toLowerCase(),n=!s||/(axios|curl|wget|node-fetch|undici|got\/|python|requests|httpx|aiohttp|postman|insomnia|httpie|scrapy|okhttp|go-http-client|java\/|libwww|headless|puppeteer|playwright|phantomjs)/i.test(s)||!s.includes("Mozilla/"),u="script"===o&&"same-origin"===a,m=i.includes("/dashboard")||i.includes("/chat"),d=y(e.headers.cookie);return!n&&u&&m&&d?(t.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private"),t.setHeader("Pragma","no-cache"),t.setHeader("Expires","0"),t.sendFile(r.join(c,"music-player.js"))):t.status(403).type("text/plain").send("403 Forbidden")});const k=new Set(["chart.js","tailwind.js","xu-splash.js"]);async function T(e){if(!e?.isSuccess||!e?.newlyPaid)return;await V();const t=e.googleUserId||e.order?.googleUserId;if(t&&Gt){const s=e.userDatabase||we(t);Xe(Gt,t,s),Ke(Gt)}}s.use(e.static(c,{index:!1,setHeaders(e,t){k.has(r.basename(t))&&e.setHeader("Cache-Control","public, max-age=2592000, immutable")}})),s.get("/api/auth/config",(e,t)=>{t.status(200).json({googleClientId:a,volumePath:u,pluginsPath:n})}),s.post("/api/auth/google",async(e,t)=>{try{const s=await S(e.body?.credential);f(e,t,g(s)),t.status(200).json({isAuthenticated:!0,user:s})}catch(e){t.status(401).json({isAuthenticated:!1,errorMessage:e.message})}}),s.post("/api/auth/login",(e,t)=>{try{const s=b({email:e.body?.email,password:e.body?.password});return f(e,t,g(s)),t.status(200).json({isAuthenticated:!0,user:s})}catch(e){return t.status(401).json({isAuthenticated:!1,errorMessage:e.message})}}),s.post("/api/auth/register",async(e,t)=>{try{const s=h({email:e.body?.email,password:e.body?.password});return await V(),f(e,t,g(s)),t.status(201).json({isAuthenticated:!0,user:s})}catch(e){return t.status(400).json({isAuthenticated:!1,errorMessage:e.message})}}),s.get("/api/auth/me",(e,t)=>{const s=y(e.headers.cookie);return s?t.status(200).json({isAuthenticated:!0,isAdmin:j(s),user:s}):t.status(401).json({isAuthenticated:!1})}),s.post("/api/auth/logout",(e,t)=>{p(e,t),t.status(200).json({isLoggedOut:!0})}),s.post("/api/auth/password/change",C,async(e,t)=>{try{const s=N({userId:e.sessionUser.googleId,email:e.sessionUser.email,currentPassword:e.body?.currentPassword,newPassword:e.body?.newPassword});return await V(),t.status(200).json({isSuccess:!0,email:s.email,message:d.success.passwordUpdated})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.post("/api/auth/password/request-otp",async(e,t)=>{try{const s=String(e.body?.email||"").trim().toLowerCase();if(!s)return t.status(400).json({isSuccess:!1,errorMessage:d.errors.emailRequired});const r=K(s);if(!r)return t.status(404).json({isSuccess:!1,errorMessage:d.errors.localEmailNotRegistered});const o=we(r.userId),a=[...Array.isArray(o.settings?.owners)?o.settings.owners:[],o.phoneNumber].map(e=>String(e||"").replace(/\D/g,"")).filter(e=>e.length>=8)[0];if(!a)return t.status(400).json({isSuccess:!1,errorMessage:d.errors.noPhoneForOtp});const i=R({email:s,userId:r.userId,targetPhone:a}),n=await nt(Gt,{preferredUserId:r.userId,targetPhone:i.targetPhone,email:s,otpCode:i.otpCode});if(!n.isSuccess)return t.status(503).json({isSuccess:!1,errorMessage:n.errorMessage});const c=`${a.slice(0,4)}****${a.slice(-3)}`;return t.status(200).json({isSuccess:!0,maskedPhone:c,expiresAt:i.expiresAt,message:l(d.success.otpSent,{maskedPhone:c})})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.post("/api/auth/password/verify-otp",async(e,t)=>{try{const s=Ee({email:e.body?.email,otpCode:e.body?.otpCode,newPassword:e.body?.newPassword});return await V(),t.status(200).json({isSuccess:!0,email:s.email,message:d.success.passwordReset})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.post("/api/v1/gateway/send",async(e,t)=>{try{const s=String(e.headers.authorization||"").trim(),r=s.toLowerCase().startsWith("bearer ")?s.slice(7).trim():"",o=String(e.headers["x-api-key"]||e.headers.apikey||r||"").trim();if(!o)return t.status(401).json({isSuccess:!1,errorMessage:d.errors.apiKeyRequired});const a=z(o);if(!a)return t.status(403).json({isSuccess:!1,errorMessage:d.errors.apiKeyInvalid});if(Qe(a.googleUserId,a.userDatabase))return t.status(402).json({isSuccess:!1,errorMessage:d.errors.subscriptionExpired});const i=e.body?.mediaUrl||e.body?.imageUrl||"",n=e.body?.mediaBase64||e.body?.imageBase64||"",c=String(e.body?.mediaType||(i||n?"image":"text")).trim().toLowerCase(),u=await it(Gt,a.googleUserId,{targetJid:e.body?.targetJid||e.body?.to||e.body?.number,mediaType:c,message:e.body?.message||e.body?.text,caption:e.body?.caption,mediaUrl:i,mediaBase64:n,ptt:Boolean(e.body?.ptt),fileName:e.body?.fileName,mimetype:e.body?.mimetype,location:e.body?.location,contact:e.body?.contact,mentionAll:Boolean(e.body?.mentionAll),sourceRoute:"/api/v1/gateway/send"});if(!u.isSuccess)return t.status(400).json(u);const m=ve(a.googleUserId);return t.status(200).json({isSuccess:!0,targetJid:u.targetJid,messageId:u.messageId,apiKeyStats:m})}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.get("/api/gateway/key",C,(e,t)=>{const s=e.sessionUser.googleId,r=$e.get(s),o=Boolean(r&&"CONNECTED"===r.status&&r.socketInstance),a=we(s);return t.status(200).json({isSuccess:!0,isBotConnected:o,apiKey:o&&a.apiKey||null,apiKeyStats:a.apiKeyStats||{createdAt:0,lastUsedAt:0,totalCalls:0}})}),s.post("/api/gateway/key/generate",C,async(e,t)=>{const s=e.sessionUser.googleId,r=$e.get(s);if(!r||"CONNECTED"!==r.status||!r.socketInstance)return t.status(409).json({isSuccess:!1,errorMessage:d.errors.botOfflineConnectFirst});const o=Y(s);return await V(),t.status(200).json({isSuccess:!0,...o})}),s.delete("/api/gateway/key",C,async(e,t)=>{const s=e.sessionUser.googleId,r=$e.get(s);return r&&"CONNECTED"===r.status&&r.socketInstance?(Ie(s),await V(),t.status(200).json({isSuccess:!0,apiKey:null})):t.status(409).json({isSuccess:!1,errorMessage:d.errors.botOfflineConnectFirst})}),s.post("/api/vouchers/redeem",C,async(e,t)=>{try{const s=je(e.sessionUser.googleId,e.body?.code);return await V(),Xe(Gt,e.sessionUser.googleId,s.userDatabase),Ke(Gt),Gt&&Gt.to("platform_admins").emit("admin:vouchers:data",be()),t.status(200).json({isSuccess:!0,addedDays:s.addedDays,subscription:s.userDatabase.subscription})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.post("/api/session/clear-prekeys",C,(e,t)=>{const s=He(Gt,e.sessionUser.googleId);return s.isSuccess?t.status(200).json(s):t.status(400).json(s)}),s.post("/api/admin/subscription/extend",x,async(e,t)=>{try{const s=String(e.body?.googleUserId||"").trim().replace(/[^a-zA-Z0-9_-]/g,""),r=Number(e.body?.durationDays||0);if(!s)return t.status(400).json({isSuccess:!1,errorMessage:d.errors.invalidTargetGoogleId});if(![7,30,90].includes(r))return t.status(400).json({isSuccess:!1,errorMessage:d.errors.invalidExtendDuration});const o=J(s,r);return await V(),Xe(Gt,s,o),Ke(Gt),t.status(200).json({isSuccess:!0,googleUserId:s,subscription:o.subscription})}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.get("/api/admin/vouchers",x,(e,t)=>t.status(200).json({isSuccess:!0,vouchers:be()})),s.post("/api/admin/vouchers",x,async(e,t)=>{try{const s=O({code:e.body?.code,durationDays:e.body?.durationDays,planName:e.body?.planName,maxUses:e.body?.maxUses,expiresAt:e.body?.expiresAt});await V();const r=be();return Gt&&Gt.to("platform_admins").emit("admin:vouchers:data",r),t.status(201).json({isSuccess:!0,voucher:s,vouchers:r})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.patch("/api/admin/vouchers/:code",x,async(e,t)=>{try{const s=_e(e.params.code,e.body||{});await V();const r=be();return Gt&&Gt.to("platform_admins").emit("admin:vouchers:data",r),t.status(200).json({isSuccess:!0,voucher:s,vouchers:r})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.delete("/api/admin/vouchers/:code",x,async(e,t)=>{if(!G(e.params.code))return t.status(404).json({isSuccess:!1,errorMessage:d.errors.voucherNotFound});await V();const s=be();return Gt&&Gt.to("platform_admins").emit("admin:vouchers:data",s),t.status(200).json({isSuccess:!0,vouchers:s})}),s.post("/api/payment/qris/create",C,async(e,t)=>{try{const s=String(e.body?.packageId||"").trim(),r=await yt(e.sessionUser.googleId,s);return t.status(r.isSuccess?200:r.statusCode||400).json(r)}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.get("/api/payment/qris/status/:orderId",C,async(e,t)=>{try{const s=await bt(e.params.orderId,e.sessionUser.googleId);return s.isSuccess&&s.newlyPaid&&await T(s),t.status(s.isSuccess?200:404).json(s)}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.post("/api/payment/qris/webhook",async(e,t)=>{try{const s=ht({rawBody:e.rawBody,body:e.body,signatureHeader:e.headers["x-tako-signature"]});return s.isSuccess&&s.newlyPaid&&await T(s),t.status(s.statusCode||(s.isSuccess?200:400)).json(s)}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.get("/api/payment/qris/history",C,(e,t)=>{const s=ft(e.sessionUser.googleId);return t.status(200).json(s)}),s.post("/api/payment/qris/cancel/:orderId",C,(e,t)=>{const s=gt(e.params.orderId,e.sessionUser.googleId);return t.status(s.isSuccess?200:400).json(s)}),s.get("/api/payment/qris/packages",C,(e,t)=>t.status(200).json({isSuccess:!0,packages:Object.values(pt)})),s.get("/api/admin/sessions",x,(e,t)=>{const s=Z($e);return t.status(200).json({isSuccess:!0,...s})}),s.post("/api/admin/sessions/action",x,async(e,t)=>{try{const s=await is({action:e.body?.action,targetUserIds:e.body?.userIds||e.body?.userId,durationDays:e.body?.durationDays});return t.status(200).json({isSuccess:!0,...s})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.post("/api/admin/backup/run",x,async(e,t)=>{const s=await jt();return t.status(s.isSuccess?200:500).json(s)}),s.get("/api/admin/vault/status",x,(e,t)=>t.status(200).json({isSuccess:!0,vault:Et()})),s.post("/api/admin/vault/sync",x,async(e,t)=>{try{const e=await Dt("manual");return t.status(200).json(e)}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.get("/api/admin/announcements",x,(e,t)=>t.status(200).json({isSuccess:!0,announcements:re()})),s.post("/api/admin/announcements",x,async(e,t)=>{try{const s=String(e.body?.title||"").trim(),r=String(e.body?.category||"INFO").toUpperCase(),o=String(e.body?.text||"").trim(),a=!1!==e.body?.sendPush;if(!o)return t.status(400).json({isSuccess:!1,errorMessage:d.errors.announcementTextRequired});const i=w({title:s,category:r,text:o}),n=await Xt(Gt,i.list,i.item,a);return t.status(200).json({isSuccess:!0,announcement:i.item,announcements:i.list,pushSentCount:Number(n?.sentCount||0)})}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.post("/api/admin/push/test",x,async(e,t)=>{try{const s=e.adminSessionUser.googleId,r=await Lt(s,{title:d.push.devTestTitle,body:d.push.devTestBody,tag:`dev_push_test_${Date.now()}`,url:"/developer"});return t.status(200).json({isSuccess:!0,...r})}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.get("/api/suggestions/mine",C,(e,t)=>{const s=ye(e.sessionUser.googleId);return t.status(200).json({isSuccess:!0,suggestions:s})}),s.post("/api/suggestions",C,async(e,t)=>{try{const s=e.sessionUser.googleId,r=oe(e.sessionUser,j(e.sessionUser)),o=D({userId:s,userName:r?.displayName||e.sessionUser.fullName||"Member",botType:e.body?.botType,featureName:e.body?.featureName,submissionMode:e.body?.submissionMode,description:e.body?.description,pluginCode:e.body?.pluginCode});return Gt&&Gt.to("platform_admins").emit("suggestions:new",o),Lt(v,{title:l(d.push.newSuggestionTitle,{featureName:o.featureName}),body:l(d.push.newSuggestionBody,{userName:o.userName,botTypeLabel:"private_bot"===o.botType?"Private Bot":"Xu Bot"}),tag:`sug_new_${o.id}`,url:"/developer"}).catch(()=>{}),t.status(201).json({isSuccess:!0,suggestion:o,suggestions:ye(s)})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.get("/api/admin/suggestions",x,(e,t)=>t.status(200).json({isSuccess:!0,suggestions:ye("")})),s.post("/api/admin/suggestions/:id/review",x,async(e,t)=>{try{const s=e.adminSessionUser.givenName||e.adminSessionUser.fullName||"Developer",r=xe(e.params.id,{status:e.body?.status,reason:e.body?.reason,reviewerName:s});await V();const o="APPROVED"===r.status,a=l(o?d.push.suggestionApprovedTitle:d.push.suggestionRejectedTitle,{featureName:r.featureName}),i=r.reviewReason?l(d.push.suggestionReviewNote,{reason:r.reviewReason}):o?d.push.suggestionApprovedDefault:d.push.suggestionRejectedDefault;Gt&&r.userId&&Gt.to(`user_${r.userId}`).emit("suggestion:reviewed",r);const n=await Lt(r.userId,{title:a,body:i.slice(0,180),tag:`sug_rev_${r.id}`,url:"/dashboard"}).catch(()=>({sentCount:0}));return t.status(200).json({isSuccess:!0,suggestion:r,suggestions:ye(""),pushSentCount:Number(n?.sentCount||0)})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.delete("/api/admin/announcements/:id",x,(e,t)=>{try{const s=P(e.params.id);return s?(Xt(Gt,s,null,!1),t.status(200).json({isSuccess:!0,announcements:s})):t.status(404).json({isSuccess:!1,errorMessage:d.errors.announcementNotFound})}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.delete("/api/admin/announcements",x,(e,t)=>{try{const e=U();return Xt(Gt,e,null,!1),t.status(200).json({isSuccess:!0,announcements:e})}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.get("/api/backup/download",async(e,s)=>{s.setHeader("Cache-Control","no-store");const o=y(e.headers.cookie);if(!o)return s.status(401).json({isSuccess:!1,errorMessage:d.errors.backupAuthDenied});if("admin"!=(j(o)?"admin":"user"))return s.status(403).json({isSuccess:!1,errorMessage:d.errors.backupAdminOnly});try{const{zipSync:e}=await(import("fflate")),o={};t.existsSync(i)&&(o["database.json"]=new Uint8Array(t.readFileSync(i)));const a=Fe(n);for(const e of a){const s=r.join(n,e);t.existsSync(s)&&(o[`plugins/${e}`]=new Uint8Array(t.readFileSync(s)))}const c=Buffer.from(e(o,{level:6})),u=(new Date).toISOString().replace(/[:.]/g,"-").slice(0,19);return s.setHeader("Content-Type","application/zip"),s.setHeader("Content-Disposition",`attachment; filename="jadibot-backup-${u}.zip"`),s.status(200).send(c)}catch(e){return s.status(500).json({isSuccess:!1,errorMessage:l(d.errors.backupArchiveFailed,{error:e.message})})}}),s.get("/api/uploads/:folder/:ownerId/:fileName",(e,s)=>{const r=wt(e.params.folder,e.params.ownerId,e.params.fileName);return r&&t.existsSync(r)?(s.setHeader("Cache-Control","public, max-age=31536000, immutable"),s.sendFile(r)):s.status(404).end()}),s.get("/api/profile/me",C,(e,t)=>{try{const s=j(e.sessionUser),r=oe(e.sessionUser,s),o=de(e.sessionUser.googleId);return t.status(200).json({isSuccess:!0,profile:r,stickers:o,isAdmin:s})}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.post("/api/profile/update",C,async(e,t)=>{try{const s=e.sessionUser.googleId,r=String(e.body?.displayName||"").trim(),o=e.body?.handle,a=String(e.body?.avatarBase64||"").trim();if(r&&r.length>20)return t.status(400).json({isSuccess:!1,errorMessage:d.errors.displayNameTooLong});let i;a&&(i=(await vt({folder:"avatars",ownerId:s,dataUrl:a,maxBytes:5242880})).url);const n=Te(s,{displayName:r||void 0,handle:"string"==typeof o?o:void 0,avatarUrl:i}),c=g({...e.sessionUser,fullName:n.displayName,givenName:n.displayName,pictureUrl:n.avatarUrl||e.sessionUser.pictureUrl});return f(e,t,c),Gt&&Gt.emit("community:members:update",Q(zt)),t.status(200).json({isSuccess:!0,profile:n})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.post("/api/account/delete",C,async(e,t)=>{try{const s=e.sessionUser,r=j(s),o=oe(s,r),a=String(s.fullName||s.givenName||"User").trim(),i=String(o?.displayName||a).trim(),n=new Set([`confirm ${a}`,`confirm ${i}`]),c=String(e.body?.verifiedDynamicPhrase||e.body?.confirmationText||"").trim();if(!n.has(c))return t.status(400).json({isSuccess:!1,errorMessage:l(d.errors.deleteConfirmMismatch,{name:i})});const u=s.googleId;return await Je(Gt,Ht||{},u,!0,"ACCOUNT_DELETED"),q(u),await V(),zt.delete(u),p(e,t),Gt&&(Gt.to(`user_${u}`).emit("auth:expired",{errorMessage:d.errors.accountDeletedSession}),Gt.emit("community:members:update",Q(zt))),t.status(200).json({isSuccess:!0,deleted:!0})}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.post("/api/stickers/upload",C,async(e,t)=>{try{const s=Array.isArray(e.body?.stickers)?e.body.stickers:[];if(0===s.length)return t.status(400).json({isSuccess:!1,errorMessage:d.errors.stickerMinOne});const r=e.sessionUser.googleId,o=[];for(const e of s.slice(0,12)){const t=await vt({folder:"stickers",ownerId:r,dataUrl:e,maxBytes:4194304});o.push({url:t.url,createdAt:Date.now()})}const a=A(r,o);return t.status(200).json({isSuccess:!0,addedCount:o.length,stickers:a})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.get("/api/stickers/list",C,(e,t)=>{const s=de(e.sessionUser.googleId);return t.status(200).json({isSuccess:!0,stickers:s})}),s.delete("/api/stickers/:id",C,(e,t)=>{const s=e.sessionUser.googleId,r=de(s).find(t=>t?.id===e.params.id),o=Ae(s,e.params.id);return r?.url&&H([r.url]),t.status(200).json({isSuccess:!0,stickers:o})}),s.post("/api/stickers/favorite",C,(e,t)=>{try{const s=e.sessionUser.googleId,r=String(e.body?.url||"").trim(),o=String(e.body?.action||"add").trim().toLowerCase();if(!/^https?:\/\/.+/i.test(r)&&!r.startsWith("/api/uploads/"))return t.status(400).json({isSuccess:!1,errorMessage:d.errors.invalidStickerUrl});if("remove"===o){const e=Ce(s,r);return H([r]),t.status(200).json({isSuccess:!0,isFavorited:!1,stickers:e})}const a=A(s,[{url:r,createdAt:Date.now()}]);return t.status(200).json({isSuccess:!0,isFavorited:!0,stickers:a})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.post("/api/chat/media/upload",C,async(e,t)=>{try{const s=String(e.body?.mediaType||"image").toLowerCase(),r="video"===s?"video":"audio"===s?"audio":"image",o={video:"chat-videos",audio:"chat-audio",image:"chat-images"},a={video:14680064,audio:8388608,image:6291456},i=await vt({folder:o[r],ownerId:e.sessionUser.googleId,dataUrl:e.body?.dataUrl,maxBytes:a[r]});return t.status(200).json({isSuccess:!0,mediaType:r,url:i.url})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.get("/api/music/search",C,async(e,t)=>{try{const s=await kt(e.query?.query||e.query?.q,e.query?.type||"all");return t.status(200).json({status:!0,result:s})}catch(e){return t.status(400).json({status:!1,message:e.message})}}),s.get("/api/music/suggest",C,async(e,t)=>{try{const s=await It(e.query?.q||e.query?.query);return t.status(200).json({status:!0,suggestions:s})}catch(e){return t.status(500).json({status:!1,message:e.message})}}),s.get("/api/music/album",C,async(e,t)=>{try{const s=await Ct(e.query?.id);return t.status(200).json({status:!0,result:s})}catch(e){return t.status(400).json({status:!1,message:e.message})}}),s.get("/api/music/artist",C,async(e,t)=>{try{const s=await At(e.query?.id);return t.status(200).json({status:!0,result:s})}catch(e){return t.status(400).json({status:!1,message:e.message})}}),s.post("/api/music/play",C,async(e,t)=>{try{const s=String(e.body?.query||e.body?.url||e.body?.id||"").trim();if(!s)return t.status(400).json({status:!1,message:d.errors.musicQueryRequired});const r=await Ut(s);return t.status(200).json({status:!0,result:{videoId:r.videoId,title:r.title||"",source:r.source,mimeType:r.mimeType||"audio/mpeg",sizeBytes:r.sizeBytes||0,streamUrl:`/api/music/stream?id=${encodeURIComponent(r.videoId)}`}})}catch(e){return t.status(503).json({status:!1,message:e.message})}}),s.get("/api/music/stream",C,async(e,t)=>{const s=new AbortController;t.on("close",()=>{t.writableEnded||s.abort()});try{const r=Mt(e.query?.id);if(!r)return t.status(400).end();const a=String(e.headers.range||"").trim(),i=async e=>{const t={Accept:"*/*",...e.requestHeaders||{},...a?{Range:a}:{}};return fetch(e.downloadUrl,{method:"GET",headers:t,redirect:"follow",signal:s.signal})},n=[];let c=null,u=null;for(let e=0;e<3;e+=1){if(s.signal.aborted)return;try{c=await Ut(r,{forceRefresh:e>0,excludeSources:n})}catch{break}try{const e=await i(c),t=String(e.headers.get("content-type")||"").toLowerCase(),s=t.includes("text/html")||t.includes("application/json");if((e.ok||206===e.status)&&e.body&&!s){u=e;break}e.body?.cancel?.().catch(()=>{})}catch(e){if("AbortError"===e?.name||s.signal.aborted)return}n.push(c.source),Nt(r)}if(!u||!u.body)return t.headersSent?void 0:t.status(502).end();const m=u.headers.get("content-type")||c.mimeType||"audio/mpeg",d=u.headers.get("content-length"),l=u.headers.get("content-range");t.status(206===u.status?206:200),t.setHeader("Content-Type",m.includes("octet-stream")?"audio/mpeg":m),t.setHeader("Accept-Ranges","bytes"),t.setHeader("Cache-Control","private, max-age=1800"),d&&t.setHeader("Content-Length",d),l&&t.setHeader("Content-Range",l);const p=o.fromWeb(u.body);return p.on("error",()=>{t.headersSent?t.end():t.status(502).end()}),p.pipe(t)}catch(e){if("AbortError"===e?.name||s.signal.aborted)return;t.headersSent||t.status(500).end()}}),s.get("/api/music/lyrics",C,async(e,t)=>{try{const s="1"===e.query?.transcribe||"true"===e.query?.transcribe,r="1"===e.query?.force||"true"===e.query?.force,o=await xt(e.query?.id,{title:e.query?.title||"",artist:e.query?.artist||"",allowTranscribe:s,forceRefresh:r});return t.status(200).json({status:!0,result:o})}catch(e){return t.status(400).json({status:!1,message:e.message})}}),s.post("/api/music/translate",C,async(e,t)=>{try{const s=String(e.body?.targetLang||"id").trim();if(Array.isArray(e.body?.lines)){const r=await Tt(e.body.lines,s);return t.status(200).json({status:!0,result:{lines:r}})}const r=await _t(e.body?.text||"",s);return t.status(200).json({status:!0,result:{translated:r}})}catch(e){return t.status(500).json({status:!1,message:e.message})}}),s.get("/api/push/public-key",C,(e,t)=>t.status(200).json({isSuccess:!0,publicKey:m.publicKey})),s.post("/api/push/subscribe",C,async(e,t)=>{try{const s=e.sessionUser.googleId,r=Ft(s,e.body?.subscription);return!0===e.body?.sendWelcomePush&&Lt(s,{title:d.push.welcomeTitle,body:d.push.welcomeBody,tag:"xucore_push_ready",url:"/dashboard"}).catch(()=>{}),t.status(200).json({isSuccess:!0,totalDevices:r})}catch(e){return t.status(400).json({isSuccess:!1,errorMessage:e.message})}}),s.post("/api/push/unsubscribe",C,(e,t)=>(Bt(e.sessionUser.googleId,e.body?.endpoint),t.status(200).json({isSuccess:!0}))),s.post("/api/ai/cs",C,async(e,t)=>{try{const s=String(e.body?.prompt||"").trim().slice(0,6e3),r=e.body?.sessionId?String(e.body.sessionId).trim().slice(0,120):null;if(!s)return t.status(400).json({isSuccess:!1,errorMessage:d.errors.csAiPromptRequired});const o=await Pt({prompt:s,sessionId:r});return o?.reply?t.status(200).json({isSuccess:!0,reply:o.reply,sessionId:o.sessionId}):t.status(503).json({isSuccess:!1,errorMessage:d.errors.csAiUnavailable})}catch(e){return t.status(500).json({isSuccess:!1,errorMessage:e.message})}}),s.get("/health",(e,t)=>{t.status(200).json({status:"ok",volumeRoot:u,pluginsRoot:n,uptime:process.uptime()})})}export function registerSocketHandlers(e,r){Gt=e,Ht=r;const o=(t,s,r)=>Ve(e,t,s,r);(function(e){if(function(){if(es)return;const e=async()=>{if(!ts){ts=!0;try{const e=Se(Date.now());if(e.length>0){const t=await St(e);console.log(`[MEDIA GC] Dibersihkan -> Supabase: ${t.deletedSupabase}, Lokal: ${t.deletedLocal}`)}}catch(e){console.error(`[MEDIA GC WARN] ${e.message}`)}finally{ts=!1}}};es=setInterval(e,3e4),es.unref(),setTimeout(e,8e3).unref()}(),!$t){let t=Qt();$t=setInterval(()=>{try{const r=Qt(),o=r.idle-t.idle,a=r.total-t.total;if(t=r,0===e.engine.clientsCount)return;const i=a>0?100*(1-o/a):0,n=Math.max(0,Math.min(100,Math.round(10*i)/10)),c=process.memoryUsage(),m=Math.round(c.rss/1048576*10)/10,d=Math.round(c.heapUsed/1048576*10)/10,l=Math.round(s.totalmem()/1048576),p=Date.now();p-Jt>15e3&&(Wt=I(u),Jt=p),e.emit("cpu-update",{usage:n,cores:s.cpus().length,ramRssMb:m,ramHeapMb:d,ramTotalMb:l,volumeSizeBytes:Wt,volumeSizeLabel:X(Wt),timestamp:p})}catch{}},1e3),$t.unref()}qt||(qt=setInterval(()=>{try{const t=qe();e.engine.clientsCount>0&&Yt(e,t)}catch{}},3e3),qt.unref())})(e),ct(e,r),Vt||(Vt=!0,process.on("unhandledRejection",t=>{ze(e,"Node Process (unhandledRejection)",t)}),process.on("uncaughtExceptionMonitor",t=>{ze(e,"Node Process (uncaughtException)",t)})),e.on("connection",s=>{const a=y(s.handshake.headers.cookie);if(!a)return s.emit("auth:expired",{errorMessage:d.errors.sessionExpired}),void s.disconnect(!0);const i=a.googleId,n=ge(a);s.join(`user_${i}`),n&&s.join("platform_admins"),dt(e,r,s,a);try{oe(a,n),zt.add(i),e.emit("community:members:update",Q(zt))}catch(e){console.error("[COMMUNITY SYNC ERROR]",e.message)}s.on("disconnect",()=>{try{const t=e.sockets.adapter.rooms.get(`user_${i}`);t&&0!==t.size||(zt.delete(i),e.emit("community:members:update",Q(zt)))}catch{}}),s.on("community:init",()=>{try{s.join("community_room");const t=oe(a,n),r=E(t),o=Q(zt),c=ne(i);r&&(s.broadcast.emit("community:message:new",r),e.emit("community:members:update",o));const u=ee({limit:30,minTimestamp:c});s.emit("community:ready",{profile:t,isAdmin:n,messages:u.messages,hasMoreMessages:u.hasMore,communityClearedAt:c,pinnedMessages:ae(c),pinnedHomeChats:me(i),hiddenWaChats:ue(i),members:o,dmRooms:ce(i,zt),waInbox:Ye(i),stickers:de(i)})}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.communityInitFailed})}}),s.on("chat:home:pin:toggle",t=>{try{const s=String(t?.chatKey||"").trim();if(!s)return;const r=ke(i,s);e.to(`user_${i}`).emit("chat:home:pins:update",r)}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.homePinFailed})}}),s.on("chat:home:delete",t=>{try{const s=String(t?.roomType||"").trim().toLowerCase(),r=String(t?.targetId||"").trim();if(!r)return;if("dm"===s){const t=L(i,r);return e.to(`user_${i}`).emit("dm:list:data",ce(i,zt)),void e.to(`user_${i}`).emit("chat:home:pins:update",t.pinnedHomeChats)}if("wa"===s){const t=le(i,r);e.to(`user_${i}`).emit("chat:home:hiddenWa:update",t.hiddenWaChats),e.to(`user_${i}`).emit("chat:home:pins:update",t.pinnedHomeChats)}}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.homeDeleteFailed})}}),s.on("community:history:older",e=>{try{const t=ne(i),r=ee({beforeId:e?.beforeId||"",beforeTimestamp:e?.beforeTimestamp||0,limit:e?.limit||30,minTimestamp:t});s.emit("community:history:older:data",{messages:r.messages,hasMore:r.hasMore})}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.olderHistoryFailed})}}),s.on("community:clear:me",()=>{try{const e=Ne(i,Date.now());s.emit("community:cleared:me",{clearedAt:e})}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.clearSelfChatFailed})}}),s.on("community:clear:global",()=>{if(n)try{const t=oe(a,n),s=k();e.emit("community:cleared:global",{clearedBy:t?.displayName||"Developer",clearedAt:s.clearedAt})}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.clearGlobalFailed})}else s.emit("community:error",{errorMessage:d.errors.clearGlobalAdminOnly})}),s.on("dm:list",()=>{try{s.emit("dm:list:data",ce(i,zt))}catch{}}),s.on("dm:open",e=>{try{const t=String(e?.peerUserId||"").trim();if(!t||t===i)return;fe(i,t);const r=te(i,t,{limit:30});s.emit("dm:messages",{peerUserId:t,messages:r.messages,hasMore:r.hasMore}),s.emit("dm:list:data",ce(i,zt))}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.dmOpenFailed})}}),s.on("dm:history:older",e=>{try{const t=String(e?.peerUserId||"").trim();if(!t||t===i)return;const r=te(i,t,{beforeId:e?.beforeId||"",beforeTimestamp:e?.beforeTimestamp||0,limit:e?.limit||30});s.emit("dm:history:older:data",{peerUserId:t,messages:r.messages,hasMore:r.hasMore})}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.dmOlderFailed})}}),s.on("dm:send",t=>{try{const s=String(t?.peerUserId||"").trim();if(!s||s===i)return;const r=oe(a,n),o=M({fromUserId:i,toUserId:s,senderProfile:r,isAdmin:n,type:t?.type||"text",text:t?.text||"",mediaUrl:t?.mediaUrl||"",posterUrl:t?.posterUrl||"",mediaItems:Array.isArray(t?.mediaItems)?t.mediaItems:[],replyTo:t?.replyTo||null});o?.item&&(e.to(`user_${i}`).emit("dm:message:new",o.item),e.to(`user_${s}`).emit("dm:message:new",o.item),e.to(`user_${i}`).emit("dm:list:data",ce(i,zt)),e.to(`user_${s}`).emit("dm:list:data",ce(s,zt)))}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.dmSendFailed})}}),s.on("dm:delete",t=>{try{const r=String(t?.peerUserId||"").trim(),o=F(i,r,t?.messageId,i,n);if(!o.isSuccess)return void s.emit("community:error",{errorMessage:o.errorMessage});e.to(`user_${i}`).emit("dm:message:deleted",{peerUserId:r,messageId:o.deletedId}),e.to(`user_${r}`).emit("dm:message:deleted",{peerUserId:i,messageId:o.deletedId})}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.dmDeleteFailed})}}),s.on("community:message:send",t=>{try{const s=oe(a,n),r=j({userId:i,name:s?.displayName||a.givenName||"Member",handle:s?.handle||"",avatarUrl:s?.avatarUrl||a.pictureUrl||"",role:s?.role||(n?"DEVELOPER":"MEMBER"),isAdmin:n,type:t?.type||"text",text:t?.text||"",mediaUrl:t?.mediaUrl||"",posterUrl:t?.posterUrl||"",mediaItems:Array.isArray(t?.mediaItems)?t.mediaItems:[],replyTo:t?.replyTo||null});r?.item&&e.emit("community:message:new",r.item),r?.pinsChanged&&e.emit("community:pins:update",r.pinnedMessages)}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.communitySendFailed})}}),s.on("community:message:react",t=>{try{const s=oe(a,n),r=Ue(String(t?.messageId||"").trim(),String(t?.emoji||"").trim(),s);r&&e.emit("community:message:reacted",{messageId:r.id,reactions:r.reactions})}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.reactionUpdateFailed})}}),s.on("community:messages:view",t=>{try{const s=Array.isArray(t?.messageIds)?t.messageIds:[];if(0===s.length)return;const r=he(i,s);r.length>0&&e.emit("community:messages:viewed",r)}catch{}}),s.on("community:message:delete",t=>{try{const r=B(t?.messageId,i,n);if(!r.isSuccess)return void s.emit("community:error",{errorMessage:r.errorMessage});e.emit("community:message:deleted",{messageId:r.deletedId,pinnedMessages:r.pinnedMessages})}catch(e){s.emit("community:error",{errorMessage:e.message||d.errors.messageDeleteFailed})}}),s.on("community:pin:add",t=>{if(n)try{const r=oe(a,n),o=String(t?.messageId||"").trim();if(!o)return void s.emit("community:error",{errorMessage:d.errors.pinMustExistFirst});const i=ie().find(e=>e?.id===o);if(!i)return void s.emit("community:error",{errorMessage:d.errors.pinMessageNotFound});const c=["image","video","sticker","audio","document","announcement","welcome"],u=String(i.type||"").trim().toLowerCase();if(!(c.includes(u)||Boolean(i.mediaUrl)||Boolean(i.isAnnouncement)||Boolean(i.isWelcome)))return void s.emit("community:error",{errorMessage:d.errors.pinNotEligible});const m=v({messageId:o,text:t?.text||"",pinnedBy:r?.displayName||"Developer",mediaType:u,mediaUrl:i.mediaUrl||"",posterUrl:i.posterUrl||""});e.emit("community:pins:update",m)}catch(e){s.emit("community:error",{errorMessage:e.message})}else s.emit("community:error",{errorMessage:d.errors.pinAdminOnly})}),s.on("community:pin:remove",t=>{if(n)try{const s=Me(String(t?.pinId||"").trim());e.emit("community:pins:update",s)}catch(e){s.emit("community:error",{errorMessage:e.message})}else s.emit("community:error",{errorMessage:d.errors.unpinAdminOnly})}),s.on("session:sync",()=>{st("WS","/socket/session-sync"),Zt(e),dt(e,r,s,a)}),s.on("session:connect",async t=>{const s="pairing"===t?.method?"pairing":"qr",o=t?.phoneNumber||"";await ut(e,r,i,s,o,1,!0)}),s.on("session:restart",async()=>{await at(e,r,i)}),s.on("session:logout",async()=>{await Je(e,r,i,!0)}),s.on("session:clear-prekeys",()=>{const t=He(e,i);s.emit("session:clear-prekeys:result",t)}),s.on("settings:toggle",t=>{const s=t?.key;if(!["autoRead","publicMode","isNoPrefix","allowedPc","isAiEnabled","aiGroupAutoReply"].includes(s))return;const r=we(i);r.settings[s]=!r.settings[s],De(i,r);const a=$e.get(i),n=a?.socketInstance?.user?.jid;n&&mt(n,r.settings),Xe(e,i,r),o(i,"INFO",l(d.logs.settingToggled,{key:s,state:r.settings[s]?"AKTIF":"NONAKTIF"}))}),s.on("ai:toggle",t=>{const r=we(i),a="boolean"==typeof t?.enabled?t.enabled:!Boolean(r.settings.isAiEnabled);r.settings.isAiEnabled=a,"boolean"==typeof t?.aiGroupAutoReply&&(r.settings.aiGroupAutoReply=t.aiGroupAutoReply),De(i,r);const n=$e.get(i),c=n?.socketInstance?.user?.jid;c&&mt(c,r.settings),Xe(e,i,r),s.emit("ai:updated",{isSuccess:!0,isAiEnabled:r.settings.isAiEnabled,aiGroupAutoReply:r.settings.aiGroupAutoReply,aiSystemPrompt:r.settings.aiSystemPrompt}),o(i,"INFO",l(d.logs.aiToggled,{state:a?"AKTIF":"NONAKTIF"}))}),s.on("ai:update",t=>{const r=we(i);"boolean"==typeof t?.isAiEnabled&&(r.settings.isAiEnabled=t.isAiEnabled),"boolean"==typeof t?.aiGroupAutoReply&&(r.settings.aiGroupAutoReply=t.aiGroupAutoReply),"string"==typeof t?.aiSystemPrompt&&(r.settings.aiSystemPrompt=t.aiSystemPrompt.trim().slice(0,2e3)),De(i,r);const a=$e.get(i),n=a?.socketInstance?.user?.jid;n&&mt(n,r.settings),Xe(e,i,r),s.emit("ai:updated",{isSuccess:!0,isAiEnabled:r.settings.isAiEnabled,aiGroupAutoReply:r.settings.aiGroupAutoReply,aiSystemPrompt:r.settings.aiSystemPrompt}),o(i,"SUCCESS",d.logs.aiSaved)}),s.on("gateway:key:generate",async()=>{const t=$e.get(i);if(!t||"CONNECTED"!==t.status||!t.socketInstance)return void s.emit("gateway:key:updated",{isSuccess:!1,errorMessage:d.errors.botOfflineConnectFirst});const r=Y(i);await V();const a=we(i);Xe(e,i,a),s.emit("gateway:key:updated",{isSuccess:!0,...r}),o(i,"SUCCESS",d.logs.apiKeyGenerated)}),s.on("gateway:key:revoke",async()=>{const t=$e.get(i);if(!t||"CONNECTED"!==t.status||!t.socketInstance)return void s.emit("gateway:key:updated",{isSuccess:!1,errorMessage:d.errors.botOfflineConnectFirst});Ie(i),await V();const r=we(i);Xe(e,i,r),s.emit("gateway:key:updated",{isSuccess:!0,apiKey:null,apiKeyStats:{createdAt:0,lastUsedAt:0,totalCalls:0}}),o(i,"WARN",d.logs.apiKeyRevoked)}),s.on("voucher:redeem",async t=>{try{const r=je(i,t?.code);await V(),Xe(e,i,r.userDatabase),Ke(e),e.to("platform_admins").emit("admin:vouchers:data",be()),s.emit("voucher:redeem:result",{isSuccess:!0,addedDays:r.addedDays,subscription:r.userDatabase.subscription}),o(i,"SUCCESS",l(d.logs.voucherRedeemed,{code:r.voucher.code,days:r.addedDays}))}catch(e){s.emit("voucher:redeem:result",{isSuccess:!1,errorMessage:e.message})}}),s.on("bot:type:update",async t=>{const a="private_bot"===t?.botType?"private_bot":"xu_bot",n=!1!==t?.autoRestart,c=we(i),u=c.botType||"xu_bot";c.botType=a,De(i,c);const m=$e.get(i),p=m?.socketInstance?.user?.jid;m?.socketInstance&&(m.botType=a,m.socketInstance._xuBotType=a),p&&("private_bot"===a?Rt(p,c):mt(p,c.settings)),Xe(e,i,c);const g=(c.scheduledMessages||[]).filter(e=>("private_bot"===e?.botType?"private_bot":"xu_bot")===a);e.to(`user_${i}`).emit("schedule:list",g);const y=await as(i,{botType:a});e.to(`user_${i}`).emit("manage:data",y),s.emit("bot:type:updated",{isSuccess:!0,botType:a,privateSettings:c.privateSettings,restarted:!1});const b="private_bot"===a?"PRIVATE BOT":"XU BOT";o(i,"INFO",l(d.logs.botTypeChanged,{botTypeLabel:b})),n&&u!==a&&m&&"CONNECTED"===m.status&&await at(e,r,i)}),s.on("settings:update",t=>{const r=we(i),a=$e.get(i),n=a?.socketInstance?.user?.jid,c=t?.privateSettings||t?.privateConfig||null;if(c&&"object"==typeof c){const t=r.privateSettings||{},a=Array.isArray(c.aiExcept)?Array.from(new Set(c.aiExcept.map(e=>{const t=String(e||"").replace(/\D/g,"");return t.length>=6&&t.length<=18?`${t}@s.whatsapp.net`:""}).filter(Boolean))).slice(0,50):Array.isArray(t.aiExcept)?[...t.aiExcept]:[],u={...t,botName:"string"==typeof c.botName&&c.botName.trim()?c.botName.trim().slice(0,60):t.botName||"Surya-AI",packname:"string"==typeof c.packname?c.packname.trim().slice(0,60):t.packname||"XU CORE",author:"string"==typeof c.author?c.author.trim().slice(0,60):t.author||"SuryaDev",prefix:String(c.prefix??t.prefix??"#").trim().slice(0,5)||"#",self:Boolean(c.self??t.self??!1),online:Boolean(c.online??t.online??!0),antidelete:Boolean(c.antidelete??t.antidelete??!1),anticall:Boolean(c.anticall??t.anticall??!1),autoreadsw:Boolean(c.autoreadsw??t.autoreadsw??!1),autoreact:Boolean(c.autoreact??t.autoreact??!1),antivirtex:Boolean(c.antivirtex??t.antivirtex??!1),forward:Boolean(c.forward??t.forward??!1),target:String(c.target??t.target??"").trim().slice(0,80),storename:String(c.storename??t.storename??"XU STORE").trim().slice(0,40),paymentText:String(c.paymentText??t.paymentText??"").trim().slice(0,1200),bannedGroups:Array.isArray(t.bannedGroups)?[...t.bannedGroups]:[],aiEnabled:void 0!==c.aiEnabled?Boolean(c.aiEnabled):Boolean(t.aiEnabled??!0),aiOnlyOffline:void 0!==c.aiOnlyOffline?Boolean(c.aiOnlyOffline):Boolean(t.aiOnlyOffline??!0),aiName:"string"==typeof c.aiName&&c.aiName.trim()?c.aiName.trim().slice(0,40):t.aiName||"Surya",aiOwnerName:"string"==typeof c.aiOwnerName&&c.aiOwnerName.trim()?c.aiOwnerName.trim().slice(0,40):t.aiOwnerName||"Owner",aiPrompt:"string"==typeof c.aiPrompt?c.aiPrompt.trim().slice(0,3e3):String(t.aiPrompt||""),aiExcept:a};return r.privateSettings=u,De(i,r),n&&Rt(n,r),Xe(e,i,r),s.emit("settings:saved",{isSuccess:!0,botType:"private_bot",privateSettings:u}),void o(i,"SUCCESS",d.logs.settingsUpdated)}const u={...r.settings},m="string"==typeof t?.webhookUrl||"string"==typeof t?.webhookSecret,l=Boolean(a&&"CONNECTED"===a.status&&a.socketInstance);if(!m||l){if("string"==typeof t?.botName&&t.botName.trim()&&(u.botName=t.botName.trim().slice(0,60)),"string"==typeof t?.packname&&(u.packname=t.packname.trim().slice(0,60)),"string"==typeof t?.author&&(u.author=t.author.trim().slice(0,60)),"boolean"==typeof t?.isNoPrefix&&(u.isNoPrefix=t.isNoPrefix),"boolean"==typeof t?.allowedPc&&(u.allowedPc=t.allowedPc),"boolean"==typeof t?.isAiEnabled&&(u.isAiEnabled=t.isAiEnabled),"boolean"==typeof t?.aiGroupAutoReply&&(u.aiGroupAutoReply=t.aiGroupAutoReply),"string"==typeof t?.aiSystemPrompt&&(u.aiSystemPrompt=t.aiSystemPrompt.trim().slice(0,2e3)),"string"==typeof t?.webhookUrl&&(u.webhookUrl=t.webhookUrl.trim().slice(0,300)),"string"==typeof t?.webhookSecret&&(u.webhookSecret=t.webhookSecret.trim().slice(0,120)),Array.isArray(t?.toxic)&&(u.toxic=t.toxic.map(e=>String(e).trim().toLowerCase()).filter(Boolean).slice(0,100)),Array.isArray(t?.owners)&&(u.owners=Array.from(new Set(t.owners.map(e=>String(e).replace(/\D/g,"")).filter(e=>e.length>=6&&e.length<=18))).slice(0,20)),Array.isArray(t?.disabledCategories)&&(u.disabledCategories=Array.from(new Set(t.disabledCategories.map(e=>String(e).trim().toLowerCase()).filter(Boolean)))),Array.isArray(t?.autoReplies)&&(u.autoReplies=t.autoReplies.filter(e=>e&&String(e.trigger||"").trim()&&(String(e.response||"").trim()||String(e.mediaUrl||"").trim())).map(e=>{const t=String(e.matchType||"exact").trim().toLowerCase(),s=["exact","contains","starts"].includes(t)?t:"exact",r=String(e.mediaType||"text").trim().toLowerCase(),o=["text","image","sticker","document"].includes(r)?r:"text";return{trigger:String(e.trigger).trim().slice(0,80),response:String(e.response||"").trim().slice(0,500),matchType:s,mediaType:o,mediaUrl:String(e.mediaUrl||"").trim().slice(0,400)}}).slice(0,30)),t?.customMessages&&"object"==typeof t.customMessages){const e=["wait","limit","premium","owner","group","private","admin","botAdmin"];u.customMessages={...u.customMessages||{}};for(const s of e)"string"==typeof t.customMessages[s]&&(u.customMessages[s]=t.customMessages[s].trim().slice(0,300))}if(t?.prefixConfig&&"object"==typeof t.prefixConfig){const e=String(t.prefixConfig.prefixes??u.prefixConfig?.prefixes??".!/#").trim().slice(0,20);u.prefixConfig={prefixes:e||".!/#",cooldownSeconds:Math.max(0,Math.min(60,Number(t.prefixConfig.cooldownSeconds??3)||0)),spamLimit:Math.max(2,Math.min(30,Number(t.prefixConfig.spamLimit??5)||5)),spamCooldownSeconds:Math.max(5,Math.min(300,Number(t.prefixConfig.spamCooldownSeconds??15)||15))}}t?.menuConfig&&"object"==typeof t.menuConfig&&(u.menuConfig={header:String(t.menuConfig.header??u.menuConfig?.header??"").trim().slice(0,200),footer:String(t.menuConfig.footer??u.menuConfig?.footer??"").trim().slice(0,200),thumbnailUrl:String(t.menuConfig.thumbnailUrl??u.menuConfig?.thumbnailUrl??"").trim().slice(0,400)}),t?.limitConfig&&"object"==typeof t.limitConfig&&(u.limitConfig={...u.limitConfig||{},defaultLimit:Math.max(1,Math.min(1e4,parseInt(t.limitConfig.defaultLimit??25,10)||25)),resetHourWib:Math.max(0,Math.min(23,parseInt(t.limitConfig.resetHourWib??0,10)||0)),autoResetEnabled:Boolean(t.limitConfig.autoResetEnabled??!0)}),r.settings=u,De(i,r),n&&mt(n,u),Xe(e,i,r),s.emit("settings:saved",{isSuccess:!0,botType:"xu_bot",settings:u}),o(i,"SUCCESS",d.logs.settingsUpdated)}else s.emit("settings:saved",{isSuccess:!1,errorMessage:d.errors.botOfflineConnectFirst})}),s.on("config:export",()=>{const e=W(i);s.emit("config:export:result",{isSuccess:!0,data:e})}),s.on("config:import",async t=>{try{const r=pe(i,t?.config||t);await V();const a=$e.get(i),n=a?.socketInstance?.user?.jid;n&&mt(n,r.settings),Xe(e,i,r),s.emit("config:import:result",{isSuccess:!0,settings:r.settings}),o(i,"SUCCESS",d.logs.configImported)}catch(e){s.emit("config:import:result",{isSuccess:!1,errorMessage:e.message})}}),s.on("manage:users:resetLimit",async t=>{const o=rt(e,i,r,t?.defaultLimit),a=await as(i);e.to(`user_${i}`).emit("manage:data",a),s.emit("manage:users:resetLimit:result",o)}),s.on("inbox:list",()=>{s.emit("inbox:update",Ye(i))}),s.on("inbox:read",t=>{t?.chatJid&&et(e,i,String(t.chatJid))}),s.on("inbox:reply",async r=>{const o=String(r?.chatJid||"").trim(),a=String(r?.type||r?.mediaType||"text").trim().toLowerCase(),n=["text","image","video","sticker","audio","album","document"].includes(a)?a:"text",c=String(r?.message||r?.text||"").trim(),u=String(r?.mediaUrl||"").trim(),m=String(r?.posterUrl||"").trim(),l=Array.isArray(r?.mediaItems)?r.mediaItems.filter(e=>e?.url):[];if(!o)return void s.emit("inbox:reply:result",{isSuccess:!1,errorMessage:d.errors.waTargetRequired});const p=$e.get(i);if(!p||"CONNECTED"!==p.status||!p.socketInstance)return void s.emit("inbox:reply:result",{isSuccess:!1,errorMessage:d.errors.botOfflineShort});const g=e=>{const s=String(e||"").split("?")[0].trim();if(!s.startsWith("/api/uploads/"))return"";const r=s.replace(/^\/api\/uploads\//,"").split("/");if(3!==r.length)return"";const o=wt(r[0],r[1],r[2]);return o&&t.existsSync(o)?t.readFileSync(o).toString("base64"):""};if("album"===n&&l.length>0){let t={isSuccess:!1,errorMessage:d.errors.waAlbumSendFailed};for(let s=0;s<l.length;s+=1){const r=l[s];t=await it(e,i,{targetJid:o,mediaType:"video"===r.type?"video":"image",message:0===s?c:"",caption:0===s?c:"",mediaUrl:r.url,mediaBase64:g(r.url),posterUrl:r.posterUrl||"",skipInboxRecord:!0,sourceRoute:"/api/whatsapp/live-inbox"})}if(t.isSuccess){const t=we(i);tt(e,i,{chatJid:o,chatName:global.db?.metadata?.[o]?.subject||global.db?.users?.[o]?.name||o.split("@")[0],senderName:t?.settings?.botName||"Bot",fromMe:!0,type:"album",text:c,mediaUrl:l[0].url,posterUrl:l[0].posterUrl||"",mediaItems:l,timestamp:Date.now()})}return void s.emit("inbox:reply:result",t)}if("text"===n&&!c)return void s.emit("inbox:reply:result",{isSuccess:!1,errorMessage:d.errors.messageContentRequired});if("text"!==n&&!u)return void s.emit("inbox:reply:result",{isSuccess:!1,errorMessage:d.errors.mediaAttachmentNotFound});const y=await it(e,i,{targetJid:o,mediaType:n,message:c,caption:c,mediaUrl:u,mediaBase64:g(u),posterUrl:m,ptt:"audio"===n||Boolean(r?.ptt),fileName:r?.fileName||"",mimetype:r?.mimetype||"",sourceRoute:"/api/whatsapp/live-inbox"});s.emit("inbox:reply:result",y)}),s.on("public:chat:list",()=>{s.emit("public:chat:history",ie())}),s.on("public:chat:send",t=>{const s=String(t?.text||"").trim();if(!s)return;const r=C({userId:i,name:a.givenName||a.fullName||"User",avatarUrl:a.pictureUrl||"",isAdmin:n,text:s});r&&e.emit("public:chat:message",r.item)}),s.on("public:chat:delete",t=>{if(!n)return;const s=$(t?.id);s&&e.emit("public:chat:history",s)}),s.on("public:chat:clear",()=>{if(!n)return;const t=T();e.emit("public:chat:history",t)}),s.on("catalog:toggleCategory",t=>{const s=String(t?.category||"").trim().toLowerCase();if(!s)return;const r=we(i),a=new Set((r.settings.disabledCategories||[]).map(e=>String(e).toLowerCase()));let n=!0;a.has(s)?(a.delete(s),n=!0):(a.add(s),n=!1),r.settings.disabledCategories=Array.from(a),De(i,r),Xe(e,i,r),o(i,n?"SUCCESS":"WARN",l(d.logs.categoryToggled,{category:s,state:n?"diaktifkan":"dinonaktifkan"}))}),s.on("admin:sessions:list",()=>{n&&s.emit("admin:sessions:data",Z($e))}),s.on("admin:sessions:action",async e=>{if(n)try{const t=await is({action:e?.action,targetUserIds:e?.userIds||e?.userId,durationDays:e?.durationDays});s.emit("admin:sessions:action:result",{isSuccess:!0,...t})}catch(e){s.emit("admin:sessions:action:result",{isSuccess:!1,errorMessage:e.message})}else s.emit("admin:sessions:action:result",{isSuccess:!1,errorMessage:d.errors.adminPlatformOnly})}),s.on("admin:vouchers:list",()=>{n&&s.emit("admin:vouchers:data",be())}),s.on("admin:voucher:create",async t=>{if(n)try{const r=O(t||{});await V();const o=be();e.to("platform_admins").emit("admin:vouchers:data",o),s.emit("admin:voucher:result",{isSuccess:!0,action:"created",voucher:r,vouchers:o})}catch(e){s.emit("admin:voucher:result",{isSuccess:!1,errorMessage:e.message})}}),s.on("admin:voucher:toggle",async t=>{if(n)try{const r=be().find(e=>e.code===String(t?.code||"").trim().toUpperCase());if(!r)throw new Error(d.errors.voucherNotFoundShort);const o=_e(r.code,{isActive:!r.isActive});await V();const a=be();e.to("platform_admins").emit("admin:vouchers:data",a),s.emit("admin:voucher:result",{isSuccess:!0,action:"toggled",voucher:o,vouchers:a})}catch(e){s.emit("admin:voucher:result",{isSuccess:!1,errorMessage:e.message})}}),s.on("admin:voucher:delete",async t=>{if(!n)return;if(!G(t?.code))return void s.emit("admin:voucher:result",{isSuccess:!1,errorMessage:d.errors.voucherNotFoundShort});await V();const r=be();e.to("platform_admins").emit("admin:vouchers:data",r),s.emit("admin:voucher:result",{isSuccess:!0,action:"deleted",vouchers:r})}),s.on("announcement:create",async t=>{if(n)try{const r=String(t?.text||"").trim();if(!r)return void s.emit("announcement:result",{isSuccess:!1,errorMessage:d.errors.announcementEmpty});const a=w({title:t?.title||d.community.defaultAnnouncementTitle,category:t?.category||t?.level||"INFO",text:r});await Xt(e,a.list,a.item,!1!==t?.sendPush),s.emit("announcement:result",{isSuccess:!0,action:"created",announcement:a.item,announcements:a.list}),o(i,"INFO",l(d.logs.announcementPublished,{category:a.item.category,title:a.item.title}))}catch(e){s.emit("announcement:result",{isSuccess:!1,errorMessage:e.message})}else s.emit("announcement:result",{isSuccess:!1,errorMessage:d.errors.announcementCreateAdminOnly})}),s.on("announcement:delete",t=>{if(n)try{const r=P(t?.id);if(!r)return void s.emit("announcement:result",{isSuccess:!1,errorMessage:d.errors.announcementNotFound});Xt(e,r,null,!1),s.emit("announcement:result",{isSuccess:!0,action:"deleted",announcements:r}),o(i,"WARN",l(d.logs.announcementDeleted,{id:t?.id}))}catch(e){s.emit("announcement:result",{isSuccess:!1,errorMessage:e.message})}else s.emit("announcement:result",{isSuccess:!1,errorMessage:d.errors.announcementDeleteAdminOnly})}),s.on("announcement:clear",()=>{if(n)try{const t=U();Xt(e,t,null,!1),s.emit("announcement:result",{isSuccess:!0,action:"cleared",announcements:t}),o(i,"WARN",d.logs.announcementsCleared)}catch(e){s.emit("announcement:result",{isSuccess:!1,errorMessage:e.message})}else s.emit("announcement:result",{isSuccess:!1,errorMessage:d.errors.announcementClearAdminOnly})}),s.on("announcement:set",async t=>{if(!n)return void s.emit("announcement:result",{isSuccess:!1,errorMessage:d.errors.announcementSetAdminOnly});const r=String(t?.text||"").trim();if(!r){const t=U();return Xt(e,t,null,!1),void s.emit("announcement:result",{isSuccess:!0,action:"cleared",announcements:t})}const o=w({title:t?.title||d.community.defaultAnnouncementTitle,category:t?.level||t?.category||"INFO",text:r});await Xt(e,o.list,o.item,!1!==t?.sendPush),s.emit("announcement:result",{isSuccess:!0,action:"created",announcement:o.item,announcements:o.list})}),s.on("direct:send",async t=>{const r=await it(e,i,{targetJid:t?.targetJid,message:t?.message,mentionAll:Boolean(t?.mentionAll)});s.emit("direct:result",r)}),s.on("schedule:list",e=>{const t=we(i),r=$e.get(i),o="private_bot"===e?.botType||"xu_bot"===e?.botType?e.botType:r?.botType||t.botType||"xu_bot",a=(t.scheduledMessages||[]).filter(e=>("private_bot"===e?.botType?"private_bot":"xu_bot")===o);s.emit("schedule:list",a)}),s.on("schedule:create",t=>{const r=ot(t?.targetJid);if(!r)return void s.emit("schedule:result",{isSuccess:!1,errorMessage:d.errors.invalidTargetJid});const a=String(t?.message||"").trim().slice(0,1500);if(!a)return void s.emit("schedule:result",{isSuccess:!1,errorMessage:d.errors.scheduleMessageEmpty});const n=["once","daily","interval"].includes(t?.repeatType)?t.repeatType:"once",c=Date.now();let u=0,m="",p=0;if("once"===n){if(u=Number(t?.runAtMs||0),!u||u<c-6e4)return void s.emit("schedule:result",{isSuccess:!1,errorMessage:d.errors.scheduleTimeMustBeFuture})}else if("daily"===n){if(m=String(t?.dailyTime||"08:00").trim(),!/^\d{2}:\d{2}$/.test(m))return void s.emit("schedule:result",{isSuccess:!1,errorMessage:d.errors.scheduleDailyFormatInvalid});u=We(m,c)}else p=Math.max(1,Math.min(10080,parseInt(t?.intervalMinutes||"60",10)||60)),u=c+60*p*1e3;const g=we(i),y=$e.get(i),b="private_bot"===t?.botType||"xu_bot"===t?.botType?t.botType:y?.botType||g.botType||"xu_bot",h=Array.isArray(g.scheduledMessages)?g.scheduledMessages:[];if(h.length>=25)return void s.emit("schedule:result",{isSuccess:!1,errorMessage:d.errors.scheduleMaxLimit});const f={id:`sch_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,botType:b,title:String(t?.title||"").trim().slice(0,60)||r.split("@")[0],targetJid:r,targetLabel:String(t?.targetLabel||"").trim().slice(0,80)||r.split("@")[0],message:a,mentionAll:Boolean(t?.mentionAll)&&r.endsWith("@g.us"),repeatType:n,dailyTime:m,intervalMinutes:p,nextRunAt:u,lastRunAt:0,runCount:0,isActive:!0,lastStatus:"SCHEDULED",createdAt:c};g.scheduledMessages=[f,...h],De(i,g);const S=g.scheduledMessages.filter(e=>("private_bot"===e?.botType?"private_bot":"xu_bot")===b);e.to(`user_${i}`).emit("schedule:list",S),s.emit("schedule:result",{isSuccess:!0,schedule:f}),o(i,"SUCCESS",l(d.logs.scheduleCreated,{title:f.title,repeatType:n.toUpperCase()}))}),s.on("schedule:toggle",t=>{const s=String(t?.id||"").trim();if(!s)return;const r=we(i),o=$e.get(i),a=o?.botType||r.botType||"xu_bot",n=Date.now();r.scheduledMessages=(r.scheduledMessages||[]).map(e=>{if(e.id!==s)return e;const t=!e.isActive;let r=Number(e.nextRunAt||0);return t&&r<=n&&(r="daily"===e.repeatType?We(e.dailyTime||"08:00",n):"interval"===e.repeatType?n+60*Math.max(1,Number(e.intervalMinutes||60))*1e3:n+6e4),{...e,isActive:t,nextRunAt:r,lastStatus:t?"SCHEDULED":"PAUSED"}}),De(i,r);const c=r.scheduledMessages.filter(e=>("private_bot"===e?.botType?"private_bot":"xu_bot")===a);e.to(`user_${i}`).emit("schedule:list",c)}),s.on("schedule:delete",t=>{const s=String(t?.id||"").trim();if(!s)return;const r=we(i),a=$e.get(i),n=a?.botType||r.botType||"xu_bot";r.scheduledMessages=(r.scheduledMessages||[]).filter(e=>e.id!==s),De(i,r);const c=r.scheduledMessages.filter(e=>("private_bot"===e?.botType?"private_bot":"xu_bot")===n);e.to(`user_${i}`).emit("schedule:list",c),o(i,"WARN",l(d.logs.scheduleDeleted,{id:s}))}),s.on("broadcast:groups",async t=>{st("POST","/api/whatsapp/broadcast"),Zt(e);const r=await Ge(e,i,t?.message,t?.delaySeconds);s.emit("broadcast:result",{...r,sentCount:r?.successCount??0,totalGroups:r?.total??0})}),s.on("manage:list",async t=>{st("GET","/api/manage/entities"),Zt(e);const r=await as(i,{forceGroupRefresh:Boolean(t?.forceRefresh),botType:t?.botType||""});s.emit("manage:data",r)}),s.on("manage:user:update",async t=>{const s=String(t?.jid||"").trim();if(!/(@s\.whatsapp\.net|@lid)$/i.test(s))return;const a=we(i),n=a.settings?.limitConfig?.defaultLimit??25,c=os(s,i,n),u=c.status_per_bot[i];void 0===t?.limit||Number.isNaN(Number(t.limit))||(u.limit=Math.max(0,parseInt(t.limit,10))),"boolean"==typeof t?.premium&&(u.premium=t.premium),"boolean"==typeof t?.banned&&(u.banned=t.banned),u.updatedAt=Date.now(),c.status_per_bot[i]=u,global.db.users[s]=c,r.multidb&&"function"==typeof r.multidb.save&&r.multidb.save(),o(i,"INFO",l(d.logs.userUpdated,{number:s.split("@")[0],limit:u.limit,premium:u.premium?"Ya":"Tidak",banned:u.banned?"Ya":"Tidak"}));const m=await as(i);e.to(`user_${i}`).emit("manage:data",m)}),s.on("manage:users:bulkUpdate",async t=>{const a=(Array.isArray(t?.jids)?t.jids:[]).map(e=>String(e||"").trim()).filter(e=>/(@s\.whatsapp\.net|@lid)$/i.test(e));if(0===a.length)return;const n=we(i),c=n.settings?.limitConfig?.defaultLimit??25;for(const e of a){const s=os(e,i,c),r=s.status_per_bot[i];void 0===t?.addLimit||Number.isNaN(Number(t.addLimit))||(r.limit=Math.max(0,Number(r.limit||0)+parseInt(t.addLimit,10))),void 0===t?.setLimit||Number.isNaN(Number(t.setLimit))||(r.limit=Math.max(0,parseInt(t.setLimit,10))),"boolean"==typeof t?.premium&&(r.premium=t.premium),"boolean"==typeof t?.banned&&(r.banned=t.banned),r.updatedAt=Date.now(),s.status_per_bot[i]=r,global.db.users[e]=s}r.multidb&&"function"==typeof r.multidb.save&&r.multidb.save(),o(i,"SUCCESS",l(d.logs.usersBulkUpdated,{count:a.length}));const u=await as(i);e.to(`user_${i}`).emit("manage:data",u),s.emit("manage:users:bulkResult",{isSuccess:!0,count:a.length})}),s.on("manage:user:delete",async t=>{const a=String(t?.jid||"").trim();if(!/(@s\.whatsapp\.net|@lid)$/i.test(a))return;const n=r.lid||await import("../system/lid.js").then(e=>e.default).catch(()=>null),c=n?a.endsWith("@lid")?n.get(a):n.getLid(a):null,u=new Set([a,c].filter(Boolean)),m=new Set([...u].map(e=>String(e).split("@")[0].split(":")[0].replace(/\D/g,"")).filter(Boolean));if(global.db?.users)for(const e of u){const t=global.db.users[e];t&&(t.status_per_bot&&"object"==typeof t.status_per_bot?(delete t.status_per_bot[i],0===Object.keys(t.status_per_bot).length?delete global.db.users[e]:global.db.users[e]=t):delete global.db.users[e])}const p=we(i);Array.isArray(p.uniqueUsers)&&(p.uniqueUsers=p.uniqueUsers.filter(e=>{const t=String(e).split("@")[0].split(":")[0].replace(/\D/g,"");return!m.has(t)}),De(i,p)),r.multidb&&"function"==typeof r.multidb.save&&r.multidb.save();const g=[...m][0]||a.split("@")[0];o(i,"WARN",l(d.logs.userDeleted,{number:g})),Xe(e,i,p);const y=await as(i);e.to(`user_${i}`).emit("manage:data",y),s.emit("manage:user:deleted",{jid:a,number:g})}),s.on("manage:group:update",async t=>{const s=String(t?.jid||"").trim();if(!s.endsWith("@g.us"))return;const a=we(i),n=$e.get(i),c=n?.socketInstance?.user?.jid,u="private_bot"===t?.botType||"xu_bot"===t?.botType?t.botType:n?.botType||a.botType||"xu_bot",m="private_bot"===u?a.privateSettings:a.settings,p=new Set(Array.isArray(m.bannedGroups)?m.bannedGroups:[]),g="boolean"==typeof t?.banned?t.banned:!p.has(s);g?p.add(s):p.delete(s),m.bannedGroups=Array.from(p),De(i,a),global.db?.groups?.[s]?.banned&&(global.db.groups[s].banned=!1,r.multidb&&"function"==typeof r.multidb.save&&r.multidb.save()),c&&("private_bot"===u?Rt(c,a):mt(c,a.settings)),o(i,"INFO",l(d.logs.groupUpdated,{groupId:s.split("@")[0],state:g?"dibanned":"diaktifkan kembali"}));const y=await as(i,{botType:u});e.to(`user_${i}`).emit("manage:data",y)}),s.on("manage:group:config",t=>{const r=String(t?.jid||"").trim();if(!r.endsWith("@g.us"))return;const a=we(i),n=a.settings.groupConfigs?.[r]||{};a.settings.groupConfigs[r]={welcomeEnabled:Boolean(t?.welcomeEnabled),welcomeMessage:String(t?.welcomeMessage??n.welcomeMessage??d.whatsapp.defaultWelcomeGroup).trim().slice(0,600),goodbyeEnabled:Boolean(t?.goodbyeEnabled),goodbyeMessage:String(t?.goodbyeMessage??n.goodbyeMessage??d.whatsapp.defaultGoodbyeGroup).trim().slice(0,600),antiLink:Boolean(t?.antiLink),antiToxic:Boolean(t?.antiToxic)},De(i,a),Xe(e,i,a),s.emit("manage:group:config:saved",{isSuccess:!0,jid:r}),o(i,"SUCCESS",l(d.logs.groupConfigSaved,{groupId:r.split("@")[0]}))}),s.on("gateway:webhook:test",async t=>{const r=$e.get(i);if(!r||"CONNECTED"!==r.status||!r.socketInstance)return void s.emit("gateway:webhook:test:result",{isSuccess:!1,errorMessage:d.errors.botOfflineConnectFirst});const o=String(t?.webhookUrl||"").trim(),a=String(t?.webhookSecret||"").trim();if(!/^https?:\/\/.+/i.test(o))return void s.emit("gateway:webhook:test:result",{isSuccess:!1,errorMessage:d.errors.invalidWebhookUrl});const n=Date.now();let c=0,u=!1,m="";try{const e={"Content-Type":"application/json"};a&&(e["x-webhook-secret"]=a);const t=await fetch(o,{method:"POST",headers:e,body:JSON.stringify({event:"webhook.test",botUserId:i,botType:r.botType||"xu_bot",message:d.success.webhookTestMessage,timestamp:Date.now()})});c=Number(t.status||0),u=Boolean(t.ok),t.ok||(m=l(d.errors.webhookHttpError,{status:c}))}catch(e){m=e.message||d.errors.webhookReachFailed}const p=x(i,{event:"webhook.test",url:o,statusCode:c,isSuccess:u,durationMs:Date.now()-n,errorMessage:m,timestamp:Date.now()});e.to(`user_${i}`).emit("webhook:logs:update",p),s.emit("gateway:webhook:test:result",{isSuccess:u,statusCode:c,errorMessage:u?null:m})}),s.on("webhook:logs:clear",()=>{const t=_(i);e.to(`user_${i}`).emit("webhook:logs:update",t),o(i,"INFO",d.logs.webhookLogsCleared)}),s.on("bot:branding:update",async t=>{const r=await lt(e,i,{avatarBase64:t?.avatarBase64});s.emit("bot:branding:result",r)}),s.on("plugin:save",async t=>{if(!n)return void s.emit("plugin:save:result",{isSuccess:!1,errorMessage:d.errors.pluginEditAdminOnly});const{fileName:r,codeContent:a}=t||{};o(i,"INFO",l(d.logs.pluginValidating,{fileName:r}));const c=await Pe(i,r,a,o);if(c.isSuccess){const t=await Be();e.to("platform_admins").emit("plugin:list",Oe()),e.emit("catalog:update",t),s.emit("plugin:save:result",{isSuccess:!0,fileName:c.fileName})}else o(i,"ERROR",l(d.logs.pluginValidationFailed,{fileName:r,errorType:c.errorType,lineInfo:c.lineNumber?` (Baris ${c.lineNumber})`:""})),s.emit("plugin:save:result",{isSuccess:!1,errorType:c.errorType,lineNumber:c.lineNumber,errorMessage:c.errorMessage})}),s.on("plugin:toggle",async t=>{if(n&&Le(i,t?.fileName,o).isSuccess){const t=await Be();e.to("platform_admins").emit("plugin:list",Oe()),e.emit("catalog:update",t)}}),s.on("plugin:delete",async t=>{if(n&&Re(i,t?.fileName,o)){const t=await Be();e.to("platform_admins").emit("plugin:list",Oe()),e.emit("catalog:update",t)}})})}
+// registrasi route express, api gateway, musik, otp password, voucher, qris, saran fitur, dan socket.io
+import express from 'express';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { Readable } from 'stream';
+import {
+  GOOGLE_CLIENT_ID,
+  MAIN_DATABASE_FILE_PATH,
+  PLUGINS_ROOT_DIR,
+  PUBLIC_ROOT_DIR,
+  SESSIONS_VOLUME_ROOT,
+  WEB_PUSH_VAPID
+} from './config.js';
+import { GLOBAL_MESSAGES, formatMsg } from './messages.js';
+import {
+  clearSessionCookie,
+  createSignedSessionToken,
+  getSessionUserFromCookieHeader,
+  loginLocalEmailAccount,
+  registerLocalEmailAccount,
+  setSessionCookie,
+  verifyGoogleCredentialToken
+} from './auth.js';
+import {
+  addGlobalAnnouncement,
+  addPinnedCommunityMessage,
+  appendCommunityChatMessage,
+  appendDmMessage,
+  appendPlatformAuditLog,
+  appendPublicChatMessage,
+  appendUserStickerUrls,
+  appendWebhookDeliveryLog,
+  calculateDirectorySizeBytes,
+  changeLocalAccountPassword,
+  clearAllGlobalAnnouncements,
+  clearCommunityMessagesGlobal,
+  clearPlatformAuditLogs,
+  clearPublicChatMessages,
+  clearWebhookDeliveryLogs,
+  createAutoWelcomeIfFirstVisit,
+  createDatabaseSnapshot,
+  createFeatureSuggestion,
+  createPasswordResetOtp,
+  createVoucher,
+  deleteCommunityMessageAuthorized,
+  deleteDatabaseSnapshotById,
+  deleteDmMessageAuthorized,
+  deleteDmRoomForUser,
+  deleteGlobalAnnouncementById,
+  deletePublicChatMessage,
+  deleteUserAccountPermanently,
+  deleteVoucher,
+  deleteWhatsappUserGlobalByDeveloper,
+  enqueuePendingMediaDeletion,
+  exportUserBotConfig,
+  extendUserSubscriptionAtomic,
+  findAuthAccountByEmail,
+  findUserByApiKey,
+  flushDatabaseToVaultImmediate,
+  formatBytesReadable,
+  generateUserApiKey,
+  getAllUsersGlobalMonitorSnapshot,
+  getAllWhatsappUsersCrossBotSnapshot,
+  getCommunityMembersList,
+  getCommunityMessagesPage,
+  getDatabaseHealthAndSnapshots,
+  getDmMessagesPage,
+  getGlobalAnnouncement,
+  getGlobalAnnouncements,
+  getOrSyncUserProfile,
+  getPinnedCommunityMessages,
+  getPublicChatMessages,
+  getUserCommunityClearedAt,
+  getUserDmRoomsList,
+  getUserHiddenWaChats,
+  getUserPinnedHomeChats,
+  getUserStickerUrls,
+  hideWaChatForUser,
+  importUserBotConfig,
+  isPlatformAdminUser,
+  listFeatureSuggestions,
+  listPlatformAuditLogs,
+  listVouchers,
+  markCommunityMessagesViewed,
+  markDmRoomRead,
+  popExpiredUnreferencedMediaUrls,
+  prunePrivateOnlyWhatsappUsers,
+  readBotDatabase,
+  recordApiKeyUsage,
+  redeemVoucherForUser,
+  removePinnedCommunityMessage,
+  removeUserStickerByUrl,
+  removeUserStickerUrl,
+  reviewFeatureSuggestion,
+  revokeUserApiKey,
+  rollbackDatabaseToSnapshot,
+  setUserCommunityClearedAt,
+  toggleCommunityMessageReaction,
+  toggleUserPinnedHomeChat,
+  updateUserProfileAtomic,
+  updateVoucher,
+  updateWhatsappUserScopedByDeveloper,
+  verifyAndResetPasswordWithOtp,
+  writeBotDatabaseAtomic
+} from './database.js';
+import {
+  deletePluginFile,
+  getAvailablePluginsList,
+  getFeatureCatalogList,
+  scanPluginFilesRecursive,
+  togglePluginEnabledState,
+  validateAndSavePlugin
+} from './plugin-manager.js';
+import {
+  activeBotSessions,
+  advanceTrafficVelocityBucket,
+  broadcastToBotGroups,
+  clearRuntimeMemoryCaches,
+  clearUserSessionPreKeys,
+  computeNextJakartaDailyTimestamp,
+  destroyBotSession,
+  emitAdminGlobalSessionsSnapshot,
+  emitAdminRuntimeError,
+  emitTerminalLog,
+  emitUserStatsSnapshot,
+  getLiveInboxSnapshot,
+  getRealtimeTrafficSnapshot,
+  getRuntimeQueueAndMemoryInspectorSnapshot,
+  isBotSubscriptionExpired,
+  markLiveInboxChatRead,
+  recordLiveInboxMessage,
+  recordRealtimeActivityHit,
+  resetAllUsersLimit,
+  resetSessionCircuitBreaker,
+  resolveTargetWhatsappJid,
+  restartWhatsAppSession,
+  sendDirectWhatsAppMessage,
+  sendSystemOtpWhatsAppMessage,
+  startMessageSchedulerWorker,
+  startWhatsAppSession,
+  syncBotSettingsToGlobalDb,
+  syncSessionStateToSocket,
+  updateBotWhatsappProfile
+} from './session-manager.js';
+import {
+  PACKAGE_CATALOG,
+  cancelQrisOrder,
+  createQrisOrder,
+  getQrisOrderStatus,
+  handleTakoWebhookPayload,
+  listUserQrisOrders
+} from './qris-checkout.js';
+import {
+  deleteMediaFromSupabaseStorage,
+  resolveLocalUploadFilePath,
+  uploadMediaToSupabaseStorage
+} from './supabase-storage.js';
+import { runScheduledBackupNow } from './auto-backup.js';
+import {
+  extractMusicVideoId,
+  getMusicAlbumOrPlaylist,
+  getMusicArtistProfile,
+  getMusicLyrics,
+  getMusicSuggestions,
+  invalidateMusicStreamCache,
+  resolveMusicAudioStream,
+  searchMusicCatalog,
+  translateMusicLines,
+  translateMusicText
+} from './music-service.js';
+import {
+  getVaultSyncStatus,
+  syncAllVaultDataNow
+} from './supabase-vault.js';
+import { ensurePrivateBotGlobalDb } from './private-bot-adapter.js';
+import {
+  broadcastWebPushToAll,
+  removeUserPushSubscription,
+  saveUserPushSubscription,
+  sendWebPushToUser
+} from './web-push.js';
+import { askUnifiedAI } from './neosoft.js';
+import { setSessionConfig } from '../system/mapping.js';
+
+let systemMetricsInterval = null;
+let trafficVelocityInterval = null;
+let activeSocketIoServer = null;
+let activeCoreModules = null;
+let cachedVolumeSizeBytes = 0;
+let lastVolumeScanTimestamp = 0;
+let lastImmediateVelocityEmitMs = 0;
+const onlineCommunityUserIds = new Set();
+let isGlobalRuntimeErrorHooked = false;
+
+// memancarkan pengumuman ke semua klien dan mengirim web push saat opsi push aktif
+async function broadcastAnnouncementsUpdate(ioServer, announcementsList, newlyCreatedItem = null, sendPush = true) {
+  if (ioServer) {
+    ioServer.emit('announcements:update', announcementsList);
+    ioServer.emit('announcement:update', getGlobalAnnouncement());
+  }
+
+  if (sendPush && newlyCreatedItem && newlyCreatedItem.text) {
+    return broadcastWebPushToAll({
+      title: formatMsg(GLOBAL_MESSAGES.push.announcementTitle, {
+        title: newlyCreatedItem.title || GLOBAL_MESSAGES.push.announcementDefaultTitle
+      }),
+      body: String(newlyCreatedItem.text).slice(0, 180),
+      tag: `ann_${newlyCreatedItem.id || Date.now()}`,
+      url: '/dashboard'
+    }).catch(() => ({ sentCount: 0, removedCount: 0 }));
+  }
+  return { sentCount: 0, removedCount: 0 };
+}
+
+// memancarkan live velocity penuh ke admin dan tanpa topEndpoints ke user biasa
+function emitTrafficVelocityByRole(ioServer, snapshot) {
+  if (!ioServer || ioServer.engine.clientsCount === 0) return;
+  ioServer.to('platform_admins').emit('traffic:velocity', snapshot);
+  ioServer.except('platform_admins').emit('traffic:velocity', {
+    ...snapshot,
+    topEndpoints: []
+  });
+}
+
+// memancarkan snapshot live traffic dengan throttling ringan agar tidak membanjiri socket
+function emitRealtimeVelocityThrottled(ioServer) {
+  if (!ioServer || ioServer.engine.clientsCount === 0) return;
+  const nowMs = Date.now();
+  if (nowMs - lastImmediateVelocityEmitMs < 400) return;
+  lastImmediateVelocityEmitMs = nowMs;
+  emitTrafficVelocityByRole(ioServer, getRealtimeTrafficSnapshot());
+}
+
+// mengambil snapshot total dan idle tick cpu dari os
+function getCpuTimesSnapshot() {
+  const cpus = os.cpus();
+  let idle = 0;
+  let total = 0;
+
+  for (const cpu of cpus) {
+    idle += cpu.times.idle;
+    total +=
+      cpu.times.user +
+      cpu.times.nice +
+      cpu.times.sys +
+      cpu.times.idle +
+      cpu.times.irq;
+  }
+
+  return { idle, total };
+}
+
+// worker latar belakang penyapu antrean media yatim di supabase storage
+let mediaGarbageCollectorInterval = null;
+let isMediaGcSweepRunning = false;
+
+function startSupabaseMediaGarbageCollector() {
+  if (mediaGarbageCollectorInterval) return;
+
+  const runSafeSweep = async () => {
+    if (isMediaGcSweepRunning) return;
+    isMediaGcSweepRunning = true;
+    try {
+      const expiredUrls = popExpiredUnreferencedMediaUrls(Date.now());
+      if (expiredUrls.length > 0) {
+        const sweepResult = await deleteMediaFromSupabaseStorage(expiredUrls);
+        console.log(
+          `[MEDIA GC] Dibersihkan -> Supabase: ${sweepResult.deletedSupabase}, Lokal: ${sweepResult.deletedLocal}`
+        );
+      }
+    } catch (gcErr) {
+      console.error(`[MEDIA GC WARN] ${gcErr.message}`);
+    } finally {
+      isMediaGcSweepRunning = false;
+    }
+  };
+
+  mediaGarbageCollectorInterval = setInterval(runSafeSweep, 30000);
+  mediaGarbageCollectorInterval.unref();
+  setTimeout(runSafeSweep, 8000).unref();
+}
+
+// memulai broadcast utilisasi cpu, ram, volume disk, live traffic velocity, dan media gc
+function startRealtimeSystemBroadcaster(io) {
+  startSupabaseMediaGarbageCollector();
+
+  if (!systemMetricsInterval) {
+    let previousSnapshot = getCpuTimesSnapshot();
+
+    systemMetricsInterval = setInterval(() => {
+      try {
+        const currentSnapshot = getCpuTimesSnapshot();
+        const idleDiff = currentSnapshot.idle - previousSnapshot.idle;
+        const totalDiff = currentSnapshot.total - previousSnapshot.total;
+        previousSnapshot = currentSnapshot;
+
+        if (io.engine.clientsCount === 0) return;
+
+        const rawUsage = totalDiff > 0 ? (1 - idleDiff / totalDiff) * 100 : 0;
+        const usage = Math.max(0, Math.min(100, Math.round(rawUsage * 10) / 10));
+
+        const memUsage = process.memoryUsage();
+        const ramRssMb = Math.round((memUsage.rss / (1024 * 1024)) * 10) / 10;
+        const ramHeapMb = Math.round((memUsage.heapUsed / (1024 * 1024)) * 10) / 10;
+        const ramTotalMb = Math.round(os.totalmem() / (1024 * 1024));
+
+        const nowMs = Date.now();
+        if (nowMs - lastVolumeScanTimestamp > 15000) {
+          cachedVolumeSizeBytes = calculateDirectorySizeBytes(SESSIONS_VOLUME_ROOT);
+          lastVolumeScanTimestamp = nowMs;
+        }
+
+        io.emit('cpu-update', {
+          usage,
+          cores: os.cpus().length,
+          ramRssMb,
+          ramHeapMb,
+          ramTotalMb,
+          volumeSizeBytes: cachedVolumeSizeBytes,
+          volumeSizeLabel: formatBytesReadable(cachedVolumeSizeBytes),
+          timestamp: nowMs
+        });
+      } catch {
+        // abaikan error sementara pembacaan metrik sistem
+      }
+    }, 1000);
+
+    systemMetricsInterval.unref();
+  }
+
+  if (!trafficVelocityInterval) {
+    trafficVelocityInterval = setInterval(() => {
+      try {
+        const snapshot = advanceTrafficVelocityBucket();
+        if (io.engine.clientsCount > 0) {
+          emitTrafficVelocityByRole(io, snapshot);
+        }
+      } catch {
+        // abaikan error pergeseran bucket velocity
+      }
+    }, 3000);
+
+    trafficVelocityInterval.unref();
+  }
+}
+
+// mendeteksi nomor lid berdasarkan akhiran @lid, globalUsers, maupun pola panjang digit lid
+function isLikelyLidNumber(cleanDigits, rawJid = '', globalUsers = {}) {
+  if (String(rawJid || '').endsWith('@lid')) return true;
+  if (cleanDigits && globalUsers[`${cleanDigits}@lid`]) return true;
+  if (cleanDigits && cleanDigits.length >= 14 && !cleanDigits.startsWith('62')) return true;
+  return false;
+}
+
+// membaca status user per bot dengan fallback aman untuk entri lama
+function resolveUserBotStatus(dbEntry, ownerUserId, defaultLimit = 25) {
+  const hasRelationalMap = Boolean(dbEntry?.status_per_bot && typeof dbEntry.status_per_bot === 'object');
+  const scoped = hasRelationalMap ? dbEntry.status_per_bot[ownerUserId] : null;
+
+  if (scoped && typeof scoped === 'object') {
+    return {
+      limit: Number(scoped.limit ?? defaultLimit),
+      premium: Boolean(scoped.premium),
+      banned: Boolean(scoped.banned)
+    };
+  }
+
+  if (!hasRelationalMap && dbEntry && typeof dbEntry === 'object') {
+    return {
+      limit: Number(dbEntry.limit ?? defaultLimit),
+      premium: Boolean(dbEntry.premium),
+      banned: Boolean(dbEntry.banned)
+    };
+  }
+
+  return {
+    limit: defaultLimit,
+    premium: false,
+    banned: false
+  };
+}
+
+// memastikan sub-dokumen status_per_bot tersedia pada entri user global tunggal
+function ensureUserBotStatusMap(targetJid, ownerUserId, defaultLimit = 25) {
+  global.db = global.db || {};
+  global.db.users = global.db.users || {};
+
+  const existingUser = global.db.users[targetJid] || {
+    name: targetJid.split('@')[0]
+  };
+  const resolved = resolveUserBotStatus(existingUser, ownerUserId, defaultLimit);
+
+  if (!existingUser.status_per_bot || typeof existingUser.status_per_bot !== 'object') {
+    existingUser.status_per_bot = {};
+  }
+  if (!existingUser.status_per_bot[ownerUserId]) {
+    existingUser.status_per_bot[ownerUserId] = {
+      limit: resolved.limit,
+      premium: resolved.premium,
+      banned: resolved.banned,
+      updatedAt: Date.now()
+    };
+  }
+
+  global.db.users[targetJid] = existingUser;
+  return existingUser;
+}
+
+// menyusun daftar user relasional dan grup terisolasi per tipe mesin bot
+async function buildManagedEntitiesPayload(googleUserId, { forceGroupRefresh = false, botType = '' } = {}) {
+  const botDb = readBotDatabase(googleUserId);
+  const globalUsers = global.db?.users || {};
+  const globalMetadata = global.db?.metadata || {};
+  const defaultLimit = botDb.settings?.limitConfig?.defaultLimit ?? 25;
+
+  const activeSession = activeBotSessions.get(googleUserId);
+  const resolvedBotType = botType === 'private_bot' || botType === 'xu_bot'
+    ? botType
+    : (activeSession?.botType || botDb.botType || 'xu_bot');
+
+  const scopedBannedGroupsSet = new Set(
+    resolvedBotType === 'private_bot'
+      ? (Array.isArray(botDb.privateSettings?.bannedGroups) ? botDb.privateSettings.bannedGroups : [])
+      : (Array.isArray(botDb.settings?.bannedGroups) ? botDb.settings.bannedGroups : [])
+  );
+
+  const activeSocket = activeSession?.status === 'CONNECTED' ? activeSession.socketInstance : null;
+  const activeBotJid = String(
+    activeSocket?.user?.jid ||
+    activeSession?.botJid ||
+    (activeSession?.profile?.number ? `${activeSession.profile.number}@s.whatsapp.net` : '') ||
+    (botDb.phoneNumber ? `${botDb.phoneNumber}@s.whatsapp.net` : '')
+  ).trim();
+  const activeBotDigits = activeBotJid.split('@')[0].split(':')[0].replace(/\D/g, '');
+  const activeBotLidDigits = String(activeSocket?.user?.lid || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+
+  const botUniqueNumbersSet = new Set(
+    (botDb.uniqueUsers || [])
+      .map((entry) => String(entry || '').split('@')[0].split(':')[0].replace(/\D/g, ''))
+      .filter(Boolean)
+  );
+
+  const usersByNumberMap = new Map();
+
+  for (const [jid, dbEntry] of Object.entries(globalUsers)) {
+    if (!/(@s\.whatsapp\.net|@lid)$/i.test(jid)) continue;
+    const cleanNum = jid.split('@')[0].split(':')[0].replace(/\D/g, '');
+    if (!cleanNum) continue;
+
+    const hasOwnStatus = Boolean(dbEntry?.status_per_bot?.[googleUserId]);
+    if (!botUniqueNumbersSet.has(cleanNum) && !hasOwnStatus) continue;
+
+    const isLid = isLikelyLidNumber(cleanNum, jid, globalUsers);
+    const resolvedJid = isLid ? `${cleanNum}@lid` : `${cleanNum}@s.whatsapp.net`;
+    const scopedStatus = resolveUserBotStatus(dbEntry, googleUserId, defaultLimit);
+
+    usersByNumberMap.set(cleanNum, {
+      jid: resolvedJid,
+      rawJid: jid,
+      number: cleanNum,
+      name: dbEntry?.name || cleanNum,
+      limit: scopedStatus.limit,
+      premium: scopedStatus.premium,
+      banned: scopedStatus.banned,
+      status_per_bot: {
+        [googleUserId]: scopedStatus
+      },
+      isLid
+    });
+  }
+
+  for (const cleanNum of botUniqueNumbersSet) {
+    if (usersByNumberMap.has(cleanNum)) continue;
+    const isLid = isLikelyLidNumber(cleanNum, '', globalUsers);
+    const resolvedJid = isLid ? `${cleanNum}@lid` : `${cleanNum}@s.whatsapp.net`;
+    const dbEntry = globalUsers[resolvedJid] || globalUsers[`${cleanNum}@s.whatsapp.net`] || globalUsers[`${cleanNum}@lid`] || {};
+    const scopedStatus = resolveUserBotStatus(dbEntry, googleUserId, defaultLimit);
+
+    usersByNumberMap.set(cleanNum, {
+      jid: resolvedJid,
+      rawJid: resolvedJid,
+      number: cleanNum,
+      name: dbEntry?.name || cleanNum,
+      limit: scopedStatus.limit,
+      premium: scopedStatus.premium,
+      banned: scopedStatus.banned,
+      status_per_bot: {
+        [googleUserId]: scopedStatus
+      },
+      isLid
+    });
+  }
+
+  const groupsMap = new Map();
+  let participatingMap = null;
+
+  if (activeSocket && typeof activeSocket.groupFetchAllParticipating === 'function') {
+    const nowMs = Date.now();
+    const isCacheFresh =
+      !forceGroupRefresh &&
+      activeSession.participatingGroupsCache &&
+      nowMs - Number(activeSession.participatingGroupsFetchedAt || 0) < 20000;
+
+    if (isCacheFresh) {
+      participatingMap = activeSession.participatingGroupsCache;
+    } else {
+      try {
+        participatingMap = await activeSocket.groupFetchAllParticipating();
+        activeSession.participatingGroupsCache = participatingMap || {};
+        activeSession.participatingGroupsFetchedAt = nowMs;
+      } catch {
+        participatingMap = activeSession.participatingGroupsCache || null;
+      }
+    }
+  }
+
+  if (participatingMap && typeof participatingMap === 'object') {
+    for (const [groupId, grpMeta] of Object.entries(participatingMap)) {
+      if (!groupId || !groupId.endsWith('@g.us')) continue;
+      const isBanned = scopedBannedGroupsSet.has(groupId);
+      const participants = Array.isArray(grpMeta?.participants) ? grpMeta.participants : [];
+
+      global.db = global.db || {};
+      global.db.metadata = global.db.metadata || {};
+      global.db.metadata[groupId] = {
+        ...(global.db.metadata[groupId] || {}),
+        ...grpMeta
+      };
+
+      groupsMap.set(groupId, {
+        jid: groupId,
+        ownerUserId: googleUserId,
+        ownerBotJid: activeBotJid,
+        botType: resolvedBotType,
+        subject: grpMeta?.subject || groupId.split('@')[0],
+        participantsCount: participants.length,
+        banned: isBanned
+      });
+    }
+  } else if (activeBotDigits) {
+    for (const [groupId, metaEntry] of Object.entries(globalMetadata)) {
+      if (!groupId.endsWith('@g.us')) continue;
+      const participants = Array.isArray(metaEntry?.participants) ? metaEntry.participants : [];
+      const isBotMember = participants.some((participant) => {
+        const candidateDigits = String(participant?.id || participant?.jid || participant?.phoneNumber || '')
+          .split('@')[0]
+          .split(':')[0]
+          .replace(/\D/g, '');
+        if (!candidateDigits) return false;
+        return candidateDigits === activeBotDigits || (activeBotLidDigits && candidateDigits === activeBotLidDigits);
+      });
+
+      if (!isBotMember) continue;
+
+      const isBanned = scopedBannedGroupsSet.has(groupId);
+      groupsMap.set(groupId, {
+        jid: groupId,
+        ownerUserId: googleUserId,
+        ownerBotJid: activeBotJid,
+        botType: resolvedBotType,
+        subject: metaEntry?.subject || groupId.split('@')[0],
+        participantsCount: participants.length,
+        banned: isBanned
+      });
+    }
+  }
+
+  return {
+    ownerUserId: googleUserId,
+    activeBotJid,
+    botType: resolvedBotType,
+    users: Array.from(usersByNumberMap.values()).sort((a, b) => Number(b.premium) - Number(a.premium)),
+    groups: Array.from(groupsMap.values())
+  };
+}
+
+// mengeksekusi aksi admin tunggal maupun massal pada sesi user target
+async function executeAdminSessionControlAction({ action = '', targetUserIds = [], durationDays = 30 } = {}) {
+  const normalizedAction = String(action || '').trim().toLowerCase();
+  const validActions = ['force_restart', 'force_logout', 'clear_prekeys', 'extend'];
+  if (!validActions.includes(normalizedAction)) {
+    throw new Error(GLOBAL_MESSAGES.errors.invalidAdminAction);
+  }
+
+  const cleanedIds = Array.from(
+    new Set(
+      (Array.isArray(targetUserIds) ? targetUserIds : [targetUserIds])
+        .map((id) => String(id || '').trim().replace(/[^a-zA-Z0-9_-]/g, ''))
+        .filter(Boolean)
+    )
+  );
+
+  if (cleanedIds.length === 0) {
+    throw new Error(GLOBAL_MESSAGES.errors.targetUserRequired);
+  }
+
+  const results = [];
+  for (const targetUserId of cleanedIds) {
+    try {
+      if (normalizedAction === 'force_restart') {
+        const ok = await restartWhatsAppSession(activeSocketIoServer, activeCoreModules || {}, targetUserId);
+        results.push({
+          userId: targetUserId,
+          isSuccess: ok,
+          message: ok
+            ? GLOBAL_MESSAGES.success.restartTriggered
+            : GLOBAL_MESSAGES.success.sessionNotFoundForRestart
+        });
+      } else if (normalizedAction === 'force_logout') {
+        await destroyBotSession(activeSocketIoServer, activeCoreModules || {}, targetUserId, true, 'ADMIN_FORCE_LOGOUT');
+        results.push({
+          userId: targetUserId,
+          isSuccess: true,
+          message: GLOBAL_MESSAGES.success.sessionForceLoggedOut
+        });
+      } else if (normalizedAction === 'clear_prekeys') {
+        const res = clearUserSessionPreKeys(activeSocketIoServer, targetUserId);
+        results.push({
+          userId: targetUserId,
+          isSuccess: res.isSuccess,
+          deletedCount: res.deletedCount,
+          freedLabel: res.freedLabel
+        });
+      } else if (normalizedAction === 'extend') {
+        const updatedDb = extendUserSubscriptionAtomic(targetUserId, durationDays);
+        emitUserStatsSnapshot(activeSocketIoServer, targetUserId, updatedDb);
+        results.push({
+          userId: targetUserId,
+          isSuccess: true,
+          expiresAt: updatedDb.subscription?.expiresAt || 0
+        });
+      }
+    } catch (err) {
+      results.push({ userId: targetUserId, isSuccess: false, errorMessage: err.message });
+    }
+  }
+
+  if (normalizedAction === 'extend') {
+    await flushDatabaseToVaultImmediate();
+  }
+
+  emitAdminGlobalSessionsSnapshot(activeSocketIoServer);
+  return {
+    action: normalizedAction,
+    processedCount: results.length,
+    successCount: results.filter((r) => r.isSuccess).length,
+    results,
+    monitor: getAllUsersGlobalMonitorSnapshot(activeBotSessions)
+  };
+}
+
+// mendaftarkan route halaman, pelacak trafik, api gateway, musik, otp, voucher, qris, saran, dan developer
+export function registerHttpRoutes(app) {
+  const EXCLUSIVE_ADMIN_EMAIL = 'suryadev2105@gmail.com';
+  const EXCLUSIVE_ADMIN_GOOGLE_ID = '113793372874509761088';
+
+  // mencatat hit asli non-aset untuk grafik live api traffic velocity
+  app.use((request, _response, next) => {
+    const cleanPath = String(request.path || '/').split('?')[0];
+    const isAsset = /\.(css|js|png|jpg|jpeg|svg|ico|webp|woff2?)$/i.test(cleanPath);
+    if (!isAsset && !cleanPath.startsWith('/socket.io')) {
+      recordRealtimeActivityHit(request.method, cleanPath);
+      emitRealtimeVelocityThrottled(activeSocketIoServer);
+    }
+    next();
+  });
+
+  // memverifikasi ketat hak akses eksklusif admin berdasarkan email atau google sub id
+  function isExclusiveAdminSession(sessionUser) {
+    if (!sessionUser) return false;
+    const normalizedEmail = String(sessionUser.email || '').trim().toLowerCase();
+    const normalizedGoogleId = String(sessionUser.googleId || '').trim();
+    return (
+      normalizedEmail === EXCLUSIVE_ADMIN_EMAIL ||
+      normalizedGoogleId === EXCLUSIVE_ADMIN_GOOGLE_ID
+    );
+  }
+
+  // middleware wajib login khusus untuk rute halaman html
+  function requirePageAuth(request, response, next) {
+    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
+    if (!sessionUser) {
+      response.setHeader('Cache-Control', 'no-store');
+      return response.redirect(302, '/login');
+    }
+    request.sessionUser = sessionUser;
+    return next();
+  }
+
+  // middleware memproteksi endpoint api user terautentikasi
+  function requireAuthenticatedUserApi(request, response, next) {
+    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
+    if (!sessionUser) {
+      return response.status(401).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.authRequired });
+    }
+    request.sessionUser = sessionUser;
+    return next();
+  }
+
+  // middleware memproteksi endpoint api khusus admin utama
+  function requireExclusiveAdminApi(request, response, next) {
+    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
+    if (!sessionUser) {
+      return response.status(401).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.authRequired });
+    }
+    if (!isExclusiveAdminSession(sessionUser)) {
+      return response.status(403).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.adminOnly });
+    }
+    request.adminSessionUser = sessionUser;
+    return next();
+  }
+
+  // mendaftarkan semua halaman html wajib login
+  const protectedHtmlPages = [
+    { route: '/chat', file: 'chat.html' },
+    { route: '/sewabot', file: 'sewabot.html' },
+    { route: '/dokumentasi', file: 'dokumentasi.html' },
+    { route: '/tutorial', file: 'tutorial.html' },
+    { route: '/terms-of-service', file: 'terms-of-service.html' },
+    { route: '/privacy-policy', file: 'privacy-policy.html' }
+  ];
+
+  for (const page of protectedHtmlPages) {
+    app.get(page.route, requirePageAuth, (_request, response) => {
+      response.setHeader('Cache-Control', 'no-store');
+      return response.sendFile(path.join(PUBLIC_ROOT_DIR, page.file));
+    });
+  }
+
+  // menyisipkan tautan panel developer dengan badge segi-enam developer pada dropdown profil
+  function buildDashboardHtmlForSession(sessionUser) {
+    const dashboardFilePath = path.join(PUBLIC_ROOT_DIR, 'dashboard.html');
+    const rawHtml = fs.readFileSync(dashboardFilePath, 'utf-8');
+
+    if (!isExclusiveAdminSession(sessionUser)) {
+      return rawHtml;
+    }
+
+    const devNavButtonHtml = [
+      '            <a id="navAdminPanelLink" href="/developer" onclick="toggleUserDropdownMenu()" class="w-full text-left px-3 py-2 flex items-center justify-between text-rose-300 hover:bg-rose-500/10 transition-colors font-semibold">',
+      '              <span class="flex items-center gap-2">',
+      '                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>',
+      '                <span>Panel Developer</span>',
+      '              </span>',
+      '              <span class="role-hex-badge role-hex-developer shrink-0">DEVELOPER</span>',
+      '            </a>'
+    ].join('\n');
+
+    return rawHtml.replace(
+      /(<div[^>]*id="userDropdownMenuPopup"[\s\S]*?<div\s+class="py-1">)/,
+      `$1\n${devNavButtonHtml}`
+    );
+  }
+
+  app.get('/', (request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
+    return response.redirect(302, sessionUser ? '/dashboard' : '/login');
+  });
+
+  app.get(['/login', '/login.html'], (request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    if (getSessionUserFromCookieHeader(request.headers.cookie)) {
+      return response.redirect(302, '/dashboard');
+    }
+    return response.sendFile(path.join(PUBLIC_ROOT_DIR, 'login.html'));
+  });
+
+  app.get(['/dashboard', '/dashboard.html'], (request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
+    if (!sessionUser) {
+      return response.redirect(302, '/login');
+    }
+
+    const renderedHtml = buildDashboardHtmlForSession(sessionUser);
+    return response.status(200).type('html').send(renderedHtml);
+  });
+
+  // menyamarkan rute lama /admin dengan 404 agar rute /developer tidak terbongkar
+  app.get(['/admin', '/admin/', '/admin.html'], (_request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    return response.status(404).type('text/plain').send(GLOBAL_MESSAGES.errors.pageNotFound);
+  });
+
+  // melayani halaman panel developer hanya untuk sesi eksklusif terverifikasi
+  app.get(['/developer', '/developer/', '/developer.html'], (request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
+    if (!sessionUser) {
+      return response.redirect(302, '/login');
+    }
+    if (!isExclusiveAdminSession(sessionUser)) {
+      return response.redirect(302, '/dashboard');
+    }
+
+    const devFilePath = path.join(PUBLIC_ROOT_DIR, 'developer.html');
+    if (!fs.existsSync(devFilePath)) {
+      return response.status(404).send(GLOBAL_MESSAGES.errors.pageNotFound);
+    }
+    return response.sendFile(devFilePath);
+  });
+
+  // memproteksi /app-core.js agar hanya dimuat oleh tag script dari halaman terautentikasi
+  app.get('/app-core.js', (request, response) => {
+    const userAgent = String(request.headers['user-agent'] || '').trim();
+    const secFetchDest = String(request.headers['sec-fetch-dest'] || '').toLowerCase();
+    const secFetchSite = String(request.headers['sec-fetch-site'] || '').toLowerCase();
+    const refererHeader = String(request.headers.referer || '').toLowerCase();
+    const automatedUaRegex = /(axios|curl|wget|node-fetch|undici|got\/|python|requests|httpx|aiohttp|postman|insomnia|httpie|scrapy|okhttp|go-http-client|java\/|libwww|headless|puppeteer|playwright|phantomjs)/i;
+
+    const isAutomatedClient = !userAgent || automatedUaRegex.test(userAgent) || !userAgent.includes('Mozilla/');
+    const isValidScriptRequest = secFetchDest === 'script' && secFetchSite === 'same-origin';
+    const isAllowedReferer = refererHeader.includes('/dashboard') || refererHeader.includes('/chat');
+    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
+
+    if (isAutomatedClient || !isValidScriptRequest || !isAllowedReferer || !sessionUser) {
+      return response.status(403).type('text/plain').send('403 Forbidden');
+    }
+
+    response.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    response.setHeader('Pragma', 'no-cache');
+    response.setHeader('Expires', '0');
+    return response.sendFile(path.join(PUBLIC_ROOT_DIR, 'app-core.js'));
+  });
+
+  // memproteksi /music-player.js setara /app-core.js
+  app.get('/music-player.js', (request, response) => {
+    const userAgent = String(request.headers['user-agent'] || '').trim();
+    const secFetchDest = String(request.headers['sec-fetch-dest'] || '').toLowerCase();
+    const secFetchSite = String(request.headers['sec-fetch-site'] || '').toLowerCase();
+    const refererHeader = String(request.headers.referer || '').toLowerCase();
+    const automatedUaRegex = /(axios|curl|wget|node-fetch|undici|got\/|python|requests|httpx|aiohttp|postman|insomnia|httpie|scrapy|okhttp|go-http-client|java\/|libwww|headless|puppeteer|playwright|phantomjs)/i;
+
+    const isAutomatedClient = !userAgent || automatedUaRegex.test(userAgent) || !userAgent.includes('Mozilla/');
+    const isValidScriptRequest = secFetchDest === 'script' && secFetchSite === 'same-origin';
+    const isAllowedReferer = refererHeader.includes('/dashboard') || refererHeader.includes('/chat');
+    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
+
+    if (isAutomatedClient || !isValidScriptRequest || !isAllowedReferer || !sessionUser) {
+      return response.status(403).type('text/plain').send('403 Forbidden');
+    }
+
+    response.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    response.setHeader('Pragma', 'no-cache');
+    response.setHeader('Expires', '0');
+    return response.sendFile(path.join(PUBLIC_ROOT_DIR, 'music-player.js'));
+  });
+
+  const IMMUTABLE_VENDOR_ASSETS = new Set(['chart.js', 'tailwind.js', 'xu-splash.js']);
+
+  app.use(express.static(PUBLIC_ROOT_DIR, {
+    index: false,
+    setHeaders(res, filePath) {
+      if (IMMUTABLE_VENDOR_ASSETS.has(path.basename(filePath))) {
+        res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+      }
+    }
+  }));
+
+  app.get('/api/auth/config', (_request, response) => {
+    response.status(200).json({
+      googleClientId: GOOGLE_CLIENT_ID,
+      volumePath: SESSIONS_VOLUME_ROOT,
+      pluginsPath: PLUGINS_ROOT_DIR
+    });
+  });
+
+  app.post('/api/auth/google', async (request, response) => {
+    try {
+      const verifiedUser = await verifyGoogleCredentialToken(request.body?.credential);
+      setSessionCookie(request, response, createSignedSessionToken(verifiedUser));
+      response.status(200).json({ isAuthenticated: true, user: verifiedUser });
+    } catch (authError) {
+      response.status(401).json({ isAuthenticated: false, errorMessage: authError.message });
+    }
+  });
+
+  // login akun lokal menggunakan email dan kata sandi
+  app.post('/api/auth/login', (request, response) => {
+    try {
+      const verifiedUser = loginLocalEmailAccount({
+        email: request.body?.email,
+        password: request.body?.password
+      });
+      setSessionCookie(request, response, createSignedSessionToken(verifiedUser));
+      return response.status(200).json({ isAuthenticated: true, user: verifiedUser });
+    } catch (authError) {
+      return response.status(401).json({ isAuthenticated: false, errorMessage: authError.message });
+    }
+  });
+
+  // pendaftaran akun lokal baru dengan immediate vault sync
+  app.post('/api/auth/register', async (request, response) => {
+    try {
+      const createdUser = registerLocalEmailAccount({
+        email: request.body?.email,
+        password: request.body?.password
+      });
+      await flushDatabaseToVaultImmediate();
+      setSessionCookie(request, response, createSignedSessionToken(createdUser));
+      return response.status(201).json({ isAuthenticated: true, user: createdUser });
+    } catch (registerError) {
+      return response.status(400).json({ isAuthenticated: false, errorMessage: registerError.message });
+    }
+  });
+
+  app.get('/api/auth/me', (request, response) => {
+    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
+    if (!sessionUser) return response.status(401).json({ isAuthenticated: false });
+    return response.status(200).json({
+      isAuthenticated: true,
+      isAdmin: isExclusiveAdminSession(sessionUser),
+      user: sessionUser
+    });
+  });
+
+  app.post('/api/auth/logout', (request, response) => {
+    clearSessionCookie(request, response);
+    response.status(200).json({ isLoggedOut: true });
+  });
+
+  // mengganti kata sandi akun lokal dengan immediate vault sync
+  app.post('/api/auth/password/change', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const updated = changeLocalAccountPassword({
+        userId: request.sessionUser.googleId,
+        email: request.sessionUser.email,
+        currentPassword: request.body?.currentPassword,
+        newPassword: request.body?.newPassword
+      });
+      await flushDatabaseToVaultImmediate();
+      return response.status(200).json({
+        isSuccess: true,
+        email: updated.email,
+        message: GLOBAL_MESSAGES.success.passwordUpdated
+      });
+    } catch (changeErr) {
+      return response.status(400).json({ isSuccess: false, errorMessage: changeErr.message });
+    }
+  });
+
+  // meminta kode otp reset password yang dikirim ke nomor whatsapp owner terdaftar
+  app.post('/api/auth/password/request-otp', async (request, response) => {
+    try {
+      const normalizedEmail = String(request.body?.email || '').trim().toLowerCase();
+      if (!normalizedEmail) {
+        return response.status(400).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.emailRequired });
+      }
+
+      const account = findAuthAccountByEmail(normalizedEmail);
+      if (!account) {
+        return response.status(404).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.localEmailNotRegistered });
+      }
+
+      const userDb = readBotDatabase(account.userId);
+      const registeredOwners = [
+        ...(Array.isArray(userDb.settings?.owners) ? userDb.settings.owners : []),
+        userDb.phoneNumber
+      ]
+        .map((n) => String(n || '').replace(/\D/g, ''))
+        .filter((n) => n.length >= 8);
+
+      const targetPhone = registeredOwners[0];
+      if (!targetPhone) {
+        return response.status(400).json({
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.noPhoneForOtp
+        });
+      }
+
+      const otpRecord = createPasswordResetOtp({
+        email: normalizedEmail,
+        userId: account.userId,
+        targetPhone
+      });
+
+      const sendResult = await sendSystemOtpWhatsAppMessage(activeSocketIoServer, {
+        preferredUserId: account.userId,
+        targetPhone: otpRecord.targetPhone,
+        email: normalizedEmail,
+        otpCode: otpRecord.otpCode
+      });
+
+      if (!sendResult.isSuccess) {
+        return response.status(503).json({ isSuccess: false, errorMessage: sendResult.errorMessage });
+      }
+
+      const maskedPhone = `${targetPhone.slice(0, 4)}****${targetPhone.slice(-3)}`;
+      return response.status(200).json({
+        isSuccess: true,
+        maskedPhone,
+        expiresAt: otpRecord.expiresAt,
+        message: formatMsg(GLOBAL_MESSAGES.success.otpSent, { maskedPhone })
+      });
+    } catch (otpErr) {
+      return response.status(400).json({ isSuccess: false, errorMessage: otpErr.message });
+    }
+  });
+
+  // memverifikasi otp whatsapp dan menyimpan kata sandi baru
+  app.post('/api/auth/password/verify-otp', async (request, response) => {
+    try {
+      const result = verifyAndResetPasswordWithOtp({
+        email: request.body?.email,
+        otpCode: request.body?.otpCode,
+        newPassword: request.body?.newPassword
+      });
+      await flushDatabaseToVaultImmediate();
+      return response.status(200).json({
+        isSuccess: true,
+        email: result.email,
+        message: GLOBAL_MESSAGES.success.passwordReset
+      });
+    } catch (verifyErr) {
+      return response.status(400).json({ isSuccess: false, errorMessage: verifyErr.message });
+    }
+  });
+
+  // mengirim pesan whatsapp eksternal berbasis api key per user
+  app.post('/api/v1/gateway/send', async (request, response) => {
+    try {
+      const authHeader = String(request.headers.authorization || '').trim();
+      const bearerKey = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+      const rawApiKey = String(request.headers['x-api-key'] || request.headers['apikey'] || bearerKey || '').trim();
+
+      if (!rawApiKey) {
+        return response.status(401).json({
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.apiKeyRequired
+        });
+      }
+
+      const ownerMatch = findUserByApiKey(rawApiKey);
+      if (!ownerMatch) {
+        return response.status(403).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.apiKeyInvalid });
+      }
+
+      if (isBotSubscriptionExpired(ownerMatch.googleUserId, ownerMatch.userDatabase)) {
+        return response.status(402).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.subscriptionExpired });
+      }
+
+      const resolvedMediaUrl = request.body?.mediaUrl || request.body?.imageUrl || '';
+      const resolvedMediaBase64 = request.body?.mediaBase64 || request.body?.imageBase64 || '';
+      const resolvedMediaType = String(
+        request.body?.mediaType || ((resolvedMediaUrl || resolvedMediaBase64) ? 'image' : 'text')
+      ).trim().toLowerCase();
+
+      const sendResult = await sendDirectWhatsAppMessage(activeSocketIoServer, ownerMatch.googleUserId, {
+        targetJid: request.body?.targetJid || request.body?.to || request.body?.number,
+        mediaType: resolvedMediaType,
+        message: request.body?.message || request.body?.text,
+        caption: request.body?.caption,
+        mediaUrl: resolvedMediaUrl,
+        mediaBase64: resolvedMediaBase64,
+        ptt: Boolean(request.body?.ptt),
+        fileName: request.body?.fileName,
+        mimetype: request.body?.mimetype,
+        location: request.body?.location,
+        contact: request.body?.contact,
+        mentionAll: Boolean(request.body?.mentionAll),
+        sourceRoute: '/api/v1/gateway/send'
+      });
+
+      if (!sendResult.isSuccess) {
+        return response.status(400).json(sendResult);
+      }
+
+      const updatedStats = recordApiKeyUsage(ownerMatch.googleUserId);
+      return response.status(200).json({
+        isSuccess: true,
+        targetJid: sendResult.targetJid,
+        messageId: sendResult.messageId,
+        apiKeyStats: updatedStats
+      });
+    } catch (gatewayErr) {
+      return response.status(500).json({ isSuccess: false, errorMessage: gatewayErr.message });
+    }
+  });
+
+  // memproteksi endpoint manajemen api key agar hanya aktif saat bot terhubung
+  app.get('/api/gateway/key', requireAuthenticatedUserApi, (request, response) => {
+    const userId = request.sessionUser.googleId;
+    const activeSession = activeBotSessions.get(userId);
+    const isConnected = Boolean(activeSession && activeSession.status === 'CONNECTED' && activeSession.socketInstance);
+    const userDb = readBotDatabase(userId);
+    return response.status(200).json({
+      isSuccess: true,
+      isBotConnected: isConnected,
+      apiKey: isConnected ? (userDb.apiKey || null) : null,
+      apiKeyStats: userDb.apiKeyStats || { createdAt: 0, lastUsedAt: 0, totalCalls: 0 }
+    });
+  });
+
+  app.post('/api/gateway/key/generate', requireAuthenticatedUserApi, async (request, response) => {
+    const userId = request.sessionUser.googleId;
+    const activeSession = activeBotSessions.get(userId);
+    if (!activeSession || activeSession.status !== 'CONNECTED' || !activeSession.socketInstance) {
+      return response.status(409).json({
+        isSuccess: false,
+        errorMessage: GLOBAL_MESSAGES.errors.botOfflineConnectFirst
+      });
+    }
+    const generated = generateUserApiKey(userId);
+    await flushDatabaseToVaultImmediate();
+    return response.status(200).json({ isSuccess: true, ...generated });
+  });
+
+  app.delete('/api/gateway/key', requireAuthenticatedUserApi, async (request, response) => {
+    const userId = request.sessionUser.googleId;
+    const activeSession = activeBotSessions.get(userId);
+    if (!activeSession || activeSession.status !== 'CONNECTED' || !activeSession.socketInstance) {
+      return response.status(409).json({
+        isSuccess: false,
+        errorMessage: GLOBAL_MESSAGES.errors.botOfflineConnectFirst
+      });
+    }
+    revokeUserApiKey(userId);
+    await flushDatabaseToVaultImmediate();
+    return response.status(200).json({ isSuccess: true, apiKey: null });
+  });
+
+  // menukarkan kode voucher trial atau perpanjangan oleh user
+  app.post('/api/vouchers/redeem', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const redeemed = redeemVoucherForUser(request.sessionUser.googleId, request.body?.code);
+      await flushDatabaseToVaultImmediate();
+      emitUserStatsSnapshot(activeSocketIoServer, request.sessionUser.googleId, redeemed.userDatabase);
+      emitAdminGlobalSessionsSnapshot(activeSocketIoServer);
+      if (activeSocketIoServer) {
+        activeSocketIoServer.to('platform_admins').emit('admin:vouchers:data', listVouchers());
+      }
+      return response.status(200).json({
+        isSuccess: true,
+        addedDays: redeemed.addedDays,
+        subscription: redeemed.userDatabase.subscription
+      });
+    } catch (redeemErr) {
+      return response.status(400).json({ isSuccess: false, errorMessage: redeemErr.message });
+    }
+  });
+
+  // membersihkan cache pre-key sesi baileys milik user tanpa menghapus creds.json
+  app.post('/api/session/clear-prekeys', requireAuthenticatedUserApi, (request, response) => {
+    const result = clearUserSessionPreKeys(activeSocketIoServer, request.sessionUser.googleId);
+    if (!result.isSuccess) {
+      return response.status(400).json(result);
+    }
+    return response.status(200).json(result);
+  });
+
+  // memperpanjang masa aktif user target oleh admin dengan immediate vault sync dan audit log
+  app.post('/api/admin/subscription/extend', requireExclusiveAdminApi, async (request, response) => {
+    try {
+      const targetGoogleId = String(request.body?.googleUserId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+      const durationDays = Number(request.body?.durationDays || 0);
+
+      if (!targetGoogleId) {
+        return response.status(400).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.invalidTargetGoogleId });
+      }
+      if (![7, 30, 90].includes(durationDays)) {
+        return response.status(400).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.invalidExtendDuration });
+      }
+
+      const updatedDb = extendUserSubscriptionAtomic(targetGoogleId, durationDays);
+      appendPlatformAuditLog({
+        actorId: request.adminSessionUser.googleId,
+        actorName: request.adminSessionUser.fullName || 'Developer',
+        actorRole: 'DEVELOPER',
+        category: 'SUBSCRIPTION',
+        action: 'EXTEND_SUBSCRIPTION',
+        target: targetGoogleId,
+        detail: `Perpanjangan masa aktif +${durationDays} hari (${updatedDb.subscription?.plan || 'Pro'}).`
+      });
+      await flushDatabaseToVaultImmediate();
+      emitUserStatsSnapshot(activeSocketIoServer, targetGoogleId, updatedDb);
+      emitAdminGlobalSessionsSnapshot(activeSocketIoServer);
+
+      return response.status(200).json({
+        isSuccess: true,
+        googleUserId: targetGoogleId,
+        subscription: updatedDb.subscription
+      });
+    } catch (extendError) {
+      return response.status(500).json({ isSuccess: false, errorMessage: extendError.message });
+    }
+  });
+
+  // manajemen crud kode voucher oleh admin
+  app.get('/api/admin/vouchers', requireExclusiveAdminApi, (_request, response) => {
+    return response.status(200).json({ isSuccess: true, vouchers: listVouchers() });
+  });
+
+  app.post('/api/admin/vouchers', requireExclusiveAdminApi, async (request, response) => {
+    try {
+      const created = createVoucher({
+        code: request.body?.code,
+        durationDays: request.body?.durationDays,
+        planName: request.body?.planName,
+        maxUses: request.body?.maxUses,
+        expiresAt: request.body?.expiresAt
+      });
+      await flushDatabaseToVaultImmediate();
+      const latestList = listVouchers();
+      if (activeSocketIoServer) {
+        activeSocketIoServer.to('platform_admins').emit('admin:vouchers:data', latestList);
+      }
+      return response.status(201).json({ isSuccess: true, voucher: created, vouchers: latestList });
+    } catch (err) {
+      return response.status(400).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  app.patch('/api/admin/vouchers/:code', requireExclusiveAdminApi, async (request, response) => {
+    try {
+      const updated = updateVoucher(request.params.code, request.body || {});
+      await flushDatabaseToVaultImmediate();
+      const latestList = listVouchers();
+      if (activeSocketIoServer) {
+        activeSocketIoServer.to('platform_admins').emit('admin:vouchers:data', latestList);
+      }
+      return response.status(200).json({ isSuccess: true, voucher: updated, vouchers: latestList });
+    } catch (err) {
+      return response.status(400).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  app.delete('/api/admin/vouchers/:code', requireExclusiveAdminApi, async (request, response) => {
+    const deleted = deleteVoucher(request.params.code);
+    if (!deleted) {
+      return response.status(404).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.voucherNotFound });
+    }
+    await flushDatabaseToVaultImmediate();
+    const latestList = listVouchers();
+    if (activeSocketIoServer) {
+      activeSocketIoServer.to('platform_admins').emit('admin:vouchers:data', latestList);
+    }
+    return response.status(200).json({ isSuccess: true, vouchers: latestList });
+  });
+
+  // menyinkronkan perpanjangan paket lunas ke supabase vault dan dashboard socket
+  async function syncPaidQrisOrderRealtime(orderResult) {
+    if (!orderResult?.isSuccess || !orderResult?.newlyPaid) return;
+    await flushDatabaseToVaultImmediate();
+    const targetUserId = orderResult.googleUserId || orderResult.order?.googleUserId;
+    if (targetUserId && activeSocketIoServer) {
+      const latestDb = orderResult.userDatabase || readBotDatabase(targetUserId);
+      emitUserStatsSnapshot(activeSocketIoServer, targetUserId, latestDb);
+      emitAdminGlobalSessionsSnapshot(activeSocketIoServer);
+    }
+  }
+
+  // membuat transaksi auto-checkout qris tako
+  app.post('/api/payment/qris/create', requireAuthenticatedUserApi, async (req, res) => {
+    try {
+      const packageId = String(req.body?.packageId || '').trim();
+      const result = await createQrisOrder(req.sessionUser.googleId, packageId);
+      return res.status(result.isSuccess ? 200 : (result.statusCode || 400)).json(result);
+    } catch (err) {
+      return res.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // mengecek status transaksi qris dengan fallback otomatis ke api tako
+  app.get('/api/payment/qris/status/:orderId', requireAuthenticatedUserApi, async (req, res) => {
+    try {
+      const result = await getQrisOrderStatus(req.params.orderId, req.sessionUser.googleId);
+      if (result.isSuccess && result.newlyPaid) {
+        await syncPaidQrisOrderRealtime(result);
+      }
+      return res.status(result.isSuccess ? 200 : 404).json(result);
+    } catch (err) {
+      return res.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // menerima webhook callback pembayaran lunas dari tako dengan validasi hmac sha-256
+  app.post('/api/payment/qris/webhook', async (req, res) => {
+    try {
+      const result = handleTakoWebhookPayload({
+        rawBody: req.rawBody,
+        body: req.body,
+        signatureHeader: req.headers['x-tako-signature']
+      });
+      if (result.isSuccess && result.newlyPaid) {
+        await syncPaidQrisOrderRealtime(result);
+      }
+      return res.status(result.statusCode || (result.isSuccess ? 200 : 400)).json(result);
+    } catch (err) {
+      return res.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // mengambil riwayat transaksi qris milik user
+  app.get('/api/payment/qris/history', requireAuthenticatedUserApi, (req, res) => {
+    const result = listUserQrisOrders(req.sessionUser.googleId);
+    return res.status(200).json(result);
+  });
+
+  // membatalkan transaksi qris yang masih pending
+  app.post('/api/payment/qris/cancel/:orderId', requireAuthenticatedUserApi, (req, res) => {
+    const result = cancelQrisOrder(req.params.orderId, req.sessionUser.googleId);
+    return res.status(result.isSuccess ? 200 : 400).json(result);
+  });
+
+  // mengambil katalog paket qris aktif
+  app.get('/api/payment/qris/packages', requireAuthenticatedUserApi, (_req, res) => {
+    return res.status(200).json({ isSuccess: true, packages: Object.values(PACKAGE_CATALOG) });
+  });
+
+  // monitor sesi global terpusat dan aksi massal admin
+  app.get('/api/admin/sessions', requireExclusiveAdminApi, (_request, response) => {
+    const monitor = getAllUsersGlobalMonitorSnapshot(activeBotSessions);
+    return response.status(200).json({ isSuccess: true, ...monitor });
+  });
+
+  app.post('/api/admin/sessions/action', requireExclusiveAdminApi, async (request, response) => {
+    try {
+      const actionResult = await executeAdminSessionControlAction({
+        action: request.body?.action,
+        targetUserIds: request.body?.userIds || request.body?.userId,
+        durationDays: request.body?.durationDays
+      });
+      return response.status(200).json({ isSuccess: true, ...actionResult });
+    } catch (actionErr) {
+      return response.status(400).json({ isSuccess: false, errorMessage: actionErr.message });
+    }
+  });
+
+  // memicu pengiriman auto-backup zip ke whatsapp admin secara manual
+  app.post('/api/admin/backup/run', requireExclusiveAdminApi, async (_request, response) => {
+    const result = await runScheduledBackupNow();
+    return response.status(result.isSuccess ? 200 : 500).json(result);
+  });
+
+  // memeriksa status sinkronisasi supabase private vault
+  app.get('/api/admin/vault/status', requireExclusiveAdminApi, (_request, response) => {
+    return response.status(200).json({ isSuccess: true, vault: getVaultSyncStatus() });
+  });
+
+  // memaksa sinkronisasi penuh database.json, plugins, dan konfigurasi ke supabase vault
+  app.post('/api/admin/vault/sync', requireExclusiveAdminApi, async (_request, response) => {
+    try {
+      const result = await syncAllVaultDataNow('manual');
+      return response.status(200).json(result);
+    } catch (vaultErr) {
+      return response.status(500).json({ isSuccess: false, errorMessage: vaultErr.message });
+    }
+  });
+
+  // mengambil daftar pengumuman global
+  app.get('/api/admin/announcements', requireExclusiveAdminApi, (_request, response) => {
+    return response.status(200).json({
+      isSuccess: true,
+      announcements: getGlobalAnnouncements()
+    });
+  });
+
+  // menerbitkan pengumuman baru sekaligus menyiarkan notifikasi web push ke semua perangkat
+  app.post('/api/admin/announcements', requireExclusiveAdminApi, async (request, response) => {
+    try {
+      const title = String(request.body?.title || '').trim();
+      const category = String(request.body?.category || 'INFO').toUpperCase();
+      const text = String(request.body?.text || '').trim();
+      const sendPush = request.body?.sendPush !== false;
+
+      if (!text) {
+        return response.status(400).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.announcementTextRequired });
+      }
+
+      const created = addGlobalAnnouncement({ title, category, text });
+      const pushStats = await broadcastAnnouncementsUpdate(activeSocketIoServer, created.list, created.item, sendPush);
+
+      return response.status(200).json({
+        isSuccess: true,
+        announcement: created.item,
+        announcements: created.list,
+        pushSentCount: Number(pushStats?.sentCount || 0)
+      });
+    } catch (createError) {
+      return response.status(500).json({ isSuccess: false, errorMessage: createError.message });
+    }
+  });
+
+  // mengirim notifikasi web push uji coba ke perangkat developer yang sedang login
+  app.post('/api/admin/push/test', requireExclusiveAdminApi, async (request, response) => {
+    try {
+      const targetUid = request.adminSessionUser.googleId;
+      const result = await sendWebPushToUser(targetUid, {
+        title: GLOBAL_MESSAGES.push.devTestTitle,
+        body: GLOBAL_MESSAGES.push.devTestBody,
+        tag: `dev_push_test_${Date.now()}`,
+        url: '/developer'
+      });
+      return response.status(200).json({ isSuccess: true, ...result });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // mengambil daftar seluruh user whatsapp lintas bot beserta asal pemilik dan status optimasi
+  app.get('/api/admin/wa-users', requireExclusiveAdminApi, (_request, response) => {
+    try {
+      const snapshot = getAllWhatsappUsersCrossBotSnapshot(activeBotSessions);
+      return response.status(200).json({ isSuccess: true, ...snapshot });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // mengelola user whatsapp lintas bot sekaligus mencatat jejak audit developer
+  app.post('/api/admin/wa-users/action', requireExclusiveAdminApi, async (request, response) => {
+    try {
+      const action = String(request.body?.action || '').trim().toLowerCase();
+      const actorId = request.adminSessionUser.googleId;
+      const actorName = request.adminSessionUser.fullName || 'Developer';
+
+      if (action === 'prune_private') {
+        const pruneRes = prunePrivateOnlyWhatsappUsers(activeBotSessions, activeCoreModules);
+        appendPlatformAuditLog({
+          actorId,
+          actorName,
+          actorRole: 'DEVELOPER',
+          category: 'DATABASE',
+          action: 'PRUNE_PRIVATE_USERS',
+          target: 'global.db.users',
+          detail: `Optimasi ${pruneRes.prunedCount} user Private Bot menjadi hanya id & name.`
+        });
+        await flushDatabaseToVaultImmediate();
+        const latest = getAllWhatsappUsersCrossBotSnapshot(activeBotSessions);
+        return response.status(200).json({
+          isSuccess: true,
+          action,
+          prunedCount: pruneRes.prunedCount,
+          ...latest
+        });
+      }
+
+      if (action === 'update_status') {
+        const updated = updateWhatsappUserScopedByDeveloper(
+          {
+            jid: request.body?.jid,
+            ownerId: request.body?.ownerId,
+            limit: request.body?.limit,
+            premium: request.body?.premium,
+            banned: request.body?.banned
+          },
+          activeCoreModules
+        );
+        appendPlatformAuditLog({
+          actorId,
+          actorName,
+          actorRole: 'DEVELOPER',
+          category: 'USER_MOD',
+          action: 'UPDATE_WA_USER',
+          target: String(request.body?.jid || ''),
+          detail: `Limit: ${updated.limit}, Premium: ${updated.premium ? 'Ya' : 'Tidak'}, Banned: ${updated.banned ? 'Ya' : 'Tidak'}.`
+        });
+        const latest = getAllWhatsappUsersCrossBotSnapshot(activeBotSessions);
+        return response.status(200).json({
+          isSuccess: true,
+          action,
+          updated,
+          ...latest
+        });
+      }
+
+      if (action === 'delete_user') {
+        const deleted = deleteWhatsappUserGlobalByDeveloper(request.body?.jid, activeCoreModules);
+        appendPlatformAuditLog({
+          actorId,
+          actorName,
+          actorRole: 'DEVELOPER',
+          category: 'USER_MOD',
+          action: 'DELETE_WA_USER',
+          target: deleted.deletedJid,
+          detail: `Menghapus permanen user WA +${deleted.number} dari database global.`
+        });
+        await flushDatabaseToVaultImmediate();
+        const latest = getAllWhatsappUsersCrossBotSnapshot(activeBotSessions);
+        return response.status(200).json({
+          isSuccess: true,
+          action,
+          deleted,
+          ...latest
+        });
+      }
+
+      return response.status(400).json({
+        isSuccess: false,
+        errorMessage: 'Aksi tidak valid. Gunakan: prune_private, update_status, atau delete_user.'
+      });
+    } catch (actionErr) {
+      return response.status(400).json({ isSuccess: false, errorMessage: actionErr.message });
+    }
+  });
+
+  // mengambil snapshot live queue, memori, soket aktif, dan status circuit breaker
+  app.get('/api/admin/inspector', requireExclusiveAdminApi, (_request, response) => {
+    try {
+      const inspector = getRuntimeQueueAndMemoryInspectorSnapshot();
+      return response.status(200).json({ isSuccess: true, inspector });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // membersihkan cache ram sementara dan memicu gc secara manual dari panel developer
+  app.post('/api/admin/inspector/clear-cache', requireExclusiveAdminApi, (request, response) => {
+    try {
+      const result = clearRuntimeMemoryCaches({
+        clearInbox: request.body?.clearInbox !== false,
+        clearLogs: Boolean(request.body?.clearLogs),
+        clearBreakers: Boolean(request.body?.clearBreakers)
+      });
+      appendPlatformAuditLog({
+        actorId: request.adminSessionUser.googleId,
+        actorName: request.adminSessionUser.fullName || 'Developer',
+        actorRole: 'DEVELOPER',
+        category: 'SYSTEM',
+        action: 'CLEAR_RUNTIME_CACHE',
+        target: 'RAM',
+        detail: `RSS ${result.beforeRssMb} MB -> ${result.afterRssMb} MB (Inbox: ${result.clearedInboxUsers}, Cooldown: ${result.clearedCooldowns}).`
+      });
+      const inspector = getRuntimeQueueAndMemoryInspectorSnapshot();
+      return response.status(200).json({ isSuccess: true, result, inspector });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // mereset status circuit breaker pada sesi tertentu atau seluruh sesi
+  app.post('/api/admin/inspector/reset-breaker', requireExclusiveAdminApi, (request, response) => {
+    try {
+      const targetUserId = String(request.body?.googleUserId || '').trim();
+      const resetRes = resetSessionCircuitBreaker(targetUserId);
+      appendPlatformAuditLog({
+        actorId: request.adminSessionUser.googleId,
+        actorName: request.adminSessionUser.fullName || 'Developer',
+        actorRole: 'DEVELOPER',
+        category: 'SYSTEM',
+        action: 'RESET_CIRCUIT_BREAKER',
+        target: targetUserId || 'ALL_SESSIONS',
+        detail: `Mereset ${resetRes.clearedCount} status circuit breaker aktif.`
+      });
+      const inspector = getRuntimeQueueAndMemoryInspectorSnapshot();
+      return response.status(200).json({ isSuccess: true, ...resetRes, inspector });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // mengambil laporan kesehatan database dan daftar snapshot tersimpan
+  app.get('/api/admin/db-health', requireExclusiveAdminApi, (_request, response) => {
+    try {
+      const data = getDatabaseHealthAndSnapshots();
+      return response.status(200).json({ isSuccess: true, ...data });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // membuat snapshot database baru secara manual dari panel developer
+  app.post('/api/admin/db-snapshots/create', requireExclusiveAdminApi, async (request, response) => {
+    try {
+      const snapshot = createDatabaseSnapshot({
+        label: request.body?.label,
+        actorId: request.adminSessionUser.googleId,
+        actorName: request.adminSessionUser.fullName || 'Developer'
+      });
+      appendPlatformAuditLog({
+        actorId: request.adminSessionUser.googleId,
+        actorName: request.adminSessionUser.fullName || 'Developer',
+        actorRole: 'DEVELOPER',
+        category: 'DATABASE',
+        action: 'CREATE_SNAPSHOT',
+        target: snapshot.id,
+        detail: `Snapshot "${snapshot.label}" dibuat (${snapshot.totalSizeLabel}).`
+      });
+      await flushDatabaseToVaultImmediate();
+      const latest = getDatabaseHealthAndSnapshots();
+      return response.status(201).json({ isSuccess: true, snapshot, ...latest });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // melakukan rollback database ke snapshot terpilih dengan pemulihan cache ram instan
+  app.post('/api/admin/db-snapshots/:id/rollback', requireExclusiveAdminApi, async (request, response) => {
+    try {
+      const result = await rollbackDatabaseToSnapshot(request.params.id, activeCoreModules, {
+        actorId: request.adminSessionUser.googleId,
+        actorName: request.adminSessionUser.fullName || 'Developer'
+      });
+      emitAdminGlobalSessionsSnapshot(activeSocketIoServer);
+      return response.status(200).json({ isSuccess: true, ...result });
+    } catch (err) {
+      return response.status(400).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // menghapus satu snapshot database berdasarkan id
+  app.delete('/api/admin/db-snapshots/:id', requireExclusiveAdminApi, (request, response) => {
+    try {
+      const deleted = deleteDatabaseSnapshotById(request.params.id);
+      if (!deleted) {
+        return response.status(404).json({ isSuccess: false, errorMessage: 'Snapshot tidak ditemukan.' });
+      }
+      appendPlatformAuditLog({
+        actorId: request.adminSessionUser.googleId,
+        actorName: request.adminSessionUser.fullName || 'Developer',
+        actorRole: 'DEVELOPER',
+        category: 'DATABASE',
+        action: 'DELETE_SNAPSHOT',
+        target: String(request.params.id || ''),
+        detail: 'Menghapus arsip snapshot database dari volume.'
+      });
+      const latest = getDatabaseHealthAndSnapshots();
+      return response.status(200).json({ isSuccess: true, ...latest });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // mengambil daftar audit log aktivitas akun dan developer
+  app.get('/api/admin/audit-logs', requireExclusiveAdminApi, (request, response) => {
+    try {
+      const logs = listPlatformAuditLogs({
+        category: request.query?.category || 'ALL',
+        query: request.query?.q || '',
+        limit: Number(request.query?.limit || 100)
+      });
+      return response.status(200).json({ isSuccess: true, logs });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // membersihkan seluruh riwayat audit log lama
+  app.delete('/api/admin/audit-logs', requireExclusiveAdminApi, (request, response) => {
+    try {
+      const logs = clearPlatformAuditLogs({
+        actorId: request.adminSessionUser.googleId,
+        actorName: request.adminSessionUser.fullName || 'Developer'
+      });
+      return response.status(200).json({ isSuccess: true, logs });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // mengambil daftar saran fitur milik user yang sedang login
+  app.get('/api/suggestions/mine', requireAuthenticatedUserApi, (request, response) => {
+    const suggestions = listFeatureSuggestions(request.sessionUser.googleId);
+    return response.status(200).json({ isSuccess: true, suggestions });
+  });
+
+  // mengirim saran fitur atau kode plugin baru dari dashboard user dan memberi tahu developer
+  app.post('/api/suggestions', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const userId = request.sessionUser.googleId;
+      const profile = getOrSyncUserProfile(request.sessionUser, isExclusiveAdminSession(request.sessionUser));
+      const created = createFeatureSuggestion({
+        userId,
+        userName: profile?.displayName || request.sessionUser.fullName || 'Member',
+        botType: request.body?.botType,
+        featureName: request.body?.featureName,
+        submissionMode: request.body?.submissionMode,
+        description: request.body?.description,
+        pluginCode: request.body?.pluginCode
+      });
+
+      if (activeSocketIoServer) {
+        activeSocketIoServer.to('platform_admins').emit('suggestions:new', created);
+      }
+
+      sendWebPushToUser(EXCLUSIVE_ADMIN_GOOGLE_ID, {
+        title: formatMsg(GLOBAL_MESSAGES.push.newSuggestionTitle, { featureName: created.featureName }),
+        body: formatMsg(GLOBAL_MESSAGES.push.newSuggestionBody, {
+          userName: created.userName,
+          botTypeLabel: created.botType === 'private_bot' ? 'Private Bot' : 'Xu Bot'
+        }),
+        tag: `sug_new_${created.id}`,
+        url: '/developer'
+      }).catch(() => {});
+
+      return response.status(201).json({
+        isSuccess: true,
+        suggestion: created,
+        suggestions: listFeatureSuggestions(userId)
+      });
+    } catch (err) {
+      return response.status(400).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // mengambil seluruh saran fitur user untuk ditinjau pada halaman developer
+  app.get('/api/admin/suggestions', requireExclusiveAdminApi, (_request, response) => {
+    return response.status(200).json({
+      isSuccess: true,
+      suggestions: listFeatureSuggestions('')
+    });
+  });
+
+  // menyetujui atau menolak saran fitur lalu mengirim notifikasi socket dan web push ke pengirim
+  app.post('/api/admin/suggestions/:id/review', requireExclusiveAdminApi, async (request, response) => {
+    try {
+      const reviewerName = request.adminSessionUser.givenName || request.adminSessionUser.fullName || 'Developer';
+      const updated = reviewFeatureSuggestion(request.params.id, {
+        status: request.body?.status,
+        reason: request.body?.reason,
+        reviewerName
+      });
+      await flushDatabaseToVaultImmediate();
+
+      const isApproved = updated.status === 'APPROVED';
+      const statusTitle = isApproved
+        ? formatMsg(GLOBAL_MESSAGES.push.suggestionApprovedTitle, { featureName: updated.featureName })
+        : formatMsg(GLOBAL_MESSAGES.push.suggestionRejectedTitle, { featureName: updated.featureName });
+      const statusBody = updated.reviewReason
+        ? formatMsg(GLOBAL_MESSAGES.push.suggestionReviewNote, { reason: updated.reviewReason })
+        : (isApproved ? GLOBAL_MESSAGES.push.suggestionApprovedDefault : GLOBAL_MESSAGES.push.suggestionRejectedDefault);
+
+      if (activeSocketIoServer && updated.userId) {
+        activeSocketIoServer.to(`user_${updated.userId}`).emit('suggestion:reviewed', updated);
+      }
+
+      const pushStats = await sendWebPushToUser(updated.userId, {
+        title: statusTitle,
+        body: statusBody.slice(0, 180),
+        tag: `sug_rev_${updated.id}`,
+        url: '/dashboard'
+      }).catch(() => ({ sentCount: 0 }));
+
+      return response.status(200).json({
+        isSuccess: true,
+        suggestion: updated,
+        suggestions: listFeatureSuggestions(''),
+        pushSentCount: Number(pushStats?.sentCount || 0)
+      });
+    } catch (err) {
+      return response.status(400).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // menghapus satu pengumuman berdasarkan id
+  app.delete('/api/admin/announcements/:id', requireExclusiveAdminApi, (request, response) => {
+    try {
+      const updatedList = deleteGlobalAnnouncementById(request.params.id);
+      if (!updatedList) {
+        return response.status(404).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.announcementNotFound });
+      }
+
+      broadcastAnnouncementsUpdate(activeSocketIoServer, updatedList, null, false);
+
+      return response.status(200).json({
+        isSuccess: true,
+        announcements: updatedList
+      });
+    } catch (deleteError) {
+      return response.status(500).json({ isSuccess: false, errorMessage: deleteError.message });
+    }
+  });
+
+  // membersihkan seluruh pengumuman dari database.json
+  app.delete('/api/admin/announcements', requireExclusiveAdminApi, (_request, response) => {
+    try {
+      const emptyList = clearAllGlobalAnnouncements();
+      broadcastAnnouncementsUpdate(activeSocketIoServer, emptyList, null, false);
+
+      return response.status(200).json({
+        isSuccess: true,
+        announcements: emptyList
+      });
+    } catch (clearError) {
+      return response.status(500).json({ isSuccess: false, errorMessage: clearError.message });
+    }
+  });
+
+  // mengunduh arsip backup zip berisi plugins dan database.json khusus admin eksklusif
+  app.get('/api/backup/download', async (request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+
+    const sessionUser = getSessionUserFromCookieHeader(request.headers.cookie);
+    if (!sessionUser) {
+      return response.status(401).json({
+        isSuccess: false,
+        errorMessage: GLOBAL_MESSAGES.errors.backupAuthDenied
+      });
+    }
+
+    const resolvedRole = isExclusiveAdminSession(sessionUser) ? 'admin' : 'user';
+    if (resolvedRole !== 'admin') {
+      return response.status(403).json({
+        isSuccess: false,
+        errorMessage: GLOBAL_MESSAGES.errors.backupAdminOnly
+      });
+    }
+
+    try {
+      const { zipSync } = await import('fflate');
+      const zipEntries = {};
+
+      if (fs.existsSync(MAIN_DATABASE_FILE_PATH)) {
+        zipEntries['database.json'] = new Uint8Array(fs.readFileSync(MAIN_DATABASE_FILE_PATH));
+      }
+
+      const pluginFiles = scanPluginFilesRecursive(PLUGINS_ROOT_DIR);
+      for (const relativePath of pluginFiles) {
+        const fullPluginPath = path.join(PLUGINS_ROOT_DIR, relativePath);
+        if (fs.existsSync(fullPluginPath)) {
+          zipEntries[`plugins/${relativePath}`] = new Uint8Array(fs.readFileSync(fullPluginPath));
+        }
+      }
+
+      const archiveBuffer = Buffer.from(zipSync(zipEntries, { level: 6 }));
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+
+      response.setHeader('Content-Type', 'application/zip');
+      response.setHeader('Content-Disposition', `attachment; filename="jadibot-backup-${stamp}.zip"`);
+      return response.status(200).send(archiveBuffer);
+    } catch (backupError) {
+      return response.status(500).json({
+        isSuccess: false,
+        errorMessage: formatMsg(GLOBAL_MESSAGES.errors.backupArchiveFailed, { error: backupError.message })
+      });
+    }
+  });
+
+  // melayani file fallback lokal jika supabase storage tidak dikonfigurasi
+  app.get('/api/uploads/:folder/:ownerId/:fileName', (request, response) => {
+    const resolvedFile = resolveLocalUploadFilePath(
+      request.params.folder,
+      request.params.ownerId,
+      request.params.fileName
+    );
+    if (!resolvedFile || !fs.existsSync(resolvedFile)) {
+      return response.status(404).end();
+    }
+    response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    return response.sendFile(resolvedFile);
+  });
+
+  // mengambil data profil akun saat ini beserta daftar url stiker user
+  app.get('/api/profile/me', requireAuthenticatedUserApi, (request, response) => {
+    try {
+      const isAdmin = isExclusiveAdminSession(request.sessionUser);
+      const profile = getOrSyncUserProfile(request.sessionUser, isAdmin);
+      const stickers = getUserStickerUrls(request.sessionUser.googleId);
+      return response.status(200).json({ isSuccess: true, profile, stickers, isAdmin });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // memperbarui nama akun, handle discord atau sosmed, dan avatar ke supabase
+  app.post('/api/profile/update', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const userId = request.sessionUser.googleId;
+      const displayName = String(request.body?.displayName || '').trim();
+      const handle = request.body?.handle;
+      const avatarDataUrl = String(request.body?.avatarBase64 || '').trim();
+
+      if (displayName && displayName.length > 20) {
+        return response.status(400).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.displayNameTooLong });
+      }
+
+      let uploadedAvatarUrl = undefined;
+      if (avatarDataUrl) {
+        const uploaded = await uploadMediaToSupabaseStorage({
+          folder: 'avatars',
+          ownerId: userId,
+          dataUrl: avatarDataUrl,
+          maxBytes: 5 * 1024 * 1024
+        });
+        uploadedAvatarUrl = uploaded.url;
+      }
+
+      const updatedProfile = updateUserProfileAtomic(userId, {
+        displayName: displayName || undefined,
+        handle: typeof handle === 'string' ? handle : undefined,
+        avatarUrl: uploadedAvatarUrl
+      });
+
+      const refreshedToken = createSignedSessionToken({
+        ...request.sessionUser,
+        fullName: updatedProfile.displayName,
+        givenName: updatedProfile.displayName,
+        pictureUrl: updatedProfile.avatarUrl || request.sessionUser.pictureUrl
+      });
+      setSessionCookie(request, response, refreshedToken);
+
+      if (activeSocketIoServer) {
+        activeSocketIoServer.emit('community:members:update', getCommunityMembersList(onlineCommunityUserIds));
+      }
+
+      return response.status(200).json({ isSuccess: true, profile: updatedProfile });
+    } catch (err) {
+      return response.status(400).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // menghapus akun permanen dengan validasi dinamis dan immediate vault sync
+  app.post('/api/account/delete', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const sessionUser = request.sessionUser;
+      const isAdmin = isExclusiveAdminSession(sessionUser);
+      const currentProfile = getOrSyncUserProfile(sessionUser, isAdmin);
+
+      const expectedSessionName = String(sessionUser.fullName || sessionUser.givenName || 'User').trim();
+      const expectedProfileName = String(currentProfile?.displayName || expectedSessionName).trim();
+      const validExpectedPhrases = new Set([
+        `confirm ${expectedSessionName}`,
+        `confirm ${expectedProfileName}`
+      ]);
+
+      const providedDynamicPhrase = String(
+        request.body?.verifiedDynamicPhrase || request.body?.confirmationText || ''
+      ).trim();
+
+      if (!validExpectedPhrases.has(providedDynamicPhrase)) {
+        return response.status(400).json({
+          isSuccess: false,
+          errorMessage: formatMsg(GLOBAL_MESSAGES.errors.deleteConfirmMismatch, { name: expectedProfileName })
+        });
+      }
+
+      const targetUserId = sessionUser.googleId;
+      await destroyBotSession(activeSocketIoServer, activeCoreModules || {}, targetUserId, true, 'ACCOUNT_DELETED');
+      deleteUserAccountPermanently(targetUserId);
+      await flushDatabaseToVaultImmediate();
+      onlineCommunityUserIds.delete(targetUserId);
+      clearSessionCookie(request, response);
+
+      if (activeSocketIoServer) {
+        activeSocketIoServer.to(`user_${targetUserId}`).emit('auth:expired', {
+          errorMessage: GLOBAL_MESSAGES.errors.accountDeletedSession
+        });
+        activeSocketIoServer.emit('community:members:update', getCommunityMembersList(onlineCommunityUserIds));
+      }
+
+      return response.status(200).json({ isSuccess: true, deleted: true });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // mengunggah multi-stiker ke supabase storage dan menyimpan url saja di database.json
+  app.post('/api/stickers/upload', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const items = Array.isArray(request.body?.stickers) ? request.body.stickers : [];
+      if (items.length === 0) {
+        return response.status(400).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.stickerMinOne });
+      }
+
+      const userId = request.sessionUser.googleId;
+      const uploadedStickers = [];
+
+      for (const rawDataUrl of items.slice(0, 12)) {
+        const uploaded = await uploadMediaToSupabaseStorage({
+          folder: 'stickers',
+          ownerId: userId,
+          dataUrl: rawDataUrl,
+          maxBytes: 4 * 1024 * 1024
+        });
+        uploadedStickers.push({ url: uploaded.url, createdAt: Date.now() });
+      }
+
+      const latestStickers = appendUserStickerUrls(userId, uploadedStickers);
+      return response.status(200).json({
+        isSuccess: true,
+        addedCount: uploadedStickers.length,
+        stickers: latestStickers
+      });
+    } catch (err) {
+      return response.status(400).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // mengambil daftar url stiker milik user untuk sinkronisasi lintas perangkat
+  app.get('/api/stickers/list', requireAuthenticatedUserApi, (request, response) => {
+    const stickers = getUserStickerUrls(request.sessionUser.googleId);
+    return response.status(200).json({ isSuccess: true, stickers });
+  });
+
+  // menghapus stiker berdasarkan id dan mengantrekan pembersihan supabase jika nol referensi
+  app.delete('/api/stickers/:id', requireAuthenticatedUserApi, (request, response) => {
+    const userId = request.sessionUser.googleId;
+    const targetSticker = getUserStickerUrls(userId).find((item) => item?.id === request.params.id);
+    const stickers = removeUserStickerUrl(userId, request.params.id);
+
+    if (targetSticker?.url) {
+      enqueuePendingMediaDeletion([targetSticker.url]);
+    }
+
+    return response.status(200).json({ isSuccess: true, stickers });
+  });
+
+  // menyimpan atau menghapus stiker dari favorit dan mengantrekan pembersihan jika nol referensi
+  app.post('/api/stickers/favorite', requireAuthenticatedUserApi, (request, response) => {
+    try {
+      const userId = request.sessionUser.googleId;
+      const stickerUrl = String(request.body?.url || '').trim();
+      const action = String(request.body?.action || 'add').trim().toLowerCase();
+
+      const isValidStickerUrl =
+        /^https?:\/\/.+/i.test(stickerUrl) || stickerUrl.startsWith('/api/uploads/');
+      if (!isValidStickerUrl) {
+        return response.status(400).json({ isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.invalidStickerUrl });
+      }
+
+      if (action === 'remove') {
+        const updatedStickers = removeUserStickerByUrl(userId, stickerUrl);
+        enqueuePendingMediaDeletion([stickerUrl]);
+        return response.status(200).json({
+          isSuccess: true,
+          isFavorited: false,
+          stickers: updatedStickers
+        });
+      }
+
+      const updatedStickers = appendUserStickerUrls(userId, [
+        { url: stickerUrl, createdAt: Date.now() }
+      ]);
+      return response.status(200).json({
+        isSuccess: true,
+        isFavorited: true,
+        stickers: updatedStickers
+      });
+    } catch (favoriteErr) {
+      return response.status(400).json({ isSuccess: false, errorMessage: favoriteErr.message });
+    }
+  });
+
+  // mengunggah foto, video, atau pesan suara lampiran chat ke supabase storage
+  app.post('/api/chat/media/upload', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const rawType = String(request.body?.mediaType || 'image').toLowerCase();
+      const mediaType = rawType === 'video' ? 'video' : (rawType === 'audio' ? 'audio' : 'image');
+      const folderMap = { video: 'chat-videos', audio: 'chat-audio', image: 'chat-images' };
+      const limitMap = { video: 14 * 1024 * 1024, audio: 8 * 1024 * 1024, image: 6 * 1024 * 1024 };
+      const uploaded = await uploadMediaToSupabaseStorage({
+        folder: folderMap[mediaType],
+        ownerId: request.sessionUser.googleId,
+        dataUrl: request.body?.dataUrl,
+        maxBytes: limitMap[mediaType]
+      });
+      return response.status(200).json({ isSuccess: true, mediaType, url: uploaded.url });
+    } catch (err) {
+      return response.status(400).json({ isSuccess: false, errorMessage: err.message });
+    }
+  });
+
+  // endpoint api musik terpadu xu core
+  app.get('/api/music/search', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const result = await searchMusicCatalog(request.query?.query || request.query?.q, request.query?.type || 'all');
+      return response.status(200).json({ status: true, result });
+    } catch (err) {
+      return response.status(400).json({ status: false, message: err.message });
+    }
+  });
+
+  app.get('/api/music/suggest', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const suggestions = await getMusicSuggestions(request.query?.q || request.query?.query);
+      return response.status(200).json({ status: true, suggestions });
+    } catch (err) {
+      return response.status(500).json({ status: false, message: err.message });
+    }
+  });
+
+  app.get('/api/music/album', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const result = await getMusicAlbumOrPlaylist(request.query?.id);
+      return response.status(200).json({ status: true, result });
+    } catch (err) {
+      return response.status(400).json({ status: false, message: err.message });
+    }
+  });
+
+  app.get('/api/music/artist', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const result = await getMusicArtistProfile(request.query?.id);
+      return response.status(200).json({ status: true, result });
+    } catch (err) {
+      return response.status(400).json({ status: false, message: err.message });
+    }
+  });
+
+  // menyiapkan url audio via 3 lapis fallback
+  app.post('/api/music/play', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const rawTarget = String(request.body?.query || request.body?.url || request.body?.id || '').trim();
+      if (!rawTarget) {
+        return response.status(400).json({ status: false, message: GLOBAL_MESSAGES.errors.musicQueryRequired });
+      }
+
+      const audioMeta = await resolveMusicAudioStream(rawTarget);
+      return response.status(200).json({
+        status: true,
+        result: {
+          videoId: audioMeta.videoId,
+          title: audioMeta.title || '',
+          source: audioMeta.source,
+          mimeType: audioMeta.mimeType || 'audio/mpeg',
+          sizeBytes: audioMeta.sizeBytes || 0,
+          streamUrl: `/api/music/stream?id=${encodeURIComponent(audioMeta.videoId)}`
+        }
+      });
+    } catch (err) {
+      return response.status(503).json({ status: false, message: err.message });
+    }
+  });
+
+  // proxy stream audio dengan dukungan range http 206 dan fallback otomatis
+  app.get('/api/music/stream', requireAuthenticatedUserApi, async (request, response) => {
+    const abortController = new AbortController();
+    response.on('close', () => {
+      if (!response.writableEnded) abortController.abort();
+    });
+
+    try {
+      const videoId = extractMusicVideoId(request.query?.id);
+      if (!videoId) return response.status(400).end();
+
+      const rangeHeader = String(request.headers.range || '').trim();
+      const openUpstream = async (meta) => {
+        const headers = {
+          Accept: '*/*',
+          ...(meta.requestHeaders || {}),
+          ...(rangeHeader ? { Range: rangeHeader } : {})
+        };
+        return fetch(meta.downloadUrl, {
+          method: 'GET',
+          headers,
+          redirect: 'follow',
+          signal: abortController.signal
+        });
+      };
+
+      const triedSources = [];
+      let audioMeta = null;
+      let upstreamRes = null;
+
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (abortController.signal.aborted) return;
+
+        try {
+          audioMeta = await resolveMusicAudioStream(videoId, {
+            forceRefresh: attempt > 0,
+            excludeSources: triedSources
+          });
+        } catch {
+          break;
+        }
+
+        try {
+          const candidateRes = await openUpstream(audioMeta);
+          const candidateType = String(candidateRes.headers.get('content-type') || '').toLowerCase();
+          const isInvalidPayload = candidateType.includes('text/html') || candidateType.includes('application/json');
+
+          if ((candidateRes.ok || candidateRes.status === 206) && candidateRes.body && !isInvalidPayload) {
+            upstreamRes = candidateRes;
+            break;
+          }
+
+          candidateRes.body?.cancel?.().catch(() => {});
+        } catch (fetchErr) {
+          if (fetchErr?.name === 'AbortError' || abortController.signal.aborted) return;
+        }
+
+        triedSources.push(audioMeta.source);
+        invalidateMusicStreamCache(videoId);
+      }
+
+      if (!upstreamRes || !upstreamRes.body) {
+        if (!response.headersSent) return response.status(502).end();
+        return;
+      }
+
+      const contentType = upstreamRes.headers.get('content-type') || audioMeta.mimeType || 'audio/mpeg';
+      const contentLength = upstreamRes.headers.get('content-length');
+      const contentRange = upstreamRes.headers.get('content-range');
+
+      response.status(upstreamRes.status === 206 ? 206 : 200);
+      response.setHeader('Content-Type', contentType.includes('octet-stream') ? 'audio/mpeg' : contentType);
+      response.setHeader('Accept-Ranges', 'bytes');
+      response.setHeader('Cache-Control', 'private, max-age=1800');
+      if (contentLength) response.setHeader('Content-Length', contentLength);
+      if (contentRange) response.setHeader('Content-Range', contentRange);
+
+      const nodeStream = Readable.fromWeb(upstreamRes.body);
+      nodeStream.on('error', () => {
+        if (!response.headersSent) response.status(502).end();
+        else response.end();
+      });
+      return nodeStream.pipe(response);
+    } catch (err) {
+      if (err?.name === 'AbortError' || abortController.signal.aborted) return;
+      if (!response.headersSent) response.status(500).end();
+    }
+  });
+
+  // mengambil lirik lagu dan mendukung pembaruan paksa saat sync lyrics diklik
+  app.get('/api/music/lyrics', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const allowTranscribe = request.query?.transcribe === '1' || request.query?.transcribe === 'true';
+      const forceRefresh = request.query?.force === '1' || request.query?.force === 'true';
+      const result = await getMusicLyrics(request.query?.id, {
+        title: request.query?.title || '',
+        artist: request.query?.artist || '',
+        allowTranscribe,
+        forceRefresh
+      });
+      return response.status(200).json({ status: true, result });
+    } catch (err) {
+      return response.status(400).json({ status: false, message: err.message });
+    }
+  });
+
+  app.post('/api/music/translate', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const targetLang = String(request.body?.targetLang || 'id').trim();
+      if (Array.isArray(request.body?.lines)) {
+        const lines = await translateMusicLines(request.body.lines, targetLang);
+        return response.status(200).json({ status: true, result: { lines } });
+      }
+      const translated = await translateMusicText(request.body?.text || '', targetLang);
+      return response.status(200).json({ status: true, result: { translated } });
+    } catch (err) {
+      return response.status(500).json({ status: false, message: err.message });
+    }
+  });
+
+  // menyediakan kunci publik vapid dan mendaftarkan perangkat untuk web push
+  app.get('/api/push/public-key', requireAuthenticatedUserApi, (_request, response) => {
+    return response.status(200).json({
+      isSuccess: true,
+      publicKey: WEB_PUSH_VAPID.publicKey
+    });
+  });
+
+  app.post('/api/push/subscribe', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const userId = request.sessionUser.googleId;
+      const totalDevices = saveUserPushSubscription(userId, request.body?.subscription);
+      if (request.body?.sendWelcomePush === true) {
+        sendWebPushToUser(userId, {
+          title: GLOBAL_MESSAGES.push.welcomeTitle,
+          body: GLOBAL_MESSAGES.push.welcomeBody,
+          tag: 'xucore_push_ready',
+          url: '/dashboard'
+        }).catch(() => {});
+      }
+      return response.status(200).json({ isSuccess: true, totalDevices });
+    } catch (subErr) {
+      return response.status(400).json({ isSuccess: false, errorMessage: subErr.message });
+    }
+  });
+
+  app.post('/api/push/unsubscribe', requireAuthenticatedUserApi, (request, response) => {
+    removeUserPushSubscription(request.sessionUser.googleId, request.body?.endpoint);
+    return response.status(200).json({ isSuccess: true });
+  });
+
+  // endpoint cs ai dashboard terpusat menggunakan mesin neosoft.js
+  app.post('/api/ai/cs', requireAuthenticatedUserApi, async (request, response) => {
+    try {
+      const promptText = String(request.body?.prompt || '').trim().slice(0, 6000);
+      const sessionId = request.body?.sessionId ? String(request.body.sessionId).trim().slice(0, 120) : null;
+
+      if (!promptText) {
+        return response.status(400).json({
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.csAiPromptRequired
+        });
+      }
+
+      const aiResult = await askUnifiedAI({
+        prompt: promptText,
+        sessionId
+      });
+
+      if (!aiResult?.reply) {
+        return response.status(503).json({
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.csAiUnavailable
+        });
+      }
+
+      return response.status(200).json({
+        isSuccess: true,
+        reply: aiResult.reply,
+        sessionId: aiResult.sessionId
+      });
+    } catch (csErr) {
+      return response.status(500).json({ isSuccess: false, errorMessage: csErr.message });
+    }
+  });
+
+  app.get('/health', (_request, response) => {
+    response.status(200).json({
+      status: 'ok',
+      volumeRoot: SESSIONS_VOLUME_ROOT,
+      pluginsRoot: PLUGINS_ROOT_DIR,
+      uptime: process.uptime()
+    });
+  });
+}
+
+// memasang event listener socket.io terproteksi cookie sesi dan peran admin
+export function registerSocketHandlers(io, coreModules) {
+  activeSocketIoServer = io;
+  activeCoreModules = coreModules;
+  const emitLog = (uid, level, msg) => emitTerminalLog(io, uid, level, msg);
+
+  startRealtimeSystemBroadcaster(io);
+  startMessageSchedulerWorker(io, coreModules);
+
+  // menangkap error async dan exception global agar tampil di inspector ide developer
+  if (!isGlobalRuntimeErrorHooked) {
+    isGlobalRuntimeErrorHooked = true;
+    process.on('unhandledRejection', (reason) => {
+      emitAdminRuntimeError(io, 'Node Process (unhandledRejection)', reason);
+    });
+    process.on('uncaughtExceptionMonitor', (err) => {
+      emitAdminRuntimeError(io, 'Node Process (uncaughtException)', err);
+    });
+  }
+
+  io.on('connection', (clientSocket) => {
+    const sessionUser = getSessionUserFromCookieHeader(clientSocket.handshake.headers.cookie);
+
+    if (!sessionUser) {
+      clientSocket.emit('auth:expired', { errorMessage: GLOBAL_MESSAGES.errors.sessionExpired });
+      clientSocket.disconnect(true);
+      return;
+    }
+
+    const authenticatedGoogleId = sessionUser.googleId;
+    const isAdmin = isPlatformAdminUser(sessionUser);
+
+    clientSocket.join(`user_${authenticatedGoogleId}`);
+    if (isAdmin) {
+      clientSocket.join('platform_admins');
+    }
+
+    syncSessionStateToSocket(io, coreModules, clientSocket, sessionUser);
+
+    // menyinkronkan profil komunitas dan status online anggota
+    try {
+      getOrSyncUserProfile(sessionUser, isAdmin);
+      onlineCommunityUserIds.add(authenticatedGoogleId);
+      io.emit('community:members:update', getCommunityMembersList(onlineCommunityUserIds));
+    } catch (communityInitErr) {
+      console.error('[COMMUNITY SYNC ERROR]', communityInitErr.message);
+    }
+
+    clientSocket.on('disconnect', () => {
+      try {
+        const roomSockets = io.sockets.adapter.rooms.get(`user_${authenticatedGoogleId}`);
+        if (!roomSockets || roomSockets.size === 0) {
+          onlineCommunityUserIds.delete(authenticatedGoogleId);
+          io.emit('community:members:update', getCommunityMembersList(onlineCommunityUserIds));
+        }
+      } catch {
+        // abaikan error pembersihan status online
+      }
+    });
+
+    // mengirim payload inisialisasi beranda chat beserta pin beranda dan pin pesan valid
+    clientSocket.on('community:init', () => {
+      try {
+        clientSocket.join('community_room');
+        const latestProfile = getOrSyncUserProfile(sessionUser, isAdmin);
+        const welcomeMessage = createAutoWelcomeIfFirstVisit(latestProfile);
+        const latestMembers = getCommunityMembersList(onlineCommunityUserIds);
+        const userClearedAt = getUserCommunityClearedAt(authenticatedGoogleId);
+
+        if (welcomeMessage) {
+          clientSocket.broadcast.emit('community:message:new', welcomeMessage);
+          io.emit('community:members:update', latestMembers);
+        }
+
+        const initialPage = getCommunityMessagesPage({
+          limit: 30,
+          minTimestamp: userClearedAt
+        });
+
+        clientSocket.emit('community:ready', {
+          profile: latestProfile,
+          isAdmin,
+          messages: initialPage.messages,
+          hasMoreMessages: initialPage.hasMore,
+          communityClearedAt: userClearedAt,
+          pinnedMessages: getPinnedCommunityMessages(userClearedAt),
+          pinnedHomeChats: getUserPinnedHomeChats(authenticatedGoogleId),
+          hiddenWaChats: getUserHiddenWaChats(authenticatedGoogleId),
+          members: latestMembers,
+          dmRooms: getUserDmRoomsList(authenticatedGoogleId, onlineCommunityUserIds),
+          waInbox: getLiveInboxSnapshot(authenticatedGoogleId),
+          stickers: getUserStickerUrls(authenticatedGoogleId)
+        });
+      } catch (initErr) {
+        clientSocket.emit('community:error', {
+          errorMessage: initErr.message || GLOBAL_MESSAGES.errors.communityInitFailed
+        });
+      }
+    });
+
+    // menyematkan atau melepas sematan percakapan pada beranda chat milik user
+    clientSocket.on('chat:home:pin:toggle', (payload) => {
+      try {
+        const chatKey = String(payload?.chatKey || '').trim();
+        if (!chatKey) return;
+        const nextPinnedHome = toggleUserPinnedHomeChat(authenticatedGoogleId, chatKey);
+        io.to(`user_${authenticatedGoogleId}`).emit('chat:home:pins:update', nextPinnedHome);
+      } catch (homePinErr) {
+        clientSocket.emit('community:error', {
+          errorMessage: homePinErr.message || GLOBAL_MESSAGES.errors.homePinFailed
+        });
+      }
+    });
+
+    // menghapus percakapan dm atau menyembunyikan chat bot wa dari beranda milik user
+    clientSocket.on('chat:home:delete', (payload) => {
+      try {
+        const roomType = String(payload?.roomType || '').trim().toLowerCase();
+        const targetId = String(payload?.targetId || '').trim();
+        if (!targetId) return;
+
+        if (roomType === 'dm') {
+          const result = deleteDmRoomForUser(authenticatedGoogleId, targetId);
+          io.to(`user_${authenticatedGoogleId}`).emit('dm:list:data', getUserDmRoomsList(authenticatedGoogleId, onlineCommunityUserIds));
+          io.to(`user_${authenticatedGoogleId}`).emit('chat:home:pins:update', result.pinnedHomeChats);
+          return;
+        }
+
+        if (roomType === 'wa') {
+          const result = hideWaChatForUser(authenticatedGoogleId, targetId);
+          io.to(`user_${authenticatedGoogleId}`).emit('chat:home:hiddenWa:update', result.hiddenWaChats);
+          io.to(`user_${authenticatedGoogleId}`).emit('chat:home:pins:update', result.pinnedHomeChats);
+        }
+      } catch (homeDelErr) {
+        clientSocket.emit('community:error', {
+          errorMessage: homeDelErr.message || GLOBAL_MESSAGES.errors.homeDeleteFailed
+        });
+      }
+    });
+
+    // memuat halaman pesan komunitas lebih lama saat user menggulir ke atas
+    clientSocket.on('community:history:older', (payload) => {
+      try {
+        const userClearedAt = getUserCommunityClearedAt(authenticatedGoogleId);
+        const olderPage = getCommunityMessagesPage({
+          beforeId: payload?.beforeId || '',
+          beforeTimestamp: payload?.beforeTimestamp || 0,
+          limit: payload?.limit || 30,
+          minTimestamp: userClearedAt
+        });
+        clientSocket.emit('community:history:older:data', {
+          messages: olderPage.messages,
+          hasMore: olderPage.hasMore
+        });
+      } catch (olderErr) {
+        clientSocket.emit('community:error', {
+          errorMessage: olderErr.message || GLOBAL_MESSAGES.errors.olderHistoryFailed
+        });
+      }
+    });
+
+    // membersihkan riwayat forum komunitas khusus di akun user ini saja
+    clientSocket.on('community:clear:me', () => {
+      try {
+        const clearedAt = setUserCommunityClearedAt(authenticatedGoogleId, Date.now());
+        clientSocket.emit('community:cleared:me', { clearedAt });
+      } catch (clearSelfErr) {
+        clientSocket.emit('community:error', {
+          errorMessage: clearSelfErr.message || GLOBAL_MESSAGES.errors.clearSelfChatFailed
+        });
+      }
+    });
+
+    // menghapus seluruh riwayat pesan dan pin forum komunitas secara global khusus admin
+    clientSocket.on('community:clear:global', () => {
+      if (!isAdmin) {
+        clientSocket.emit('community:error', {
+          errorMessage: GLOBAL_MESSAGES.errors.clearGlobalAdminOnly
+        });
+        return;
+      }
+      try {
+        const latestProfile = getOrSyncUserProfile(sessionUser, isAdmin);
+        const result = clearCommunityMessagesGlobal();
+        io.emit('community:cleared:global', {
+          clearedBy: latestProfile?.displayName || 'Developer',
+          clearedAt: result.clearedAt
+        });
+      } catch (clearGlobalErr) {
+        clientSocket.emit('community:error', {
+          errorMessage: clearGlobalErr.message || GLOBAL_MESSAGES.errors.clearGlobalFailed
+        });
+      }
+    });
+
+    // mengambil daftar dm sesama user xu core
+    clientSocket.on('dm:list', () => {
+      try {
+        clientSocket.emit('dm:list:data', getUserDmRoomsList(authenticatedGoogleId, onlineCommunityUserIds));
+      } catch {
+        // abaikan error pembacaan daftar dm
+      }
+    });
+
+    // membuka ruang dm dengan 30 pesan terbaru dan status pagination
+    clientSocket.on('dm:open', (payload) => {
+      try {
+        const peerUserId = String(payload?.peerUserId || '').trim();
+        if (!peerUserId || peerUserId === authenticatedGoogleId) return;
+        markDmRoomRead(authenticatedGoogleId, peerUserId);
+        const dmPage = getDmMessagesPage(authenticatedGoogleId, peerUserId, { limit: 30 });
+        clientSocket.emit('dm:messages', {
+          peerUserId,
+          messages: dmPage.messages,
+          hasMore: dmPage.hasMore
+        });
+        clientSocket.emit('dm:list:data', getUserDmRoomsList(authenticatedGoogleId, onlineCommunityUserIds));
+      } catch (dmOpenErr) {
+        clientSocket.emit('community:error', {
+          errorMessage: dmOpenErr.message || GLOBAL_MESSAGES.errors.dmOpenFailed
+        });
+      }
+    });
+
+    // memuat halaman pesan dm lebih lama saat user menggulir ke atas
+    clientSocket.on('dm:history:older', (payload) => {
+      try {
+        const peerUserId = String(payload?.peerUserId || '').trim();
+        if (!peerUserId || peerUserId === authenticatedGoogleId) return;
+        const olderDmPage = getDmMessagesPage(authenticatedGoogleId, peerUserId, {
+          beforeId: payload?.beforeId || '',
+          beforeTimestamp: payload?.beforeTimestamp || 0,
+          limit: payload?.limit || 30
+        });
+        clientSocket.emit('dm:history:older:data', {
+          peerUserId,
+          messages: olderDmPage.messages,
+          hasMore: olderDmPage.hasMore
+        });
+      } catch (dmOlderErr) {
+        clientSocket.emit('community:error', {
+          errorMessage: dmOlderErr.message || GLOBAL_MESSAGES.errors.dmOlderFailed
+        });
+      }
+    });
+
+    // mengirim pesan dm beserta dukungan album multi-media dan voice note
+    clientSocket.on('dm:send', (payload) => {
+      try {
+        const peerUserId = String(payload?.peerUserId || '').trim();
+        if (!peerUserId || peerUserId === authenticatedGoogleId) return;
+
+        const latestProfile = getOrSyncUserProfile(sessionUser, isAdmin);
+        const saved = appendDmMessage({
+          fromUserId: authenticatedGoogleId,
+          toUserId: peerUserId,
+          senderProfile: latestProfile,
+          isAdmin,
+          type: payload?.type || 'text',
+          text: payload?.text || '',
+          mediaUrl: payload?.mediaUrl || '',
+          posterUrl: payload?.posterUrl || '',
+          mediaItems: Array.isArray(payload?.mediaItems) ? payload.mediaItems : [],
+          replyTo: payload?.replyTo || null
+        });
+
+        if (saved?.item) {
+          io.to(`user_${authenticatedGoogleId}`).emit('dm:message:new', saved.item);
+          io.to(`user_${peerUserId}`).emit('dm:message:new', saved.item);
+          io.to(`user_${authenticatedGoogleId}`).emit('dm:list:data', getUserDmRoomsList(authenticatedGoogleId, onlineCommunityUserIds));
+          io.to(`user_${peerUserId}`).emit('dm:list:data', getUserDmRoomsList(peerUserId, onlineCommunityUserIds));
+        }
+      } catch (dmSendErr) {
+        clientSocket.emit('community:error', {
+          errorMessage: dmSendErr.message || GLOBAL_MESSAGES.errors.dmSendFailed
+        });
+      }
+    });
+
+    // menghapus pesan dm secara real-time untuk kedua peserta
+    clientSocket.on('dm:delete', (payload) => {
+      try {
+        const peerUserId = String(payload?.peerUserId || '').trim();
+        const result = deleteDmMessageAuthorized(
+          authenticatedGoogleId,
+          peerUserId,
+          payload?.messageId,
+          authenticatedGoogleId,
+          isAdmin
+        );
+        if (!result.isSuccess) {
+          clientSocket.emit('community:error', { errorMessage: result.errorMessage });
+          return;
+        }
+        io.to(`user_${authenticatedGoogleId}`).emit('dm:message:deleted', {
+          peerUserId,
+          messageId: result.deletedId
+        });
+        io.to(`user_${peerUserId}`).emit('dm:message:deleted', {
+          peerUserId: authenticatedGoogleId,
+          messageId: result.deletedId
+        });
+      } catch (dmDelErr) {
+        clientSocket.emit('community:error', {
+          errorMessage: dmDelErr.message || GLOBAL_MESSAGES.errors.dmDeleteFailed
+        });
+      }
+    });
+
+    // mengirim pesan komunitas termasuk album multi-media dan voice note
+    clientSocket.on('community:message:send', (payload) => {
+      try {
+        const latestProfile = getOrSyncUserProfile(sessionUser, isAdmin);
+        const savedResult = appendCommunityChatMessage({
+          userId: authenticatedGoogleId,
+          name: latestProfile?.displayName || sessionUser.givenName || 'Member',
+          handle: latestProfile?.handle || '',
+          avatarUrl: latestProfile?.avatarUrl || sessionUser.pictureUrl || '',
+          role: latestProfile?.role || (isAdmin ? 'DEVELOPER' : 'MEMBER'),
+          isAdmin,
+          type: payload?.type || 'text',
+          text: payload?.text || '',
+          mediaUrl: payload?.mediaUrl || '',
+          posterUrl: payload?.posterUrl || '',
+          mediaItems: Array.isArray(payload?.mediaItems) ? payload.mediaItems : [],
+          replyTo: payload?.replyTo || null
+        });
+
+        if (savedResult?.item) {
+          io.emit('community:message:new', savedResult.item);
+        }
+        if (savedResult?.pinsChanged) {
+          io.emit('community:pins:update', savedResult.pinnedMessages);
+        }
+      } catch (sendError) {
+        clientSocket.emit('community:error', {
+          errorMessage: sendError.message || GLOBAL_MESSAGES.errors.communitySendFailed
+        });
+      }
+    });
+
+    // mengubah emoji reaction pada pesan komunitas secara real-time
+    clientSocket.on('community:message:react', (payload) => {
+      try {
+        const latestProfile = getOrSyncUserProfile(sessionUser, isAdmin);
+        const updatedMsg = toggleCommunityMessageReaction(
+          String(payload?.messageId || '').trim(),
+          String(payload?.emoji || '').trim(),
+          latestProfile
+        );
+        if (updatedMsg) {
+          io.emit('community:message:reacted', {
+            messageId: updatedMsg.id,
+            reactions: updatedMsg.reactions
+          });
+        }
+      } catch (reactErr) {
+        clientSocket.emit('community:error', {
+          errorMessage: reactErr.message || GLOBAL_MESSAGES.errors.reactionUpdateFailed
+        });
+      }
+    });
+
+    // mencatat pembacaan pesan komunitas dan menyiarkan total dilihat secara real-time
+    clientSocket.on('community:messages:view', (payload) => {
+      try {
+        const messageIds = Array.isArray(payload?.messageIds) ? payload.messageIds : [];
+        if (messageIds.length === 0) return;
+        const updatedViews = markCommunityMessagesViewed(authenticatedGoogleId, messageIds);
+        if (updatedViews.length > 0) {
+          io.emit('community:messages:viewed', updatedViews);
+        }
+      } catch {
+        // abaikan error sementara pembaruan jumlah dilihat
+      }
+    });
+
+    // menghapus pesan live chat secara real-time
+    clientSocket.on('community:message:delete', (payload) => {
+      try {
+        const result = deleteCommunityMessageAuthorized(
+          payload?.messageId,
+          authenticatedGoogleId,
+          isAdmin
+        );
+        if (!result.isSuccess) {
+          clientSocket.emit('community:error', { errorMessage: result.errorMessage });
+          return;
+        }
+        io.emit('community:message:deleted', {
+          messageId: result.deletedId,
+          pinnedMessages: result.pinnedMessages
+        });
+      } catch (delErr) {
+        clientSocket.emit('community:error', {
+          errorMessage: delErr.message || GLOBAL_MESSAGES.errors.messageDeleteFailed
+        });
+      }
+    });
+
+    // menyematkan pesan wajib berasal dari pesan chat asli lengkap dengan thumbnail media
+    clientSocket.on('community:pin:add', (payload) => {
+      if (!isAdmin) {
+        clientSocket.emit('community:error', { errorMessage: GLOBAL_MESSAGES.errors.pinAdminOnly });
+        return;
+      }
+      try {
+        const latestProfile = getOrSyncUserProfile(sessionUser, isAdmin);
+        const targetMessageId = String(payload?.messageId || '').trim();
+        if (!targetMessageId) {
+          clientSocket.emit('community:error', {
+            errorMessage: GLOBAL_MESSAGES.errors.pinMustExistFirst
+          });
+          return;
+        }
+
+        const allMessages = getPublicChatMessages();
+        const targetMessage = allMessages.find((messageItem) => messageItem?.id === targetMessageId);
+        if (!targetMessage) {
+          clientSocket.emit('community:error', { errorMessage: GLOBAL_MESSAGES.errors.pinMessageNotFound });
+          return;
+        }
+
+        const pinnableTypes = ['image', 'video', 'sticker', 'audio', 'document', 'announcement', 'welcome'];
+        const normalizedType = String(targetMessage.type || '').trim().toLowerCase();
+        const isPinnableObject =
+          pinnableTypes.includes(normalizedType) ||
+          Boolean(targetMessage.mediaUrl) ||
+          Boolean(targetMessage.isAnnouncement) ||
+          Boolean(targetMessage.isWelcome);
+
+        if (!isPinnableObject) {
+          clientSocket.emit('community:error', {
+            errorMessage: GLOBAL_MESSAGES.errors.pinNotEligible
+          });
+          return;
+        }
+
+        const pinnedMessages = addPinnedCommunityMessage({
+          messageId: targetMessageId,
+          text: payload?.text || '',
+          pinnedBy: latestProfile?.displayName || 'Developer',
+          mediaType: normalizedType,
+          mediaUrl: targetMessage.mediaUrl || '',
+          posterUrl: targetMessage.posterUrl || ''
+        });
+        io.emit('community:pins:update', pinnedMessages);
+      } catch (pinError) {
+        clientSocket.emit('community:error', { errorMessage: pinError.message });
+      }
+    });
+
+    clientSocket.on('community:pin:remove', (payload) => {
+      if (!isAdmin) {
+        clientSocket.emit('community:error', { errorMessage: GLOBAL_MESSAGES.errors.unpinAdminOnly });
+        return;
+      }
+      try {
+        const pinnedMessages = removePinnedCommunityMessage(String(payload?.pinId || '').trim());
+        io.emit('community:pins:update', pinnedMessages);
+      } catch (err) {
+        clientSocket.emit('community:error', { errorMessage: err.message });
+      }
+    });
+
+    clientSocket.on('session:sync', () => {
+      recordRealtimeActivityHit('WS', '/socket/session-sync');
+      emitRealtimeVelocityThrottled(io);
+      syncSessionStateToSocket(io, coreModules, clientSocket, sessionUser);
+    });
+
+    clientSocket.on('session:connect', async (payload) => {
+      const method = payload?.method === 'pairing' ? 'pairing' : 'qr';
+      const phoneNumber = payload?.phoneNumber || '';
+      await startWhatsAppSession(io, coreModules, authenticatedGoogleId, method, phoneNumber, 1, true);
+    });
+
+    clientSocket.on('session:restart', async () => {
+      await restartWhatsAppSession(io, coreModules, authenticatedGoogleId);
+    });
+
+    clientSocket.on('session:logout', async () => {
+      await destroyBotSession(io, coreModules, authenticatedGoogleId, true);
+    });
+
+    // membersihkan cache pre-key sesi user tanpa menghapus creds.json
+    clientSocket.on('session:clear-prekeys', () => {
+      const result = clearUserSessionPreKeys(io, authenticatedGoogleId);
+      clientSocket.emit('session:clear-prekeys:result', result);
+    });
+
+    // mengganti saklar cepat pengaturan xu bot termasuk fitur moderasi dan sinkronisasi real-time ke mapping.js
+    clientSocket.on('settings:toggle', (payload) => {
+      const settingKey = payload?.key;
+      const allowedBooleanKeys = [
+        'autoRead',
+        'publicMode',
+        'isNoPrefix',
+        'allowedPc',
+        'antispam',
+        'autoblockcmd',
+        'maintenance',
+        'groupmode',
+        'verify',
+        'multiprefix',
+        'button',
+        'autoreadsw',
+        'autoreact',
+        'autolevelup',
+        'isAiEnabled',
+        'aiGroupAutoReply'
+      ];
+      if (!allowedBooleanKeys.includes(settingKey)) return;
+
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      currentDatabase.settings[settingKey] = !currentDatabase.settings[settingKey];
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+      setSessionConfig(authenticatedGoogleId, currentDatabase);
+
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      const activeBotJid = activeSession?.socketInstance?.user?.jid;
+      if (activeBotJid) {
+        syncBotSettingsToGlobalDb(activeBotJid, currentDatabase.settings);
+      }
+
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDatabase);
+      emitLog(
+        authenticatedGoogleId,
+        'INFO',
+        formatMsg(GLOBAL_MESSAGES.logs.settingToggled, {
+          key: settingKey,
+          state: currentDatabase.settings[settingKey] ? 'AKTIF' : 'NONAKTIF'
+        })
+      );
+    });
+
+    // mengganti status dan konfigurasi persona ai per bot
+    clientSocket.on('ai:toggle', (payload) => {
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      const nextValue = typeof payload?.enabled === 'boolean'
+        ? payload.enabled
+        : !Boolean(currentDatabase.settings.isAiEnabled);
+
+      currentDatabase.settings.isAiEnabled = nextValue;
+      if (typeof payload?.aiGroupAutoReply === 'boolean') {
+        currentDatabase.settings.aiGroupAutoReply = payload.aiGroupAutoReply;
+      }
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      const activeBotJid = activeSession?.socketInstance?.user?.jid;
+      if (activeBotJid) {
+        syncBotSettingsToGlobalDb(activeBotJid, currentDatabase.settings);
+      }
+
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDatabase);
+      clientSocket.emit('ai:updated', {
+        isSuccess: true,
+        isAiEnabled: currentDatabase.settings.isAiEnabled,
+        aiGroupAutoReply: currentDatabase.settings.aiGroupAutoReply,
+        aiSystemPrompt: currentDatabase.settings.aiSystemPrompt
+      });
+      emitLog(
+        authenticatedGoogleId,
+        'INFO',
+        formatMsg(GLOBAL_MESSAGES.logs.aiToggled, { state: nextValue ? 'AKTIF' : 'NONAKTIF' })
+      );
+    });
+
+    clientSocket.on('ai:update', (payload) => {
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      if (typeof payload?.isAiEnabled === 'boolean') {
+        currentDatabase.settings.isAiEnabled = payload.isAiEnabled;
+      }
+      if (typeof payload?.aiGroupAutoReply === 'boolean') {
+        currentDatabase.settings.aiGroupAutoReply = payload.aiGroupAutoReply;
+      }
+      if (typeof payload?.aiSystemPrompt === 'string') {
+        currentDatabase.settings.aiSystemPrompt = payload.aiSystemPrompt.trim().slice(0, 2000);
+      }
+
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      const activeBotJid = activeSession?.socketInstance?.user?.jid;
+      if (activeBotJid) {
+        syncBotSettingsToGlobalDb(activeBotJid, currentDatabase.settings);
+      }
+
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDatabase);
+      clientSocket.emit('ai:updated', {
+        isSuccess: true,
+        isAiEnabled: currentDatabase.settings.isAiEnabled,
+        aiGroupAutoReply: currentDatabase.settings.aiGroupAutoReply,
+        aiSystemPrompt: currentDatabase.settings.aiSystemPrompt
+      });
+      emitLog(authenticatedGoogleId, 'SUCCESS', GLOBAL_MESSAGES.logs.aiSaved);
+    });
+
+    // membatasi generate dan cabut api key hanya saat bot terhubung disertai pencatatan audit log
+    clientSocket.on('gateway:key:generate', async () => {
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      if (!activeSession || activeSession.status !== 'CONNECTED' || !activeSession.socketInstance) {
+        clientSocket.emit('gateway:key:updated', {
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.botOfflineConnectFirst
+        });
+        return;
+      }
+      const generated = generateUserApiKey(authenticatedGoogleId);
+      appendPlatformAuditLog({
+        actorId: authenticatedGoogleId,
+        actorName: sessionUser.fullName || sessionUser.givenName || 'Member',
+        actorRole: isAdmin ? 'DEVELOPER' : 'MEMBER',
+        category: 'SECURITY',
+        action: 'API_KEY_GENERATED',
+        target: authenticatedGoogleId,
+        detail: 'Menerbitkan API Key WhatsApp Gateway baru.'
+      });
+      await flushDatabaseToVaultImmediate();
+      const latestDb = readBotDatabase(authenticatedGoogleId);
+      emitUserStatsSnapshot(io, authenticatedGoogleId, latestDb);
+      clientSocket.emit('gateway:key:updated', { isSuccess: true, ...generated });
+      emitLog(authenticatedGoogleId, 'SUCCESS', GLOBAL_MESSAGES.logs.apiKeyGenerated);
+    });
+
+    clientSocket.on('gateway:key:revoke', async () => {
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      if (!activeSession || activeSession.status !== 'CONNECTED' || !activeSession.socketInstance) {
+        clientSocket.emit('gateway:key:updated', {
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.botOfflineConnectFirst
+        });
+        return;
+      }
+      revokeUserApiKey(authenticatedGoogleId);
+      appendPlatformAuditLog({
+        actorId: authenticatedGoogleId,
+        actorName: sessionUser.fullName || sessionUser.givenName || 'Member',
+        actorRole: isAdmin ? 'DEVELOPER' : 'MEMBER',
+        category: 'SECURITY',
+        action: 'API_KEY_REVOKED',
+        target: authenticatedGoogleId,
+        detail: 'Mencabut API Key WhatsApp Gateway aktif.'
+      });
+      await flushDatabaseToVaultImmediate();
+      const latestDb = readBotDatabase(authenticatedGoogleId);
+      emitUserStatsSnapshot(io, authenticatedGoogleId, latestDb);
+      clientSocket.emit('gateway:key:updated', {
+        isSuccess: true,
+        apiKey: null,
+        apiKeyStats: { createdAt: 0, lastUsedAt: 0, totalCalls: 0 }
+      });
+      emitLog(authenticatedGoogleId, 'WARN', GLOBAL_MESSAGES.logs.apiKeyRevoked);
+    });
+
+    // menukarkan voucher trial atau perpanjangan dari dashboard user
+    clientSocket.on('voucher:redeem', async (payload) => {
+      try {
+        const redeemed = redeemVoucherForUser(authenticatedGoogleId, payload?.code);
+        await flushDatabaseToVaultImmediate();
+        emitUserStatsSnapshot(io, authenticatedGoogleId, redeemed.userDatabase);
+        emitAdminGlobalSessionsSnapshot(io);
+        io.to('platform_admins').emit('admin:vouchers:data', listVouchers());
+        clientSocket.emit('voucher:redeem:result', {
+          isSuccess: true,
+          addedDays: redeemed.addedDays,
+          subscription: redeemed.userDatabase.subscription
+        });
+        emitLog(
+          authenticatedGoogleId,
+          'SUCCESS',
+          formatMsg(GLOBAL_MESSAGES.logs.voucherRedeemed, {
+            code: redeemed.voucher.code,
+            days: redeemed.addedDays
+          })
+        );
+      } catch (err) {
+        clientSocket.emit('voucher:redeem:result', { isSuccess: false, errorMessage: err.message });
+      }
+    });
+
+    // mengganti tipe bot tanpa menghapus sesi dan menyegarkan data grup serta jadwal per mode
+    clientSocket.on('bot:type:update', async (payload) => {
+      const nextBotType = payload?.botType === 'private_bot' ? 'private_bot' : 'xu_bot';
+      const shouldAutoRestart = payload?.autoRestart !== false;
+
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      const previousType = currentDatabase.botType || 'xu_bot';
+      currentDatabase.botType = nextBotType;
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      const activeBotJid = activeSession?.socketInstance?.user?.jid;
+      if (activeSession?.socketInstance) {
+        activeSession.botType = nextBotType;
+        activeSession.socketInstance._xuBotType = nextBotType;
+      }
+      if (activeBotJid) {
+        if (nextBotType === 'private_bot') {
+          ensurePrivateBotGlobalDb(activeBotJid, currentDatabase);
+        } else {
+          syncBotSettingsToGlobalDb(activeBotJid, currentDatabase.settings);
+        }
+      }
+
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDatabase);
+
+      const scopedSchedules = (currentDatabase.scheduledMessages || []).filter(
+        (item) => (item?.botType === 'private_bot' ? 'private_bot' : 'xu_bot') === nextBotType
+      );
+      io.to(`user_${authenticatedGoogleId}`).emit('schedule:list', scopedSchedules);
+
+      const managedPayload = await buildManagedEntitiesPayload(authenticatedGoogleId, { botType: nextBotType });
+      io.to(`user_${authenticatedGoogleId}`).emit('manage:data', managedPayload);
+
+      clientSocket.emit('bot:type:updated', {
+        isSuccess: true,
+        botType: nextBotType,
+        privateSettings: currentDatabase.privateSettings,
+        restarted: false
+      });
+
+      const labelType = nextBotType === 'private_bot' ? 'PRIVATE BOT' : 'XU BOT';
+      emitLog(
+        authenticatedGoogleId,
+        'INFO',
+        formatMsg(GLOBAL_MESSAGES.logs.botTypeChanged, { botTypeLabel: labelType })
+      );
+
+      if (shouldAutoRestart && previousType !== nextBotType && activeSession && activeSession.status === 'CONNECTED') {
+        await restartWhatsAppSession(io, coreModules, authenticatedGoogleId);
+      }
+    });
+
+    // memperbarui konfigurasi xu bot atau private bot pada penyimpanan yang terpisah penuh
+    clientSocket.on('settings:update', (payload) => {
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      const activeBotJid = activeSession?.socketInstance?.user?.jid;
+
+      const incomingPrivatePayload = payload?.privateSettings || payload?.privateConfig || null;
+      if (incomingPrivatePayload && typeof incomingPrivatePayload === 'object') {
+        const prevPriv = currentDatabase.privateSettings || {};
+        const parsedAiExcept = Array.isArray(incomingPrivatePayload.aiExcept)
+          ? Array.from(
+              new Set(
+                incomingPrivatePayload.aiExcept
+                  .map((entry) => {
+                    const digits = String(entry || '').replace(/\D/g, '');
+                    return digits.length >= 6 && digits.length <= 18 ? `${digits}@s.whatsapp.net` : '';
+                  })
+                  .filter(Boolean)
+              )
+            ).slice(0, 50)
+          : (Array.isArray(prevPriv.aiExcept) ? [...prevPriv.aiExcept] : []);
+
+        const nextPrivateSettings = {
+          ...prevPriv,
+          botName: typeof incomingPrivatePayload.botName === 'string' && incomingPrivatePayload.botName.trim()
+            ? incomingPrivatePayload.botName.trim().slice(0, 60)
+            : (prevPriv.botName || 'Surya-AI'),
+          packname: typeof incomingPrivatePayload.packname === 'string'
+            ? incomingPrivatePayload.packname.trim().slice(0, 60)
+            : (prevPriv.packname || 'XU CORE'),
+          author: typeof incomingPrivatePayload.author === 'string'
+            ? incomingPrivatePayload.author.trim().slice(0, 60)
+            : (prevPriv.author || 'SuryaDev'),
+          prefix: String(incomingPrivatePayload.prefix ?? prevPriv.prefix ?? '#').trim().slice(0, 5) || '#',
+          self: Boolean(incomingPrivatePayload.self ?? prevPriv.self ?? false),
+          online: Boolean(incomingPrivatePayload.online ?? prevPriv.online ?? true),
+          antidelete: Boolean(incomingPrivatePayload.antidelete ?? prevPriv.antidelete ?? false),
+          anticall: Boolean(incomingPrivatePayload.anticall ?? prevPriv.anticall ?? false),
+          autoreadsw: Boolean(incomingPrivatePayload.autoreadsw ?? prevPriv.autoreadsw ?? false),
+          autoreact: Boolean(incomingPrivatePayload.autoreact ?? prevPriv.autoreact ?? false),
+          antivirtex: Boolean(incomingPrivatePayload.antivirtex ?? prevPriv.antivirtex ?? false),
+          forward: Boolean(incomingPrivatePayload.forward ?? prevPriv.forward ?? false),
+          target: String(incomingPrivatePayload.target ?? prevPriv.target ?? '').trim().slice(0, 80),
+          storename: String(incomingPrivatePayload.storename ?? prevPriv.storename ?? 'XU STORE').trim().slice(0, 40),
+          paymentText: String(incomingPrivatePayload.paymentText ?? prevPriv.paymentText ?? '').trim().slice(0, 1200),
+          bannedGroups: Array.isArray(prevPriv.bannedGroups) ? [...prevPriv.bannedGroups] : [],
+          aiEnabled: incomingPrivatePayload.aiEnabled !== undefined
+            ? Boolean(incomingPrivatePayload.aiEnabled)
+            : Boolean(prevPriv.aiEnabled ?? true),
+          aiOnlyOffline: incomingPrivatePayload.aiOnlyOffline !== undefined
+            ? Boolean(incomingPrivatePayload.aiOnlyOffline)
+            : Boolean(prevPriv.aiOnlyOffline ?? true),
+          aiName: typeof incomingPrivatePayload.aiName === 'string' && incomingPrivatePayload.aiName.trim()
+            ? incomingPrivatePayload.aiName.trim().slice(0, 40)
+            : (prevPriv.aiName || 'Surya'),
+          aiOwnerName: typeof incomingPrivatePayload.aiOwnerName === 'string' && incomingPrivatePayload.aiOwnerName.trim()
+            ? incomingPrivatePayload.aiOwnerName.trim().slice(0, 40)
+            : (prevPriv.aiOwnerName || 'Owner'),
+          aiPrompt: typeof incomingPrivatePayload.aiPrompt === 'string'
+            ? incomingPrivatePayload.aiPrompt.trim().slice(0, 3000)
+            : String(prevPriv.aiPrompt || ''),
+          aiExcept: parsedAiExcept
+        };
+
+        currentDatabase.privateSettings = nextPrivateSettings;
+        writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+
+        if (activeBotJid) {
+          ensurePrivateBotGlobalDb(activeBotJid, currentDatabase);
+        }
+
+        emitUserStatsSnapshot(io, authenticatedGoogleId, currentDatabase);
+        clientSocket.emit('settings:saved', { isSuccess: true, botType: 'private_bot', privateSettings: nextPrivateSettings });
+        emitLog(authenticatedGoogleId, 'SUCCESS', GLOBAL_MESSAGES.logs.settingsUpdated);
+        return;
+      }
+
+      const nextSettings = { ...currentDatabase.settings };
+
+      const isUpdatingWebhook = typeof payload?.webhookUrl === 'string' || typeof payload?.webhookSecret === 'string';
+      const isBotConnectedNow = Boolean(
+        activeSession &&
+        activeSession.status === 'CONNECTED' &&
+        activeSession.socketInstance
+      );
+      if (isUpdatingWebhook && !isBotConnectedNow) {
+        clientSocket.emit('settings:saved', {
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.botOfflineConnectFirst
+        });
+        return;
+      }
+
+      if (typeof payload?.botName === 'string' && payload.botName.trim()) {
+        nextSettings.botName = payload.botName.trim().slice(0, 60);
+      }
+      if (typeof payload?.packname === 'string') {
+        nextSettings.packname = payload.packname.trim().slice(0, 60);
+      }
+      if (typeof payload?.author === 'string') {
+        nextSettings.author = payload.author.trim().slice(0, 60);
+      }
+      if (typeof payload?.isNoPrefix === 'boolean') {
+        nextSettings.isNoPrefix = payload.isNoPrefix;
+      }
+      if (typeof payload?.allowedPc === 'boolean') {
+        nextSettings.allowedPc = payload.allowedPc;
+      }
+      if (typeof payload?.isAiEnabled === 'boolean') {
+        nextSettings.isAiEnabled = payload.isAiEnabled;
+      }
+      if (typeof payload?.aiGroupAutoReply === 'boolean') {
+        nextSettings.aiGroupAutoReply = payload.aiGroupAutoReply;
+      }
+      if (typeof payload?.aiSystemPrompt === 'string') {
+        nextSettings.aiSystemPrompt = payload.aiSystemPrompt.trim().slice(0, 2000);
+      }
+      if (typeof payload?.webhookUrl === 'string') {
+        nextSettings.webhookUrl = payload.webhookUrl.trim().slice(0, 300);
+      }
+      if (typeof payload?.webhookSecret === 'string') {
+        nextSettings.webhookSecret = payload.webhookSecret.trim().slice(0, 120);
+      }
+      if (Array.isArray(payload?.toxic)) {
+        nextSettings.toxic = payload.toxic
+          .map((w) => String(w).trim().toLowerCase())
+          .filter(Boolean)
+          .slice(0, 100);
+      }
+      if (Array.isArray(payload?.owners)) {
+        nextSettings.owners = Array.from(
+          new Set(
+            payload.owners
+              .map((num) => String(num).replace(/\D/g, ''))
+              .filter((num) => num.length >= 6 && num.length <= 18)
+          )
+        ).slice(0, 20);
+      }
+      if (Array.isArray(payload?.disabledCategories)) {
+        nextSettings.disabledCategories = Array.from(
+          new Set(
+            payload.disabledCategories
+              .map((cat) => String(cat).trim().toLowerCase())
+              .filter(Boolean)
+          )
+        );
+      }
+      if (Array.isArray(payload?.autoReplies)) {
+        nextSettings.autoReplies = payload.autoReplies
+          .filter((item) => item && String(item.trigger || '').trim() && (String(item.response || '').trim() || String(item.mediaUrl || '').trim()))
+          .map((item) => {
+            const rawMode = String(item.matchType || 'exact').trim().toLowerCase();
+            const matchType = ['exact', 'contains', 'starts'].includes(rawMode) ? rawMode : 'exact';
+            const rawMedia = String(item.mediaType || 'text').trim().toLowerCase();
+            const mediaType = ['text', 'image', 'sticker', 'document'].includes(rawMedia) ? rawMedia : 'text';
+            return {
+              trigger: String(item.trigger).trim().slice(0, 80),
+              response: String(item.response || '').trim().slice(0, 500),
+              matchType,
+              mediaType,
+              mediaUrl: String(item.mediaUrl || '').trim().slice(0, 400)
+            };
+          })
+          .slice(0, 30);
+      }
+
+      if (payload?.customMessages && typeof payload.customMessages === 'object') {
+        const allowedKeys = ['wait', 'limit', 'premium', 'owner', 'group', 'private', 'admin', 'botAdmin'];
+        nextSettings.customMessages = { ...(nextSettings.customMessages || {}) };
+        for (const key of allowedKeys) {
+          if (typeof payload.customMessages[key] === 'string') {
+            nextSettings.customMessages[key] = payload.customMessages[key].trim().slice(0, 300);
+          }
+        }
+      }
+
+      if (payload?.prefixConfig && typeof payload.prefixConfig === 'object') {
+        const rawPrefixes = String(payload.prefixConfig.prefixes ?? nextSettings.prefixConfig?.prefixes ?? '.!/#').trim().slice(0, 20);
+        nextSettings.prefixConfig = {
+          prefixes: rawPrefixes || '.!/#',
+          cooldownSeconds: Math.max(0, Math.min(60, Number(payload.prefixConfig.cooldownSeconds ?? 3) || 0)),
+          spamLimit: Math.max(2, Math.min(30, Number(payload.prefixConfig.spamLimit ?? 5) || 5)),
+          spamCooldownSeconds: Math.max(5, Math.min(300, Number(payload.prefixConfig.spamCooldownSeconds ?? 15) || 15))
+        };
+      }
+
+      if (payload?.menuConfig && typeof payload.menuConfig === 'object') {
+        nextSettings.menuConfig = {
+          header: String(payload.menuConfig.header ?? nextSettings.menuConfig?.header ?? '').trim().slice(0, 200),
+          footer: String(payload.menuConfig.footer ?? nextSettings.menuConfig?.footer ?? '').trim().slice(0, 200),
+          thumbnailUrl: String(payload.menuConfig.thumbnailUrl ?? nextSettings.menuConfig?.thumbnailUrl ?? '').trim().slice(0, 400)
+        };
+      }
+
+      if (payload?.limitConfig && typeof payload.limitConfig === 'object') {
+        nextSettings.limitConfig = {
+          ...(nextSettings.limitConfig || {}),
+          defaultLimit: Math.max(1, Math.min(10000, parseInt(payload.limitConfig.defaultLimit ?? 25, 10) || 25)),
+          resetHourWib: Math.max(0, Math.min(23, parseInt(payload.limitConfig.resetHourWib ?? 0, 10) || 0)),
+          autoResetEnabled: Boolean(payload.limitConfig.autoResetEnabled ?? true)
+        };
+      }
+
+      currentDatabase.settings = nextSettings;
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+
+      if (activeBotJid) {
+        syncBotSettingsToGlobalDb(activeBotJid, nextSettings);
+      }
+
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDatabase);
+      clientSocket.emit('settings:saved', { isSuccess: true, botType: 'xu_bot', settings: nextSettings });
+      emitLog(authenticatedGoogleId, 'SUCCESS', GLOBAL_MESSAGES.logs.settingsUpdated);
+    });
+
+    // mengekspor dan mengimpor konfigurasi bot milik user dalam format json
+    clientSocket.on('config:export', () => {
+      const exported = exportUserBotConfig(authenticatedGoogleId);
+      clientSocket.emit('config:export:result', { isSuccess: true, data: exported });
+    });
+
+    clientSocket.on('config:import', async (payload) => {
+      try {
+        const updatedDb = importUserBotConfig(authenticatedGoogleId, payload?.config || payload);
+        await flushDatabaseToVaultImmediate();
+        const activeSession = activeBotSessions.get(authenticatedGoogleId);
+        const activeBotJid = activeSession?.socketInstance?.user?.jid;
+        if (activeBotJid) {
+          syncBotSettingsToGlobalDb(activeBotJid, updatedDb.settings);
+        }
+        emitUserStatsSnapshot(io, authenticatedGoogleId, updatedDb);
+        clientSocket.emit('config:import:result', { isSuccess: true, settings: updatedDb.settings });
+        emitLog(authenticatedGoogleId, 'SUCCESS', GLOBAL_MESSAGES.logs.configImported);
+      } catch (err) {
+        clientSocket.emit('config:import:result', { isSuccess: false, errorMessage: err.message });
+      }
+    });
+
+    // mereset limit massal hanya pada relasi status_per_bot milik akun ini
+    clientSocket.on('manage:users:resetLimit', async (payload) => {
+      const result = resetAllUsersLimit(io, authenticatedGoogleId, coreModules, payload?.defaultLimit);
+      const managedPayload = await buildManagedEntitiesPayload(authenticatedGoogleId);
+      io.to(`user_${authenticatedGoogleId}`).emit('manage:data', managedPayload);
+      clientSocket.emit('manage:users:resetLimit:result', result);
+    });
+
+    // memuat daftar chat, menandai baca, dan membalas langsung dari browser
+    clientSocket.on('inbox:list', () => {
+      clientSocket.emit('inbox:update', getLiveInboxSnapshot(authenticatedGoogleId));
+    });
+
+    clientSocket.on('inbox:read', (payload) => {
+      if (payload?.chatJid) {
+        markLiveInboxChatRead(io, authenticatedGoogleId, String(payload.chatJid));
+      }
+    });
+
+    // membalas pesan whatsapp untuk xu_bot dan private_bot termasuk teks, media, dan album
+    clientSocket.on('inbox:reply', async (payload) => {
+      const targetJid = String(payload?.chatJid || '').trim();
+      const rawType = String(payload?.type || payload?.mediaType || 'text').trim().toLowerCase();
+      const mediaType = ['text', 'image', 'video', 'sticker', 'audio', 'album', 'document'].includes(rawType)
+        ? rawType
+        : 'text';
+      const text = String(payload?.message || payload?.text || '').trim();
+      const mediaUrl = String(payload?.mediaUrl || '').trim();
+      const posterUrl = String(payload?.posterUrl || '').trim();
+      const mediaItems = Array.isArray(payload?.mediaItems) ? payload.mediaItems.filter((it) => it?.url) : [];
+
+      if (!targetJid) {
+        clientSocket.emit('inbox:reply:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.waTargetRequired });
+        return;
+      }
+
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      if (!activeSession || activeSession.status !== 'CONNECTED' || !activeSession.socketInstance) {
+        clientSocket.emit('inbox:reply:result', {
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.botOfflineShort
+        });
+        return;
+      }
+
+      const resolveLocalBase64 = (rawUrl) => {
+        const cleanUrl = String(rawUrl || '').split('?')[0].trim();
+        if (!cleanUrl.startsWith('/api/uploads/')) return '';
+        const parts = cleanUrl.replace(/^\/api\/uploads\//, '').split('/');
+        if (parts.length !== 3) return '';
+        const localPath = resolveLocalUploadFilePath(parts[0], parts[1], parts[2]);
+        return localPath && fs.existsSync(localPath) ? fs.readFileSync(localPath).toString('base64') : '';
+      };
+
+      if (mediaType === 'album' && mediaItems.length > 0) {
+        let lastResult = { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.waAlbumSendFailed };
+        for (let idx = 0; idx < mediaItems.length; idx += 1) {
+          const item = mediaItems[idx];
+          lastResult = await sendDirectWhatsAppMessage(io, authenticatedGoogleId, {
+            targetJid,
+            mediaType: item.type === 'video' ? 'video' : 'image',
+            message: idx === 0 ? text : '',
+            caption: idx === 0 ? text : '',
+            mediaUrl: item.url,
+            mediaBase64: resolveLocalBase64(item.url),
+            posterUrl: item.posterUrl || '',
+            skipInboxRecord: true,
+            sourceRoute: '/api/whatsapp/live-inbox'
+          });
+        }
+        if (lastResult.isSuccess) {
+          const botDb = readBotDatabase(authenticatedGoogleId);
+          recordLiveInboxMessage(io, authenticatedGoogleId, {
+            chatJid: targetJid,
+            chatName: global.db?.metadata?.[targetJid]?.subject || global.db?.users?.[targetJid]?.name || targetJid.split('@')[0],
+            senderName: botDb?.settings?.botName || 'Bot',
+            fromMe: true,
+            type: 'album',
+            text,
+            mediaUrl: mediaItems[0].url,
+            posterUrl: mediaItems[0].posterUrl || '',
+            mediaItems,
+            timestamp: Date.now()
+          });
+        }
+        clientSocket.emit('inbox:reply:result', lastResult);
+        return;
+      }
+
+      if (mediaType === 'text' && !text) {
+        clientSocket.emit('inbox:reply:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.messageContentRequired });
+        return;
+      }
+      if (mediaType !== 'text' && !mediaUrl) {
+        clientSocket.emit('inbox:reply:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.mediaAttachmentNotFound });
+        return;
+      }
+
+      const result = await sendDirectWhatsAppMessage(io, authenticatedGoogleId, {
+        targetJid,
+        mediaType,
+        message: text,
+        caption: text,
+        mediaUrl,
+        mediaBase64: resolveLocalBase64(mediaUrl),
+        posterUrl,
+        ptt: mediaType === 'audio' ? true : Boolean(payload?.ptt),
+        fileName: payload?.fileName || '',
+        mimetype: payload?.mimetype || '',
+        sourceRoute: '/api/whatsapp/live-inbox'
+      });
+      clientSocket.emit('inbox:reply:result', result);
+    });
+
+    // ruang obrolan publik real-time antar seluruh user xu core
+    clientSocket.on('public:chat:list', () => {
+      clientSocket.emit('public:chat:history', getPublicChatMessages());
+    });
+
+    clientSocket.on('public:chat:send', (payload) => {
+      const cleanText = String(payload?.text || '').trim();
+      if (!cleanText) return;
+      const added = appendPublicChatMessage({
+        userId: authenticatedGoogleId,
+        name: sessionUser.givenName || sessionUser.fullName || 'User',
+        avatarUrl: sessionUser.pictureUrl || '',
+        isAdmin,
+        text: cleanText
+      });
+      if (added) {
+        io.emit('public:chat:message', added.item);
+      }
+    });
+
+    clientSocket.on('public:chat:delete', (payload) => {
+      if (!isAdmin) return;
+      const updated = deletePublicChatMessage(payload?.id);
+      if (updated) {
+        io.emit('public:chat:history', updated);
+      }
+    });
+
+    clientSocket.on('public:chat:clear', () => {
+      if (!isAdmin) return;
+      const empty = clearPublicChatMessages();
+      io.emit('public:chat:history', empty);
+    });
+
+    // mengganti status kategori fitur khusus untuk bot milik pengguna
+    clientSocket.on('catalog:toggleCategory', (payload) => {
+      const categoryName = String(payload?.category || '').trim().toLowerCase();
+      if (!categoryName) return;
+
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      const disabledSet = new Set(
+        (currentDatabase.settings.disabledCategories || []).map((c) => String(c).toLowerCase())
+      );
+
+      let isEnabledNow = true;
+      if (disabledSet.has(categoryName)) {
+        disabledSet.delete(categoryName);
+        isEnabledNow = true;
+      } else {
+        disabledSet.add(categoryName);
+        isEnabledNow = false;
+      }
+
+      currentDatabase.settings.disabledCategories = Array.from(disabledSet);
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDatabase);
+      emitLog(
+        authenticatedGoogleId,
+        isEnabledNow ? 'SUCCESS' : 'WARN',
+        formatMsg(GLOBAL_MESSAGES.logs.categoryToggled, {
+          category: categoryName,
+          state: isEnabledNow ? 'diaktifkan' : 'dinonaktifkan'
+        })
+      );
+    });
+
+    // operasional admin via socket: monitor sesi global, aksi massal, dan crud voucher
+    clientSocket.on('admin:sessions:list', () => {
+      if (!isAdmin) return;
+      clientSocket.emit('admin:sessions:data', getAllUsersGlobalMonitorSnapshot(activeBotSessions));
+    });
+
+    clientSocket.on('admin:sessions:action', async (payload) => {
+      if (!isAdmin) {
+        clientSocket.emit('admin:sessions:action:result', {
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.adminPlatformOnly
+        });
+        return;
+      }
+      try {
+        const result = await executeAdminSessionControlAction({
+          action: payload?.action,
+          targetUserIds: payload?.userIds || payload?.userId,
+          durationDays: payload?.durationDays
+        });
+        clientSocket.emit('admin:sessions:action:result', { isSuccess: true, ...result });
+      } catch (err) {
+        clientSocket.emit('admin:sessions:action:result', { isSuccess: false, errorMessage: err.message });
+      }
+    });
+
+    clientSocket.on('admin:vouchers:list', () => {
+      if (!isAdmin) return;
+      clientSocket.emit('admin:vouchers:data', listVouchers());
+    });
+
+    clientSocket.on('admin:voucher:create', async (payload) => {
+      if (!isAdmin) return;
+      try {
+        const created = createVoucher(payload || {});
+        await flushDatabaseToVaultImmediate();
+        const latest = listVouchers();
+        io.to('platform_admins').emit('admin:vouchers:data', latest);
+        clientSocket.emit('admin:voucher:result', { isSuccess: true, action: 'created', voucher: created, vouchers: latest });
+      } catch (err) {
+        clientSocket.emit('admin:voucher:result', { isSuccess: false, errorMessage: err.message });
+      }
+    });
+
+    clientSocket.on('admin:voucher:toggle', async (payload) => {
+      if (!isAdmin) return;
+      try {
+        const existing = listVouchers().find((v) => v.code === String(payload?.code || '').trim().toUpperCase());
+        if (!existing) throw new Error(GLOBAL_MESSAGES.errors.voucherNotFoundShort);
+        const updated = updateVoucher(existing.code, { isActive: !existing.isActive });
+        await flushDatabaseToVaultImmediate();
+        const latest = listVouchers();
+        io.to('platform_admins').emit('admin:vouchers:data', latest);
+        clientSocket.emit('admin:voucher:result', { isSuccess: true, action: 'toggled', voucher: updated, vouchers: latest });
+      } catch (err) {
+        clientSocket.emit('admin:voucher:result', { isSuccess: false, errorMessage: err.message });
+      }
+    });
+
+    clientSocket.on('admin:voucher:delete', async (payload) => {
+      if (!isAdmin) return;
+      const deleted = deleteVoucher(payload?.code);
+      if (!deleted) {
+        clientSocket.emit('admin:voucher:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.voucherNotFoundShort });
+        return;
+      }
+      await flushDatabaseToVaultImmediate();
+      const latest = listVouchers();
+      io.to('platform_admins').emit('admin:vouchers:data', latest);
+      clientSocket.emit('admin:voucher:result', { isSuccess: true, action: 'deleted', vouchers: latest });
+    });
+
+    // manajemen multi-pengumuman global via socket.io beserta siaran web push
+    clientSocket.on('announcement:create', async (payload) => {
+      if (!isAdmin) {
+        clientSocket.emit('announcement:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.announcementCreateAdminOnly });
+        return;
+      }
+
+      try {
+        const cleanText = String(payload?.text || '').trim();
+        if (!cleanText) {
+          clientSocket.emit('announcement:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.announcementEmpty });
+          return;
+        }
+
+        const created = addGlobalAnnouncement({
+          title: payload?.title || GLOBAL_MESSAGES.community.defaultAnnouncementTitle,
+          category: payload?.category || payload?.level || 'INFO',
+          text: cleanText
+        });
+
+        await broadcastAnnouncementsUpdate(io, created.list, created.item, payload?.sendPush !== false);
+        clientSocket.emit('announcement:result', { isSuccess: true, action: 'created', announcement: created.item, announcements: created.list });
+        emitLog(
+          authenticatedGoogleId,
+          'INFO',
+          formatMsg(GLOBAL_MESSAGES.logs.announcementPublished, {
+            category: created.item.category,
+            title: created.item.title
+          })
+        );
+      } catch (err) {
+        clientSocket.emit('announcement:result', { isSuccess: false, errorMessage: err.message });
+      }
+    });
+
+    clientSocket.on('announcement:delete', (payload) => {
+      if (!isAdmin) {
+        clientSocket.emit('announcement:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.announcementDeleteAdminOnly });
+        return;
+      }
+
+      try {
+        const updatedList = deleteGlobalAnnouncementById(payload?.id);
+        if (!updatedList) {
+          clientSocket.emit('announcement:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.announcementNotFound });
+          return;
+        }
+
+        broadcastAnnouncementsUpdate(io, updatedList, null, false);
+        clientSocket.emit('announcement:result', { isSuccess: true, action: 'deleted', announcements: updatedList });
+        emitLog(
+          authenticatedGoogleId,
+          'WARN',
+          formatMsg(GLOBAL_MESSAGES.logs.announcementDeleted, { id: payload?.id })
+        );
+      } catch (err) {
+        clientSocket.emit('announcement:result', { isSuccess: false, errorMessage: err.message });
+      }
+    });
+
+    clientSocket.on('announcement:clear', () => {
+      if (!isAdmin) {
+        clientSocket.emit('announcement:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.announcementClearAdminOnly });
+        return;
+      }
+
+      try {
+        const emptyList = clearAllGlobalAnnouncements();
+        broadcastAnnouncementsUpdate(io, emptyList, null, false);
+        clientSocket.emit('announcement:result', { isSuccess: true, action: 'cleared', announcements: emptyList });
+        emitLog(authenticatedGoogleId, 'WARN', GLOBAL_MESSAGES.logs.announcementsCleared);
+      } catch (err) {
+        clientSocket.emit('announcement:result', { isSuccess: false, errorMessage: err.message });
+      }
+    });
+
+    // kompatibilitas event announcement:set lama beserta siaran web push
+    clientSocket.on('announcement:set', async (payload) => {
+      if (!isAdmin) {
+        clientSocket.emit('announcement:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.announcementSetAdminOnly });
+        return;
+      }
+
+      const cleanText = String(payload?.text || '').trim();
+      if (!cleanText) {
+        const emptyList = clearAllGlobalAnnouncements();
+        broadcastAnnouncementsUpdate(io, emptyList, null, false);
+        clientSocket.emit('announcement:result', { isSuccess: true, action: 'cleared', announcements: emptyList });
+        return;
+      }
+
+      const created = addGlobalAnnouncement({
+        title: payload?.title || GLOBAL_MESSAGES.community.defaultAnnouncementTitle,
+        category: payload?.level || payload?.category || 'INFO',
+        text: cleanText
+      });
+      await broadcastAnnouncementsUpdate(io, created.list, created.item, payload?.sendPush !== false);
+      clientSocket.emit('announcement:result', { isSuccess: true, action: 'created', announcement: created.item, announcements: created.list });
+    });
+
+    // mengirim pesan langsung ke satu grup atau nomor pribadi
+    clientSocket.on('direct:send', async (payload) => {
+      const result = await sendDirectWhatsAppMessage(io, authenticatedGoogleId, {
+        targetJid: payload?.targetJid,
+        message: payload?.message,
+        mentionAll: Boolean(payload?.mentionAll)
+      });
+      clientSocket.emit('direct:result', result);
+    });
+
+    // memuat pesan terjadwal khusus tipe bot aktif
+    clientSocket.on('schedule:list', (payload) => {
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      const activeType = payload?.botType === 'private_bot' || payload?.botType === 'xu_bot'
+        ? payload.botType
+        : (activeSession?.botType || currentDatabase.botType || 'xu_bot');
+
+      const filtered = (currentDatabase.scheduledMessages || []).filter(
+        (item) => (item?.botType === 'private_bot' ? 'private_bot' : 'xu_bot') === activeType
+      );
+      clientSocket.emit('schedule:list', filtered);
+    });
+
+    // membuat jadwal pesan baru terikat pada tipe mesin bot yang aktif
+    clientSocket.on('schedule:create', (payload) => {
+      const targetJid = resolveTargetWhatsappJid(payload?.targetJid);
+      if (!targetJid) {
+        clientSocket.emit('schedule:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.invalidTargetJid });
+        return;
+      }
+
+      const cleanMessage = String(payload?.message || '').trim().slice(0, 1500);
+      if (!cleanMessage) {
+        clientSocket.emit('schedule:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.scheduleMessageEmpty });
+        return;
+      }
+
+      const repeatType = ['once', 'daily', 'interval'].includes(payload?.repeatType) ? payload.repeatType : 'once';
+      const nowMs = Date.now();
+      let nextRunAt = 0;
+      let dailyTime = '';
+      let intervalMinutes = 0;
+
+      if (repeatType === 'once') {
+        nextRunAt = Number(payload?.runAtMs || 0);
+        if (!nextRunAt || nextRunAt < nowMs - 60000) {
+          clientSocket.emit('schedule:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.scheduleTimeMustBeFuture });
+          return;
+        }
+      } else if (repeatType === 'daily') {
+        dailyTime = String(payload?.dailyTime || '08:00').trim();
+        if (!/^\d{2}:\d{2}$/.test(dailyTime)) {
+          clientSocket.emit('schedule:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.scheduleDailyFormatInvalid });
+          return;
+        }
+        nextRunAt = computeNextJakartaDailyTimestamp(dailyTime, nowMs);
+      } else {
+        intervalMinutes = Math.max(1, Math.min(10080, parseInt(payload?.intervalMinutes || '60', 10) || 60));
+        nextRunAt = nowMs + intervalMinutes * 60 * 1000;
+      }
+
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      const resolvedBotType = payload?.botType === 'private_bot' || payload?.botType === 'xu_bot'
+        ? payload.botType
+        : (activeSession?.botType || currentDatabase.botType || 'xu_bot');
+
+      const existingSchedules = Array.isArray(currentDatabase.scheduledMessages) ? currentDatabase.scheduledMessages : [];
+      if (existingSchedules.length >= 25) {
+        clientSocket.emit('schedule:result', { isSuccess: false, errorMessage: GLOBAL_MESSAGES.errors.scheduleMaxLimit });
+        return;
+      }
+
+      const newScheduleItem = {
+        id: `sch_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        botType: resolvedBotType,
+        title: String(payload?.title || '').trim().slice(0, 60) || targetJid.split('@')[0],
+        targetJid,
+        targetLabel: String(payload?.targetLabel || '').trim().slice(0, 80) || targetJid.split('@')[0],
+        message: cleanMessage,
+        mentionAll: Boolean(payload?.mentionAll) && targetJid.endsWith('@g.us'),
+        repeatType,
+        dailyTime,
+        intervalMinutes,
+        nextRunAt,
+        lastRunAt: 0,
+        runCount: 0,
+        isActive: true,
+        lastStatus: 'SCHEDULED',
+        createdAt: nowMs
+      };
+
+      currentDatabase.scheduledMessages = [newScheduleItem, ...existingSchedules];
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+
+      const scopedList = currentDatabase.scheduledMessages.filter(
+        (item) => (item?.botType === 'private_bot' ? 'private_bot' : 'xu_bot') === resolvedBotType
+      );
+      io.to(`user_${authenticatedGoogleId}`).emit('schedule:list', scopedList);
+      clientSocket.emit('schedule:result', { isSuccess: true, schedule: newScheduleItem });
+      emitLog(
+        authenticatedGoogleId,
+        'SUCCESS',
+        formatMsg(GLOBAL_MESSAGES.logs.scheduleCreated, {
+          title: newScheduleItem.title,
+          repeatType: repeatType.toUpperCase()
+        })
+      );
+    });
+
+    // menyalakan atau menjeda jadwal pesan tertentu
+    clientSocket.on('schedule:toggle', (payload) => {
+      const scheduleId = String(payload?.id || '').trim();
+      if (!scheduleId) return;
+
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      const activeType = activeSession?.botType || currentDatabase.botType || 'xu_bot';
+      const nowMs = Date.now();
+
+      currentDatabase.scheduledMessages = (currentDatabase.scheduledMessages || []).map((item) => {
+        if (item.id !== scheduleId) return item;
+        const nextActive = !item.isActive;
+        let nextRunAt = Number(item.nextRunAt || 0);
+        if (nextActive && nextRunAt <= nowMs) {
+          if (item.repeatType === 'daily') {
+            nextRunAt = computeNextJakartaDailyTimestamp(item.dailyTime || '08:00', nowMs);
+          } else if (item.repeatType === 'interval') {
+            nextRunAt = nowMs + Math.max(1, Number(item.intervalMinutes || 60)) * 60 * 1000;
+          } else {
+            nextRunAt = nowMs + 60 * 1000;
+          }
+        }
+        return {
+          ...item,
+          isActive: nextActive,
+          nextRunAt,
+          lastStatus: nextActive ? 'SCHEDULED' : 'PAUSED'
+        };
+      });
+
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+      const scopedList = currentDatabase.scheduledMessages.filter(
+        (item) => (item?.botType === 'private_bot' ? 'private_bot' : 'xu_bot') === activeType
+      );
+      io.to(`user_${authenticatedGoogleId}`).emit('schedule:list', scopedList);
+    });
+
+    // menghapus jadwal pesan berdasarkan id
+    clientSocket.on('schedule:delete', (payload) => {
+      const scheduleId = String(payload?.id || '').trim();
+      if (!scheduleId) return;
+
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      const activeType = activeSession?.botType || currentDatabase.botType || 'xu_bot';
+
+      currentDatabase.scheduledMessages = (currentDatabase.scheduledMessages || []).filter((item) => item.id !== scheduleId);
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+
+      const scopedList = currentDatabase.scheduledMessages.filter(
+        (item) => (item?.botType === 'private_bot' ? 'private_bot' : 'xu_bot') === activeType
+      );
+      io.to(`user_${authenticatedGoogleId}`).emit('schedule:list', scopedList);
+      emitLog(
+        authenticatedGoogleId,
+        'WARN',
+        formatMsg(GLOBAL_MESSAGES.logs.scheduleDeleted, { id: scheduleId })
+      );
+    });
+
+    // mengirim broadcast grup dengan jeda anti-spam
+    clientSocket.on('broadcast:groups', async (payload) => {
+      recordRealtimeActivityHit('POST', '/api/whatsapp/broadcast');
+      emitRealtimeVelocityThrottled(io);
+      const result = await broadcastToBotGroups(
+        io,
+        authenticatedGoogleId,
+        payload?.message,
+        payload?.delaySeconds
+      );
+      clientSocket.emit('broadcast:result', {
+        ...result,
+        sentCount: result?.successCount ?? 0,
+        totalGroups: result?.total ?? 0
+      });
+    });
+
+    // mengirim daftar user relasional dan grup terisolasi sesuai tipe mesin bot aktif
+    clientSocket.on('manage:list', async (payload) => {
+      recordRealtimeActivityHit('GET', '/api/manage/entities');
+      emitRealtimeVelocityThrottled(io);
+      const managedPayload = await buildManagedEntitiesPayload(authenticatedGoogleId, {
+        forceGroupRefresh: Boolean(payload?.forceRefresh),
+        botType: payload?.botType || ''
+      });
+      clientSocket.emit('manage:data', managedPayload);
+    });
+
+    // memperbarui limit, status premium reseller, dan banned di sub-dokumen status_per_bot
+    clientSocket.on('manage:user:update', async (payload) => {
+      const targetJid = String(payload?.jid || '').trim();
+      if (!/(@s\.whatsapp\.net|@lid)$/i.test(targetJid)) return;
+
+      const botDb = readBotDatabase(authenticatedGoogleId);
+      const defaultLimit = botDb.settings?.limitConfig?.defaultLimit ?? 25;
+      const existingUser = ensureUserBotStatusMap(targetJid, authenticatedGoogleId, defaultLimit);
+      const botStatus = existingUser.status_per_bot[authenticatedGoogleId];
+
+      if (payload?.limit !== undefined && !Number.isNaN(Number(payload.limit))) {
+        botStatus.limit = Math.max(0, parseInt(payload.limit, 10));
+      }
+      if (typeof payload?.premium === 'boolean') {
+        botStatus.premium = payload.premium;
+      }
+      if (typeof payload?.banned === 'boolean') {
+        botStatus.banned = payload.banned;
+      }
+      botStatus.updatedAt = Date.now();
+
+      existingUser.status_per_bot[authenticatedGoogleId] = botStatus;
+      global.db.users[targetJid] = existingUser;
+
+      if (coreModules.multidb && typeof coreModules.multidb.save === 'function') {
+        coreModules.multidb.save();
+      }
+
+      emitLog(
+        authenticatedGoogleId,
+        'INFO',
+        formatMsg(GLOBAL_MESSAGES.logs.userUpdated, {
+          number: targetJid.split('@')[0],
+          limit: botStatus.limit,
+          premium: botStatus.premium ? 'Ya' : 'Tidak',
+          banned: botStatus.banned ? 'Ya' : 'Tidak'
+        })
+      );
+      const managedPayload = await buildManagedEntitiesPayload(authenticatedGoogleId);
+      io.to(`user_${authenticatedGoogleId}`).emit('manage:data', managedPayload);
+    });
+
+    // memperbarui massal pada sub-dokumen status_per_bot milik bot aktif
+    clientSocket.on('manage:users:bulkUpdate', async (payload) => {
+      const rawJids = Array.isArray(payload?.jids) ? payload.jids : [];
+      const validJids = rawJids
+        .map((j) => String(j || '').trim())
+        .filter((j) => /(@s\.whatsapp\.net|@lid)$/i.test(j));
+
+      if (validJids.length === 0) return;
+
+      const botDb = readBotDatabase(authenticatedGoogleId);
+      const defaultLimit = botDb.settings?.limitConfig?.defaultLimit ?? 25;
+
+      for (const targetJid of validJids) {
+        const existingUser = ensureUserBotStatusMap(targetJid, authenticatedGoogleId, defaultLimit);
+        const botStatus = existingUser.status_per_bot[authenticatedGoogleId];
+
+        if (payload?.addLimit !== undefined && !Number.isNaN(Number(payload.addLimit))) {
+          botStatus.limit = Math.max(0, Number(botStatus.limit || 0) + parseInt(payload.addLimit, 10));
+        }
+        if (payload?.setLimit !== undefined && !Number.isNaN(Number(payload.setLimit))) {
+          botStatus.limit = Math.max(0, parseInt(payload.setLimit, 10));
+        }
+        if (typeof payload?.premium === 'boolean') {
+          botStatus.premium = payload.premium;
+        }
+        if (typeof payload?.banned === 'boolean') {
+          botStatus.banned = payload.banned;
+        }
+        botStatus.updatedAt = Date.now();
+
+        existingUser.status_per_bot[authenticatedGoogleId] = botStatus;
+        global.db.users[targetJid] = existingUser;
+      }
+
+      if (coreModules.multidb && typeof coreModules.multidb.save === 'function') {
+        coreModules.multidb.save();
+      }
+
+      emitLog(
+        authenticatedGoogleId,
+        'SUCCESS',
+        formatMsg(GLOBAL_MESSAGES.logs.usersBulkUpdated, { count: validJids.length })
+      );
+      const managedPayload = await buildManagedEntitiesPayload(authenticatedGoogleId);
+      io.to(`user_${authenticatedGoogleId}`).emit('manage:data', managedPayload);
+      clientSocket.emit('manage:users:bulkResult', { isSuccess: true, count: validJids.length });
+    });
+
+    // menghapus relasi user hanya untuk bot ini dan membersihkan entri global bila tidak dipakai bot lain
+    clientSocket.on('manage:user:delete', async (payload) => {
+      const targetJid = String(payload?.jid || '').trim();
+      if (!/(@s\.whatsapp\.net|@lid)$/i.test(targetJid)) return;
+
+      const lidModule = coreModules.lid || (await import('../system/lid.js').then((m) => m.default).catch(() => null));
+      const mappedPairJid = lidModule
+        ? (targetJid.endsWith('@lid') ? lidModule.get(targetJid) : lidModule.getLid(targetJid))
+        : null;
+
+      const candidateJids = new Set([targetJid, mappedPairJid].filter(Boolean));
+      const candidateNumbers = new Set(
+        [...candidateJids]
+          .map((id) => String(id).split('@')[0].split(':')[0].replace(/\D/g, ''))
+          .filter(Boolean)
+      );
+
+      if (global.db?.users) {
+        for (const jid of candidateJids) {
+          const entry = global.db.users[jid];
+          if (!entry) continue;
+
+          if (entry.status_per_bot && typeof entry.status_per_bot === 'object') {
+            delete entry.status_per_bot[authenticatedGoogleId];
+            if (Object.keys(entry.status_per_bot).length === 0) {
+              delete global.db.users[jid];
+            } else {
+              global.db.users[jid] = entry;
+            }
+          } else {
+            delete global.db.users[jid];
+          }
+        }
+      }
+
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      if (Array.isArray(currentDatabase.uniqueUsers)) {
+        currentDatabase.uniqueUsers = currentDatabase.uniqueUsers.filter((num) => {
+          const cleanEntry = String(num).split('@')[0].split(':')[0].replace(/\D/g, '');
+          return !candidateNumbers.has(cleanEntry);
+        });
+        writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+      }
+
+      if (coreModules.multidb && typeof coreModules.multidb.save === 'function') {
+        coreModules.multidb.save();
+      }
+
+      const labelNumber = [...candidateNumbers][0] || targetJid.split('@')[0];
+      emitLog(
+        authenticatedGoogleId,
+        'WARN',
+        formatMsg(GLOBAL_MESSAGES.logs.userDeleted, { number: labelNumber })
+      );
+
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDatabase);
+      const managedPayload = await buildManagedEntitiesPayload(authenticatedGoogleId);
+      io.to(`user_${authenticatedGoogleId}`).emit('manage:data', managedPayload);
+      clientSocket.emit('manage:user:deleted', { jid: targetJid, number: labelNumber });
+    });
+
+    // memperbarui status banned grup secara terpisah antara xu bot dan private bot
+    clientSocket.on('manage:group:update', async (payload) => {
+      const targetGroupJid = String(payload?.jid || '').trim();
+      if (!targetGroupJid.endsWith('@g.us')) return;
+
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      const activeBotJid = activeSession?.socketInstance?.user?.jid;
+      const targetBotType = payload?.botType === 'private_bot' || payload?.botType === 'xu_bot'
+        ? payload.botType
+        : (activeSession?.botType || currentDatabase.botType || 'xu_bot');
+
+      const targetSettings = targetBotType === 'private_bot'
+        ? currentDatabase.privateSettings
+        : currentDatabase.settings;
+
+      const bannedSet = new Set(Array.isArray(targetSettings.bannedGroups) ? targetSettings.bannedGroups : []);
+      const nextBanned = typeof payload?.banned === 'boolean'
+        ? payload.banned
+        : !bannedSet.has(targetGroupJid);
+
+      if (nextBanned) bannedSet.add(targetGroupJid);
+      else bannedSet.delete(targetGroupJid);
+
+      targetSettings.bannedGroups = Array.from(bannedSet);
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+
+      // bersihkan sisa flag global lama agar tidak memblokir grup lintas tipe bot
+      if (global.db?.groups?.[targetGroupJid]?.banned) {
+        global.db.groups[targetGroupJid].banned = false;
+        if (coreModules.multidb && typeof coreModules.multidb.save === 'function') {
+          coreModules.multidb.save();
+        }
+      }
+
+      if (activeBotJid) {
+        if (targetBotType === 'private_bot') {
+          ensurePrivateBotGlobalDb(activeBotJid, currentDatabase);
+        } else {
+          syncBotSettingsToGlobalDb(activeBotJid, currentDatabase.settings);
+        }
+      }
+
+      emitLog(
+        authenticatedGoogleId,
+        'INFO',
+        formatMsg(GLOBAL_MESSAGES.logs.groupUpdated, {
+          groupId: targetGroupJid.split('@')[0],
+          state: nextBanned ? 'dibanned' : 'diaktifkan kembali'
+        })
+      );
+      const managedPayload = await buildManagedEntitiesPayload(authenticatedGoogleId, { botType: targetBotType });
+      io.to(`user_${authenticatedGoogleId}`).emit('manage:data', managedPayload);
+    });
+
+    // menyimpan pengaturan grup visual dan menyinkronkannya ke global.db.groups secara real-time
+    clientSocket.on('manage:group:config', (payload) => {
+      const groupJid = String(payload?.jid || '').trim();
+      if (!groupJid.endsWith('@g.us')) return;
+
+      const currentDatabase = readBotDatabase(authenticatedGoogleId);
+      const existingCfg = currentDatabase.settings.groupConfigs?.[groupJid] || {};
+
+      const nextGroupCfg = {
+        welcomeEnabled: Boolean(payload?.welcomeEnabled ?? existingCfg.welcomeEnabled),
+        welcomeMessage: String(payload?.welcomeMessage ?? existingCfg.welcomeMessage ?? GLOBAL_MESSAGES.whatsapp.defaultWelcomeGroup).trim().slice(0, 600),
+        goodbyeEnabled: Boolean(payload?.goodbyeEnabled ?? existingCfg.goodbyeEnabled),
+        goodbyeMessage: String(payload?.goodbyeMessage ?? existingCfg.goodbyeMessage ?? GLOBAL_MESSAGES.whatsapp.defaultGoodbyeGroup).trim().slice(0, 600),
+        antiLink: Boolean(payload?.antiLink ?? existingCfg.antiLink),
+        antiToxic: Boolean(payload?.antiToxic ?? existingCfg.antiToxic),
+        antidelete: Boolean(payload?.antidelete ?? existingCfg.antidelete),
+        antihacked: Boolean(payload?.antihacked ?? existingCfg.antihacked),
+        antibot: Boolean(payload?.antibot ?? existingCfg.antibot),
+        antiluar: Boolean(payload?.antiluar ?? existingCfg.antiluar),
+        detect: Boolean(payload?.detect ?? existingCfg.detect),
+        verification: Boolean(payload?.verification ?? existingCfg.verification),
+        autosholat: Boolean(payload?.autosholat ?? existingCfg.autosholat),
+        autokicksider: Boolean(payload?.autokicksider ?? existingCfg.autokicksider),
+        mute: Boolean(payload?.mute ?? existingCfg.mute),
+        city: String(payload?.city ?? existingCfg.city ?? 'semarang').trim().slice(0, 48) || 'semarang'
+      };
+
+      currentDatabase.settings.groupConfigs[groupJid] = nextGroupCfg;
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+      setSessionConfig(authenticatedGoogleId, currentDatabase);
+
+      global.db = global.db || {};
+      global.db.groups = global.db.groups || {};
+      const existingGlobalGroup = global.db.groups[groupJid] || { jid: groupJid };
+      global.db.groups[groupJid] = {
+        ...existingGlobalGroup,
+        welcome: nextGroupCfg.welcomeEnabled,
+        welcomeText: nextGroupCfg.welcomeMessage,
+        goodbye: nextGroupCfg.goodbyeEnabled,
+        goodbyeText: nextGroupCfg.goodbyeMessage,
+        antilink: nextGroupCfg.antiLink,
+        antitoxic: nextGroupCfg.antiToxic,
+        antidelete: nextGroupCfg.antidelete,
+        antihacked: nextGroupCfg.antihacked,
+        antibot: nextGroupCfg.antibot,
+        antiluar: nextGroupCfg.antiluar,
+        detect: nextGroupCfg.detect,
+        verification: nextGroupCfg.verification,
+        autosholat: nextGroupCfg.autosholat,
+        autokicksider: nextGroupCfg.autokicksider,
+        mute: nextGroupCfg.mute,
+        city: nextGroupCfg.city
+      };
+
+      if (coreModules.multidb && typeof coreModules.multidb.save === 'function') {
+        coreModules.multidb.save();
+      }
+
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDatabase);
+      clientSocket.emit('manage:group:config:saved', { isSuccess: true, jid: groupJid, config: nextGroupCfg });
+      emitLog(
+        authenticatedGoogleId,
+        'SUCCESS',
+        formatMsg(GLOBAL_MESSAGES.logs.groupConfigSaved, { groupId: groupJid.split('@')[0] })
+      );
+    });
+
+    // menguji koneksi webhook hanya jika bot sedang terhubung dan mencatat delivery logs
+    clientSocket.on('gateway:webhook:test', async (payload) => {
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      if (!activeSession || activeSession.status !== 'CONNECTED' || !activeSession.socketInstance) {
+        clientSocket.emit('gateway:webhook:test:result', {
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.botOfflineConnectFirst
+        });
+        return;
+      }
+
+      const targetUrl = String(payload?.webhookUrl || '').trim();
+      const secret = String(payload?.webhookSecret || '').trim();
+      if (!/^https?:\/\/.+/i.test(targetUrl)) {
+        clientSocket.emit('gateway:webhook:test:result', {
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.invalidWebhookUrl
+        });
+        return;
+      }
+
+      const startedAtMs = Date.now();
+      let statusCode = 0;
+      let isSuccess = false;
+      let errorMessage = '';
+
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (secret) headers['x-webhook-secret'] = secret;
+        const res = await fetch(targetUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            event: 'webhook.test',
+            botUserId: authenticatedGoogleId,
+            botType: activeSession.botType || 'xu_bot',
+            message: GLOBAL_MESSAGES.success.webhookTestMessage,
+            timestamp: Date.now()
+          })
+        });
+        statusCode = Number(res.status || 0);
+        isSuccess = Boolean(res.ok);
+        if (!res.ok) {
+          errorMessage = formatMsg(GLOBAL_MESSAGES.errors.webhookHttpError, { status: statusCode });
+        }
+      } catch (err) {
+        errorMessage = err.message || GLOBAL_MESSAGES.errors.webhookReachFailed;
+      }
+
+      const updatedLogs = appendWebhookDeliveryLog(authenticatedGoogleId, {
+        event: 'webhook.test',
+        url: targetUrl,
+        statusCode,
+        isSuccess,
+        durationMs: Date.now() - startedAtMs,
+        errorMessage,
+        timestamp: Date.now()
+      });
+
+      io.to(`user_${authenticatedGoogleId}`).emit('webhook:logs:update', updatedLogs);
+      clientSocket.emit('gateway:webhook:test:result', {
+        isSuccess,
+        statusCode,
+        errorMessage: isSuccess ? null : errorMessage
+      });
+    });
+
+    // membersihkan seluruh riwayat kiriman webhook milik user
+    clientSocket.on('webhook:logs:clear', () => {
+      const emptyLogs = clearWebhookDeliveryLogs(authenticatedGoogleId);
+      io.to(`user_${authenticatedGoogleId}`).emit('webhook:logs:update', emptyLogs);
+      emitLog(authenticatedGoogleId, 'INFO', GLOBAL_MESSAGES.logs.webhookLogsCleared);
+    });
+
+    // memperbarui foto profil whatsapp bot langsung dari tab kelola
+    clientSocket.on('bot:branding:update', async (payload) => {
+      const result = await updateBotWhatsappProfile(io, authenticatedGoogleId, {
+        avatarBase64: payload?.avatarBase64
+      });
+      clientSocket.emit('bot:branding:result', result);
+    });
+
+    clientSocket.on('plugin:save', async (payload) => {
+      if (!isAdmin) {
+        clientSocket.emit('plugin:save:result', {
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.pluginEditAdminOnly
+        });
+        return;
+      }
+
+      const { fileName, codeContent } = payload || {};
+      emitLog(
+        authenticatedGoogleId,
+        'INFO',
+        formatMsg(GLOBAL_MESSAGES.logs.pluginValidating, { fileName })
+      );
+      const validationResult = await validateAndSavePlugin(authenticatedGoogleId, fileName, codeContent, emitLog);
+
+      if (validationResult.isSuccess) {
+        const latestCatalog = await getFeatureCatalogList();
+        io.to('platform_admins').emit('plugin:list', getAvailablePluginsList());
+        io.emit('catalog:update', latestCatalog);
+        clientSocket.emit('plugin:save:result', {
+          isSuccess: true,
+          fileName: validationResult.fileName
+        });
+      } else {
+        emitLog(
+          authenticatedGoogleId,
+          'ERROR',
+          formatMsg(GLOBAL_MESSAGES.logs.pluginValidationFailed, {
+            fileName,
+            errorType: validationResult.errorType,
+            lineInfo: validationResult.lineNumber ? ` (Baris ${validationResult.lineNumber})` : ''
+          })
+        );
+        clientSocket.emit('plugin:save:result', {
+          isSuccess: false,
+          errorType: validationResult.errorType,
+          lineNumber: validationResult.lineNumber,
+          errorMessage: validationResult.errorMessage
+        });
+      }
+    });
+
+    clientSocket.on('plugin:toggle', async (payload) => {
+      if (!isAdmin) return;
+      const result = togglePluginEnabledState(authenticatedGoogleId, payload?.fileName, emitLog);
+      if (result.isSuccess) {
+        const latestCatalog = await getFeatureCatalogList();
+        io.to('platform_admins').emit('plugin:list', getAvailablePluginsList());
+        io.emit('catalog:update', latestCatalog);
+      }
+    });
+
+    clientSocket.on('plugin:delete', async (payload) => {
+      if (!isAdmin) return;
+      const deleted = deletePluginFile(authenticatedGoogleId, payload?.fileName, emitLog);
+      if (deleted) {
+        const latestCatalog = await getFeatureCatalogList();
+        io.to('platform_admins').emit('plugin:list', getAvailablePluginsList());
+        io.emit('catalog:update', latestCatalog);
+      }
+    });
+  });
+}
