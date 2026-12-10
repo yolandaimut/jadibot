@@ -109,6 +109,9 @@ class Mapping {
 
     this.unoPacks = {};
     this.timeoutData = {};
+
+    // private bot map
+    this.gfMediaCache = new Set();
   }
 }
 
@@ -234,6 +237,7 @@ const activeBotUsers = mapping.activeBotUsers;
 
 const unoPacks = mapping.unoPacks;
 const timeoutData = mapping.timeoutData;
+const gfMediaCache = mapping.gfMediaCache;
 
 export {
   cfg,
@@ -258,5 +262,6 @@ export {
   activeBotUsers,
   unoPacks,
   timeoutData,
+  gfMediaCache,
   SweepCache
 };
