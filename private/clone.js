@@ -1,1 +1,312 @@
-import{default as e,DisconnectReason as t,useMultiFileAuthState as s,fetchLatestWaWebVersion as i,makeCacheableSignalKeyStore as n,jidNormalizedUser as o,Browsers as a,proto as c,delay as r}from"@whiskeysockets/baileys";import l from"node-cache";import h from"fs";import d from"path";import m from"chalk";import g from"pino";import u from"spinnies";import{registerExtra as p}from"../system/extra.js";import f from"../system/serialize.js";import*as y from"../system/session.js";import b from"../system/store.js";import w from"../system/socket.js";import{processedMessages as C}from"../system/mapping.js";import k from"../system/database.js";import v from"../system/lid.js";import S from"./client.js";import j from"../core/config.js";export default class{constructor(e={}){this.msgRetryCounterCache=new l,this.spinnies=new u({spinner:{interval:200,frames:["∙∙∙","●∙∙","∙●∙","∙∙●","∙∙∙"]}}),this.lastMessageTime=0,this.clone=e||{},this.owner=j.owner,this.emoticon=j.emoticon||["❤️","✨","🔥"],this.client=null}checkNumberType(e){return"string"==typeof e?e.replace(/\D/g,""):"number"==typeof e&&String(e)}isSpam(e){return e-this.lastMessageTime<5e3||(this.lastMessageTime=e,!1)}async connect(){const{state:t,saveCreds:o}=await s(this.clone.session),{version:r}=await i();if(this.client=e({logger:g({level:"silent"}),markOnlineOnConnect:!1,printQRInTerminal:!(this.clone&&this.clone.number),auth:{creds:t.creds,keys:n(t.keys,g({level:"silent"}))},browser:a.ubuntu("Chrome"),msgRetryCounterCache:this.msgRetryCounterCache,generateHighQualityLinkPreview:!0,getMessage:async e=>b.cek(e.id)?(await b.loadMessage(e.id)||{}).message||void 0:c.Message.fromObject({}),version:r}),this.client._xuBotType="private_bot",p(this.client,b),this.clone.status&&this.clone.number&&!this.client.authState.creds.registered){const e=this.checkNumberType(this.clone.number);if(!e)return console.log(m.redBright.bold("Invalid number, tipe data tidak dikenali.")),void this.client.ws?.close();if(h.existsSync(d.join(process.cwd(),this.clone.session,"creds.json")))return console.log(m.yellowBright.bold("[ WARNING ]"),m.white("Session rusak, masukkan ulang pairing kode.")),void await this.clearSessionAndClose(this.clone.session);setTimeout(async()=>{try{if(2===this.client.ws?.readyState||3===this.client.ws?.readyState)return;let t=await this.client.requestPairingCode(e,j.privateDefaults?.pairingCode||"SURYADEV");t=t.match(/.{1,4}/g)?.join("-")||t;const s=Date.now();this.isSpam(s)?(console.log(m.redBright.bold("Pairing Code Spam! Membersihkan sesi...")),await this.clearSessionAndClose(this.clone.session)):console.log(m.black(m.bgGreen(" Your Pairing Code [CLONE] : ")),m.black(m.white(t)))}catch(e){console.log(m.redBright("[CLONE] Gagal request pairing code:"),e?.output?.payload?.message||e.message)}},3e3)}this.client.ev.on("creds.update",o),this.handleConnectionUpdate(),this.handleMessages(b)}handleConnectionUpdate(){this.client.ev.on("connection.update",async e=>{const{lastDisconnect:t,connection:s}=e;if("connecting"===s)console.log(m.yellowBright("[CLONE] Connecting . . ."));else if("open"===s){const e=this.client.user?.name||this.client.user?.verifiedName||"WhatsApp Bot";console.log(m.cyanBright(`[CLONE] Connected, you login as ${e}`)),this.client.user.uptime=Date.now();const t=o(this.client.user?.jid||this.client.user?.id||"");this.client.user.jid=t;const s=(global.db?.jadibot||[]).findIndex(e=>e.number===t),i=global.db?.setting?.[t];-1!==s&&(global.db.jadibot[s].botname=e),i&&"~"===i.botname&&(i.botname=e),w.set(t,this.client),y.backup(this.client,this.clone.session)}else if("close"===s){const e=o(this.client?.user?.jid||this.client?.user?.id||"");e&&w.delete(e),await this.handleDisconnect(t)}})}async handleDisconnect(e){this.client.ev.removeAllListeners();const s=e?.error?.output?.statusCode;if(s)switch(s){case t.badSession:case 405:console.log(m.redBright(`[CLONE] Bad session / method (${s})`)),await y.deleteCreds(this.clone.session),await this.restartSession(this.clone.session);break;case t.connectionClosed:case t.connectionLost:case t.restartRequired:case t.timedOut:case t.unavailableService:case 503:console.log(m.redBright("[CLONE] Connection error, reconnecting . . .")),this.connect().catch(()=>this.connect());break;case t.connectionReplaced:console.log(m.redBright("[CLONE] Session running on another server")),this.client.ws?.close();break;case t.loggedOut:case t.multideviceMismatch:console.log(m.redBright("[CLONE] Device logged out / Mismatch")),await this.clearSessionAndClose(this.clone.session);break;default:console.log(m.redBright(`[CLONE] Connection error. (Reason: ${s})`)),await y.clearSession(this.clone.session)}}async clearSessionAndClose(e){const t=d.join(process.cwd(),e);h.existsSync(t)&&h.rmSync(t,{recursive:!0,force:!0});try{this.client?.end(void 0),this.client?.ws?.close()}catch{}}async restartSession(e){await y.isBackupExist(this.client)&&(await y.restore(this.client,e),await r(1500),this.connect().catch(()=>this.connect()))}handleMessages(e){this.client.ev.on("messages.upsert",async t=>{try{if(!t.messages||"notify"!==t.type)return;this.client.sendPresenceUpdate("unavailable").catch(()=>{});for(const s of t.messages){if(k(this.client,s),!s.message)continue;if(/^\d.*(@g\.us)$/.test(s.key.remoteJid)&&C.has(s.key.id))continue;if(C.add(s.key.id),f(this.client,s,e),e.assertMessageList(s),await S(this.client,s,e),global.db?.setting?.[this.owner]?.maintenance)continue;const t=o(this.client?.user?.jid||this.client?.user?.id||""),i=global.db?.privateSetting?.[t];if(i&&i.autoreadsw&&"status@broadcast"===s.key.remoteJid){if(s.message?.protocolMessage||[this.owner].includes(s.key?.participant))continue;if(await this.client.readMessages([s.key]).catch(()=>{}),i.autoreact&&"reactionMessage"!==s.mtype&&!s.key.fromMe){const e=3e5;if(Date.now()-1e3*Number(s.messageTimestamp||0)<=e){const e=s.key,t=e.participant||e.remoteJid;if(t&&!t.startsWith("status")){const s=this.emoticon[Math.floor(Math.random()*this.emoticon.length)]||"❤️";await this.client.sendMessage(e.remoteJid,{react:{text:s,key:{id:e.id,participant:t,remoteJid:e.remoteJid}}},{statusJidList:[t]}).catch(()=>{}),await r(1e3)}}}}}}catch(e){console.log(m.red("[CLONE] Error in messages.upsert:"),e)}}),this.client.ev.on("call",async([e])=>{const{callerPn:t,from:s,id:i,status:n}=e||{};try{if(!e||global.db?.setting?.[this.owner]?.maintenance)return;const a=o(this.client.user?.id||this.client.user?.jid||""),c=global.db?.privateSetting?.[a];if(!c||"offer"!==n||!c.anticall)return;const r=Array.isArray(c.caller)?c.caller:[];let l=s,h=t||s;v.isLidUser(s)?h=v.get(s)||h:l=v.getLid(s)||l,r.includes(l)||r.includes(h)||await this.client.rejectCall(i,s).catch(()=>{})}catch(e){console.log("[CLONE CALL ERROR]",e.message)}}),this.client.ev.on("contacts.update",t=>{t.forEach(t=>{const s=o(t.id);e.addContact(s,{id:s,name:t.notify})})}),this.client.ev.on("contacts.upsert",t=>{t.forEach(t=>{const s=o(t.id);e.addContact(s,{...t||{}})})})}}
+// mesin kloning sesi whatsapp lokal berbasis modul system terpadu tanpa redis
+import {
+  default as makeWASocket,
+  DisconnectReason,
+  useMultiFileAuthState,
+  fetchLatestWaWebVersion,
+  makeCacheableSignalKeyStore,
+  jidNormalizedUser,
+  Browsers,
+  proto,
+  delay
+} from '@whiskeysockets/baileys';
+import NodeCache from 'node-cache';
+import fs from 'fs';
+import path from 'path';
+import chalk from 'chalk';
+import pino from 'pino';
+
+import { registerExtra } from '../system/extra.js';
+import serialize from '../system/serialize.js';
+import * as session from '../system/session.js';
+import store from '../system/store.js';
+import socket from '../system/socket.js';
+import { processedMessages } from '../system/mapping.js';
+import database from '../system/database.js';
+import lid from '../system/lid.js';
+import privateClientHandler from './client.js';
+// mengimpor konfigurasi terpusat dari core/config.js tanpa config.json
+import config from '../core/config.js';
+
+class WhatsAppBot {
+  constructor(options = {}) {
+    this.msgRetryCounterCache = new NodeCache();
+    this.lastMessageTime = 0;
+    this.clone = options || {};
+    this.owner = config.owner;
+    this.emoticon = config.emoticon || ['❤️', '✨', '🔥'];
+    this.client = null;
+  }
+
+  checkNumberType(input) {
+    if (typeof input === 'string') return input.replace(/\D/g, '');
+    if (typeof input === 'number') return String(input);
+    return false;
+  }
+
+  isSpam(currentTime) {
+    if (currentTime - this.lastMessageTime < 5000) return true;
+    this.lastMessageTime = currentTime;
+    return false;
+  }
+
+  // menghubungkan sesi kloning menggunakan local auth state tanpa redis
+  async connect() {
+    const { state, saveCreds } = await useMultiFileAuthState(this.clone.session);
+    const { version } = await fetchLatestWaWebVersion();
+
+    const getMessage = async (key) => {
+      if (store.cek(key.id)) {
+        return (await store.loadMessage(key.id) || {}).message || undefined;
+      }
+      return proto.Message.fromObject({});
+    };
+
+    this.client = makeWASocket({
+      logger: pino({ level: 'silent' }),
+      markOnlineOnConnect: false,
+      printQRInTerminal: !(this.clone && this.clone.number),
+      auth: {
+        creds: state.creds,
+        keys: makeCacheableSignalKeyStore(state.keys, pino({ level: 'silent' }))
+      },
+      browser: Browsers.ubuntu('Chrome'),
+      msgRetryCounterCache: this.msgRetryCounterCache,
+      generateHighQualityLinkPreview: true,
+      getMessage,
+      version
+    });
+
+    this.client._xuBotType = 'private_bot';
+    registerExtra(this.client, store);
+
+    if (this.clone.status && this.clone.number && !this.client.authState.creds.registered) {
+      const number = this.checkNumberType(this.clone.number);
+      if (!number) {
+        console.log(chalk.redBright.bold('Invalid number, tipe data tidak dikenali.'));
+        this.client.ws?.close();
+        return;
+      }
+
+      if (fs.existsSync(path.join(process.cwd(), this.clone.session, 'creds.json'))) {
+        console.log(chalk.yellowBright.bold('[ WARNING ]'), chalk.white('Session rusak, masukkan ulang pairing kode.'));
+        await this.clearSessionAndClose(this.clone.session);
+        return;
+      }
+
+      setTimeout(async () => {
+        try {
+          if (this.client.ws?.readyState === 2 || this.client.ws?.readyState === 3) return;
+          let code = await this.client.requestPairingCode(number, config.privateDefaults?.pairingCode || 'SURYADEV');
+          code = code.match(/.{1,4}/g)?.join('-') || code;
+          const currentTime = Date.now();
+
+          if (!this.isSpam(currentTime)) {
+            console.log(chalk.black(chalk.bgGreen(' Your Pairing Code [CLONE] : ')), chalk.black(chalk.white(code)));
+          } else {
+            console.log(chalk.redBright.bold('Pairing Code Spam! Membersihkan sesi...'));
+            await this.clearSessionAndClose(this.clone.session);
+          }
+        } catch (error) {
+          console.log(chalk.redBright('[CLONE] Gagal request pairing code:'), error?.output?.payload?.message || error.message);
+        }
+      }, 3000);
+    }
+
+    this.client.ev.on('creds.update', saveCreds);
+    this.handleConnectionUpdate();
+    this.handleMessages(store);
+  }
+
+  // memantau status koneksi dan mencadangkan creds lokal saat terhubung
+  handleConnectionUpdate() {
+    this.client.ev.on('connection.update', async (update) => {
+      const { lastDisconnect, connection } = update;
+
+      if (connection === 'connecting') {
+        console.log(chalk.yellowBright('[CLONE] Connecting . . .'));
+      } else if (connection === 'open') {
+        const botname = this.client.user?.name || this.client.user?.verifiedName || 'WhatsApp Bot';
+        console.log(chalk.cyanBright(`[CLONE] Connected, you login as ${botname}`));
+
+        this.client.user.uptime = Date.now();
+        const number = jidNormalizedUser(this.client.user?.jid || this.client.user?.id || '');
+        this.client.user.jid = number;
+
+        const index = (global.db?.jadibot || []).findIndex((x) => x.number === number);
+        const settings = global.db?.setting?.[number];
+
+        if (index !== -1) global.db.jadibot[index].botname = botname;
+        if (settings && settings.botname === '~') settings.botname = botname;
+
+        socket.set(number, this.client);
+        session.backup(this.client, this.clone.session);
+      } else if (connection === 'close') {
+        const number = jidNormalizedUser(this.client?.user?.jid || this.client?.user?.id || '');
+        if (number) socket.delete(number);
+        await this.handleDisconnect(lastDisconnect);
+      }
+    });
+  }
+
+  async handleDisconnect(lastDisconnect) {
+    this.client.ev.removeAllListeners();
+
+    const reason = lastDisconnect?.error?.output?.statusCode;
+    if (!reason) return;
+
+    switch (reason) {
+      case DisconnectReason.badSession:
+      case 405:
+        console.log(chalk.redBright(`[CLONE] Bad session / method (${reason})`));
+        await session.deleteCreds(this.clone.session);
+        await this.restartSession(this.clone.session);
+        break;
+      case DisconnectReason.connectionClosed:
+      case DisconnectReason.connectionLost:
+      case DisconnectReason.restartRequired:
+      case DisconnectReason.timedOut:
+      case DisconnectReason.unavailableService:
+      case 503:
+        console.log(chalk.redBright('[CLONE] Connection error, reconnecting . . .'));
+        this.connect().catch(() => this.connect());
+        break;
+      case DisconnectReason.connectionReplaced:
+        console.log(chalk.redBright('[CLONE] Session running on another server'));
+        this.client.ws?.close();
+        break;
+      case DisconnectReason.loggedOut:
+      case DisconnectReason.multideviceMismatch:
+        console.log(chalk.redBright('[CLONE] Device logged out / Mismatch'));
+        await this.clearSessionAndClose(this.clone.session);
+        break;
+      default:
+        console.log(chalk.redBright(`[CLONE] Connection error. (Reason: ${reason})`));
+        await session.clearSession(this.clone.session);
+    }
+  }
+
+  async clearSessionAndClose(sessionFile) {
+    const sessionFilePath = path.join(process.cwd(), sessionFile);
+    if (fs.existsSync(sessionFilePath)) {
+      fs.rmSync(sessionFilePath, { recursive: true, force: true });
+    }
+    try {
+      this.client?.end(undefined);
+      this.client?.ws?.close();
+    } catch {
+      // abaikan error penutupan soket
+    }
+  }
+
+  async restartSession(sessionFile) {
+    const backupExists = await session.isBackupExist(this.client);
+    if (backupExists) {
+      await session.restore(this.client, sessionFile);
+      await delay(1500);
+      this.connect().catch(() => this.connect());
+    }
+  }
+
+  // menangani pesan masuk, auto-read status, anti-call lid/pn, dan sinkronisasi kontak
+  handleMessages(activeStore) {
+    this.client.ev.on('messages.upsert', async (update) => {
+      try {
+        if (!update.messages || update.type !== 'notify') return;
+        this.client.sendPresenceUpdate('unavailable').catch(() => {});
+
+        for (const messages of update.messages) {
+          database(this.client, messages);
+
+          if (!messages.message) continue;
+          if (/^\d.*(@g\.us)$/.test(messages.key.remoteJid) && processedMessages.has(messages.key.id)) continue;
+          processedMessages.add(messages.key.id);
+
+          serialize(this.client, messages, activeStore);
+          activeStore.assertMessageList(messages);
+
+          await privateClientHandler(this.client, messages, activeStore);
+
+          if (global.db?.setting?.[this.owner]?.maintenance) continue;
+
+          const botJid = jidNormalizedUser(this.client?.user?.jid || this.client?.user?.id || '');
+          const settings = global.db?.privateSetting?.[botJid];
+          if (!settings) continue;
+
+          if (settings.autoreadsw && messages.key.remoteJid === 'status@broadcast') {
+            if (messages.message?.protocolMessage || [this.owner].includes(messages.key?.participant)) continue;
+            await this.client.readMessages([messages.key]).catch(() => {});
+
+            if (settings.autoreact && messages.mtype !== 'reactionMessage' && !messages.key.fromMe) {
+              const maxTime = 5 * 60 * 1000;
+              const timeDiff = Date.now() - (Number(messages.messageTimestamp || 0) * 1000);
+              if (timeDiff <= maxTime) {
+                const key = messages.key;
+                const participant = key.participant || key.remoteJid;
+                if (participant && !participant.startsWith('status')) {
+                  const randomEmoji = this.emoticon[Math.floor(Math.random() * this.emoticon.length)] || '❤️';
+                  await this.client.sendMessage(
+                    key.remoteJid,
+                    {
+                      react: {
+                        text: randomEmoji,
+                        key: { id: key.id, participant, remoteJid: key.remoteJid }
+                      }
+                    },
+                    { statusJidList: [participant] }
+                  ).catch(() => {});
+                  await delay(1000);
+                }
+              }
+            }
+          }
+        }
+      } catch (e) {
+        console.log(chalk.red('[CLONE] Error in messages.upsert:'), e);
+      }
+    });
+
+    this.client.ev.on('call', async ([event]) => {
+      const { callerPn, from, id, status } = event || {};
+      try {
+        if (!event || global.db?.setting?.[this.owner]?.maintenance) return;
+        const botId = jidNormalizedUser(this.client.user?.id || this.client.user?.jid || '');
+        const settings = global.db?.privateSetting?.[botId];
+        if (!settings || status !== 'offer' || !settings.anticall) return;
+
+        const allowedCallers = Array.isArray(settings.caller) ? settings.caller : [];
+        let checkLid = from;
+        let checkPn = callerPn || from;
+
+        if (lid.isLidUser(from)) {
+          checkPn = lid.get(from) || checkPn;
+        } else {
+          checkLid = lid.getLid(from) || checkLid;
+        }
+
+        const isCallerAllowed = allowedCallers.includes(checkLid) || allowedCallers.includes(checkPn);
+        if (!isCallerAllowed) {
+          await this.client.rejectCall(id, from).catch(() => {});
+        }
+      } catch (error) {
+        console.log('[CLONE CALL ERROR]', error.message);
+      }
+    });
+
+    this.client.ev.on('contacts.update', (contacts) => {
+      contacts.forEach((contact) => {
+        const id = jidNormalizedUser(contact.id);
+        activeStore.addContact(id, { id, name: contact.notify });
+      });
+    });
+
+    this.client.ev.on('contacts.upsert', (contacts) => {
+      contacts.forEach((contact) => {
+        const id = jidNormalizedUser(contact.id);
+        activeStore.addContact(id, { ...(contact || {}) });
+      });
+    });
+  }
+}
+
+export default WhatsAppBot;
