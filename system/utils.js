@@ -59,21 +59,36 @@ class Utils {
     return Boolean(groupData && groupData[jid]);
   }
 
+  // menutup grup agar hanya admin yang dapat mengirim pesan
   async closeGroup(sock, groupId) {
-    await sock.groupSettingUpdate(groupId, 'announcement');
-    console.log(chalk.green(`Grup ${groupId} ditutup oleh ${sock.user?.name || 'Bot'}.`));
+    try {
+      await sock.groupSettingUpdate(groupId, 'announcement');
+      console.log(chalk.green(`Grup ${groupId} ditutup oleh ${sock.user?.name || 'Bot'}.`));
+    } catch (error) {
+      console.error(chalk.red(`Gagal menutup grup ${groupId}: ${error.message}`));
+      await sock.sendMessage(groupId, { text: `✗ Gagal menutup grup: ${error.message}` }).catch(() => {});
+      throw error;
+    }
   }
 
+  // membuka grup agar seluruh anggota dapat mengirim pesan tanpa ketergantungan autodonation
   async openGroup(sock, groupId) {
-    if (groupId === mapping.cfg.id?.group && global.db?.autodonation?.state === 'AWAITING_PAYMENT') return;
-    await sock.groupSettingUpdate(groupId, 'not_announcement');
-    console.log(chalk.green(`Grup ${groupId} dibuka oleh ${sock.user?.name || 'Bot'}.`));
+    try {
+      await sock.groupSettingUpdate(groupId, 'not_announcement');
+      console.log(chalk.green(`Grup ${groupId} dibuka oleh ${sock.user?.name || 'Bot'}.`));
+    } catch (error) {
+      console.error(chalk.red(`Gagal membuka grup ${groupId}: ${error.message}`));
+      await sock.sendMessage(groupId, { text: `✗ Gagal membuka grup: ${error.message}` }).catch(() => {});
+      throw error;
+    }
   }
 
+  // mengekstrak id pn anggota grup untuk perbandingan aman
   getParticipantIdForComparison(member) {
     if (!member?.id) return null;
-    if (lid.isLidUser(member.id) && member.phoneNumber) {
-      return member.phoneNumber.includes('@') ? member.phoneNumber : `${member.phoneNumber}@s.whatsapp.net`;
+    if (lid.isLidUser(member.id)) {
+      const resolved = lid.getPhoneNumber(member) || lid.get(member.id);
+      if (resolved) return resolved;
     }
     return member.id;
   }
@@ -86,12 +101,19 @@ class Utils {
     }));
   }
 
+  // memeriksa status admin bot pada peserta grup dengan dukungan jid pn maupun lid
   checkBotAdmin(client, participants = []) {
-    if (!Array.isArray(participants)) return false;
+    if (!client?.user?.id || !Array.isArray(participants)) return false;
     const botJid = jidNormalizedUser(client.user.id);
-    return participants.some(
-      (p) => (p.id === botJid || (p.phoneNumber && botJid.includes(p.phoneNumber))) && (p.admin === 'admin' || p.admin === 'superadmin')
-    );
+    const botLid = client.user.lid ? jidNormalizedUser(client.user.lid) : '';
+    return participants.some((p) => {
+      const pid = p?.id ? jidNormalizedUser(p.id) : '';
+      const isMatch =
+        pid === botJid ||
+        (botLid && pid === botLid) ||
+        (p?.phoneNumber && botJid.includes(String(p.phoneNumber).replace(/\D/g, '')));
+      return isMatch && (p.admin === 'admin' || p.admin === 'superadmin');
+    });
   }
 
   filteredGroupData(client, metadata) {
@@ -123,19 +145,38 @@ class Utils {
     return new Promise((resolve) => setTimeout(resolve, msVal));
   }
 
+  // memeriksa apakah jid pn atau lid milik salah satu sesi bot aktif di registri socket.js
   isAnyBot(jid) {
-    if (!jid) return false;
+    if (!jid || typeof jid !== 'string') return false;
     const targetJid = jidNormalizedUser(jid);
-    const allSockets = socket.getAllSockets();
-    const activeBotJids = allSockets.filter((x) => x?.user?.id).map((x) => jidNormalizedUser(x.user.id));
-    const activeBotLids = allSockets.filter((x) => x?.user?.lid).map((x) => jidNormalizedUser(x.user.lid));
-    return activeBotJids.includes(targetJid) || activeBotLids.includes(targetJid);
+    const resolvedPn = lid.isLidUser(targetJid) ? lid.get(targetJid) : targetJid;
+
+    for (const sock of socket.getAllSockets()) {
+      if (!sock?.user) continue;
+      const sockId = sock.user.id ? jidNormalizedUser(sock.user.id) : '';
+      const sockJid = sock.user.jid ? jidNormalizedUser(sock.user.jid) : '';
+      const sockLid = sock.user.lid ? jidNormalizedUser(sock.user.lid) : '';
+
+      if (
+        (sockId && (sockId === targetJid || sockId === resolvedPn)) ||
+        (sockJid && (sockJid === targetJid || sockJid === resolvedPn)) ||
+        (sockLid && sockLid === targetJid)
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
+  // memilih soket xu_bot yang baru berinteraksi dengan player agar tidak menembak lewat private_bot
   getSafeSocket(playerJid, defaultSocket) {
     const expiredTime = 86400000;
     const now = Date.now();
-    for (const bot of socket.getAllSockets()) {
+    const xuBots = typeof socket.listActive === 'function'
+      ? socket.listActive('xu_bot').map((entry) => entry.socket)
+      : socket.getAllSockets();
+
+    for (const bot of xuBots) {
       if (!bot?.user) continue;
       const botJid = bot.user.jid || (bot.user.id ? `${bot.user.id.split(':')[0]}@s.whatsapp.net` : '');
       if (!botJid) continue;
@@ -793,4 +834,6 @@ class Utils {
   }
 }
 
-export default new Utils();
+const utilsInstance = new Utils();
+export const isAnyBot = (jid) => utilsInstance.isAnyBot(jid);
+export default utilsInstance;

@@ -72,17 +72,55 @@ class Lid {
     return typeof jid === 'string' && jid.endsWith('@g.us');
   }
 
+  // mengekstrak jid pn valid dari objek participant metadata grup
   getPhoneNumber(user) {
-    const raw = user?.phoneNumber || user?.pn || user?.id;
+    const raw = user?.phoneNumber || user?.pn || user?.jid || user?.id;
     if (!raw || typeof raw !== 'string') return null;
     if (this.isLidUser(raw)) return null;
-    return raw.includes('@') ? jidNormalizedUser(raw) : `${raw.replace(/\D/g, '')}${SNET}`;
+    const digits = raw.split(':')[0].split('@')[0].replace(/\D/g, '');
+    return digits ? `${digits}${SNET}` : null;
   }
 
-  // menambahkan pasangan jid pn dan lid ke cache serta menyimpannya
+  // menggabungkan entri user @lid lama ke kunci pn @s.whatsapp.net agar tidak duplikat di global.db
+  mergeLidUserIntoPn(lidKey, pnJid) {
+    if (!global.db?.users || !this.isLidUser(lidKey) || !this.isPnUser(pnJid)) return;
+    const lidEntry = global.db.users[lidKey];
+    if (!lidEntry || typeof lidEntry !== 'object') return;
+
+    const pnEntry = global.db.users[pnJid];
+    const isMinimalOnly =
+      Object.keys(lidEntry).every((k) => k === 'id' || k === 'name') &&
+      (!pnEntry || Object.keys(pnEntry).every((k) => k === 'id' || k === 'name'));
+
+    if (isMinimalOnly) {
+      const pnFallback = pnJid.split('@')[0];
+      const resolvedName = (pnEntry?.name && pnEntry.name !== pnFallback ? pnEntry.name : lidEntry.name) || pnFallback;
+      global.db.users[pnJid] = { id: pnJid, name: resolvedName };
+    } else if (!pnEntry || typeof pnEntry !== 'object') {
+      global.db.users[pnJid] = { ...lidEntry, id: pnJid, jid: pnJid };
+    } else {
+      const mergedStatus = {
+        ...(lidEntry.status_per_bot && typeof lidEntry.status_per_bot === 'object' ? lidEntry.status_per_bot : {}),
+        ...(pnEntry.status_per_bot && typeof pnEntry.status_per_bot === 'object' ? pnEntry.status_per_bot : {})
+      };
+      global.db.users[pnJid] = {
+        ...lidEntry,
+        ...pnEntry,
+        id: pnJid,
+        jid: pnJid,
+        ...(Object.keys(mergedStatus).length > 0 ? { status_per_bot: mergedStatus } : {})
+      };
+    }
+    delete global.db.users[lidKey];
+  }
+
+  // menambahkan pasangan jid pn dan lid ke cache, menyimpannya, dan menggabungkan entri @lid lama
   add(jid, lid) {
     if (!this.isLidUser(lid) || !jid || typeof jid !== 'string') return false;
     const normalizedJid = jidNormalizedUser(jid);
+    if (!this.isPnUser(normalizedJid)) return false;
+
+    this.mergeLidUserIntoPn(lid, normalizedJid);
     if (this.lidMap.get(lid) === normalizedJid) return false;
 
     this.lidMap.set(lid, normalizedJid);
@@ -102,13 +140,144 @@ class Lid {
       try {
         const pnEntry = await client.signalRepository.lidMapping.getPNForLID(lid);
         if (pnEntry && typeof pnEntry === 'string') {
-          const jid = `${pnEntry.split(':')[0]}${SNET}`;
-          this.add(jid, lid);
+          const digits = pnEntry.split(':')[0].split('@')[0].replace(/\D/g, '');
+          if (digits) this.add(`${digits}${SNET}`, lid);
         }
       } catch {
         // abaikan kegagalan resolve lid sementara
       }
     })();
+  }
+
+  // meresolusi jid @lid menjadi pn @s.whatsapp.net secara wajib lewat cache, metadata grup, atau signalRepository
+  async resolveLidToPn(client, rawLid) {
+    const cleanId = String(rawLid || '').trim();
+    if (!cleanId) return null;
+    if (this.isPnUser(cleanId)) return jidNormalizedUser(cleanId);
+    if (!this.isLidUser(cleanId)) return null;
+
+    const normalizedLid = jidNormalizedUser(cleanId);
+    const cachedPn = this.get(normalizedLid);
+    if (cachedPn && this.isPnUser(cachedPn)) {
+      this.mergeLidUserIntoPn(normalizedLid, cachedPn);
+      return jidNormalizedUser(cachedPn);
+    }
+
+    if (global.db?.metadata && typeof global.db.metadata === 'object') {
+      for (const meta of Object.values(global.db.metadata)) {
+        if (!Array.isArray(meta?.participants)) continue;
+        const found = meta.participants.find(
+          (p) => p && (p.id === normalizedLid || p.lid === normalizedLid)
+        );
+        if (found) {
+          const metaPn = this.getPhoneNumber(found);
+          if (metaPn && this.isPnUser(metaPn)) {
+            this.add(metaPn, normalizedLid);
+            return metaPn;
+          }
+        }
+      }
+    }
+
+    if (client?.signalRepository?.lidMapping?.getPNForLID) {
+      try {
+        const pnEntry = await Promise.race([
+          client.signalRepository.lidMapping.getPNForLID(normalizedLid),
+          new Promise((resolve) => setTimeout(() => resolve(null), 2000))
+        ]);
+        if (pnEntry && typeof pnEntry === 'string') {
+          const digits = pnEntry.split(':')[0].split('@')[0].replace(/\D/g, '');
+          if (digits) {
+            const resolvedPn = `${digits}${SNET}`;
+            this.add(resolvedPn, normalizedLid);
+            return resolvedPn;
+          }
+        }
+      } catch {
+        // abaikan kegagalan lookup signalRepository sementara
+      }
+    }
+
+    return null;
+  }
+
+  // meresolusi identitas chat dan pengirim ke pn @s.whatsapp.net pada private chat maupun grup
+  async resolveMessageIdentity(client, key) {
+    if (!key) {
+      return { isGroup: false, chatJid: '', senderJid: '', senderPn: null, phoneNumber: '' };
+    }
+
+    const rawRemoteJid = String(key.remoteJid || '').trim();
+    const isGroup = this.isGroup(rawRemoteJid);
+    const rawBotId = client?.user?.jid || client?.user?.id || '';
+    const botDigits = rawBotId && !this.isLidUser(rawBotId)
+      ? String(rawBotId).split(':')[0].split('@')[0].replace(/\D/g, '')
+      : '';
+    const botPn = botDigits ? `${botDigits}${SNET}` : null;
+
+    if (botPn) {
+      const botLid = client?.user?.lid ? jidNormalizedUser(client.user.lid) : '';
+      if (botLid && this.isLidUser(botLid)) {
+        this.add(botPn, botLid);
+      }
+      if (key.fromMe && isGroup && this.isLidUser(key.participant)) {
+        this.add(botPn, jidNormalizedUser(key.participant));
+      }
+    }
+
+    if (isGroup) {
+      const chatJid = jidNormalizedUser(rawRemoteJid);
+      if (key.fromMe) {
+        const senderPn = botPn || (await this.resolveLidToPn(client, key.participant));
+        const senderJid = senderPn || jidNormalizedUser(key.participant || '');
+        return {
+          isGroup: true,
+          chatJid,
+          senderJid,
+          senderPn: this.isPnUser(senderJid) ? senderJid : null,
+          phoneNumber: this.isPnUser(senderJid) ? senderJid.split('@')[0].replace(/\D/g, '') : ''
+        };
+      }
+
+      const groupLid = [key.participant, key.participantLid, key.participantAlt].find((id) => this.isLidUser(id));
+      let groupPn = [key.participantPn, key.participantAlt, key.senderPn, key.participant].find((id) => this.isPnUser(id));
+      if (groupPn) groupPn = jidNormalizedUser(groupPn);
+
+      if (groupPn && groupLid) {
+        this.add(groupPn, jidNormalizedUser(groupLid));
+      } else if (!groupPn && groupLid) {
+        groupPn = await this.resolveLidToPn(client, groupLid);
+      }
+
+      const senderJid = groupPn || jidNormalizedUser(key.participant || '');
+      return {
+        isGroup: true,
+        chatJid,
+        senderJid,
+        senderPn: this.isPnUser(senderJid) ? senderJid : null,
+        phoneNumber: this.isPnUser(senderJid) ? senderJid.split('@')[0].replace(/\D/g, '') : ''
+      };
+    }
+
+    const privateLid = [key.remoteJid, key.remoteJidAlt, key.senderLid].find((id) => this.isLidUser(id));
+    let privatePn = [key.remoteJidAlt, key.senderPn, key.remoteJid].find((id) => this.isPnUser(id));
+    if (privatePn) privatePn = jidNormalizedUser(privatePn);
+
+    if (privatePn && privateLid) {
+      this.add(privatePn, jidNormalizedUser(privateLid));
+    } else if (!privatePn && privateLid) {
+      privatePn = await this.resolveLidToPn(client, privateLid);
+    }
+
+    const chatJid = privatePn || jidNormalizedUser(rawRemoteJid);
+    const senderJid = key.fromMe ? (botPn || chatJid) : chatJid;
+    return {
+      isGroup: false,
+      chatJid,
+      senderJid,
+      senderPn: this.isPnUser(senderJid) ? senderJid : null,
+      phoneNumber: this.isPnUser(senderJid) ? senderJid.split('@')[0].replace(/\D/g, '') : ''
+    };
   }
 
   get(lid) {
@@ -142,9 +311,13 @@ class Lid {
     if (!Array.isArray(lidArray)) return false;
     let hasChanges = false;
     lidArray.forEach((user) => {
-      if (this.isLidUser(user?.lid) && typeof user?.jid === 'string' && user.jid && !this.lidMap.has(user.lid)) {
-        this.lidMap.set(user.lid, jidNormalizedUser(user.jid));
-        hasChanges = true;
+      if (this.isLidUser(user?.lid) && typeof user?.jid === 'string' && this.isPnUser(user.jid)) {
+        const normPn = jidNormalizedUser(user.jid);
+        this.mergeLidUserIntoPn(user.lid, normPn);
+        if (this.lidMap.get(user.lid) !== normPn) {
+          this.lidMap.set(user.lid, normPn);
+          hasChanges = true;
+        }
       }
     });
     if (hasChanges) this.saveData();
@@ -157,9 +330,13 @@ class Lid {
     if (Array.isArray(metadata?.participants)) {
       metadata.participants.forEach((user) => {
         const pn = this.getPhoneNumber(user);
-        if (this.isLidUser(user.id) && pn && !this.lidMap.has(user.id)) {
-          this.lidMap.set(user.id, pn);
-          hasChanges = true;
+        const lidVal = this.isLidUser(user?.id) ? user.id : (this.isLidUser(user?.lid) ? user.lid : null);
+        if (lidVal && pn && this.isPnUser(pn)) {
+          this.mergeLidUserIntoPn(lidVal, pn);
+          if (this.lidMap.get(lidVal) !== pn) {
+            this.lidMap.set(lidVal, pn);
+            hasChanges = true;
+          }
         }
       });
     }
@@ -293,24 +470,36 @@ class Lid {
     return jidNormalizedUser(remoteJid);
   }
 
+  // mengambil jid pn pengirim dengan dukungan pemetaan lid milik bot sendiri saat fromMe
   getSenderJid(client, key) {
     if (!key) return '';
 
-    let rawSender = key.fromMe ? (client?.user?.jid || client?.user?.id) : this.getWhatsappJid(key);
+    const rawBot = client?.user?.jid || client?.user?.id || '';
+    const botPn = rawBot && !this.isLidUser(rawBot) ? jidNormalizedUser(rawBot) : '';
 
-    if (!key.fromMe) {
-      const extractedLid = [
-        key.participantLid,
-        key.senderLid,
-        key.participant,
-        key.remoteJid,
-        key.participantAlt,
-        key.remoteJidAlt
-      ].find((id) => this.isLidUser(id));
-
-      if (this.isPnUser(rawSender) && extractedLid) {
-        this.add(rawSender, extractedLid);
+    if (key.fromMe && botPn) {
+      if (this.isGroup(key.remoteJid) && this.isLidUser(key.participant)) {
+        this.add(botPn, jidNormalizedUser(key.participant));
       }
+      if (client?.user?.lid && this.isLidUser(client.user.lid)) {
+        this.add(botPn, jidNormalizedUser(client.user.lid));
+      }
+      return botPn;
+    }
+
+    let rawSender = this.getWhatsappJid(key);
+
+    const extractedLid = [
+      key.participantLid,
+      key.senderLid,
+      key.participant,
+      key.remoteJid,
+      key.participantAlt,
+      key.remoteJidAlt
+    ].find((id) => this.isLidUser(id));
+
+    if (this.isPnUser(rawSender) && extractedLid) {
+      this.add(rawSender, jidNormalizedUser(extractedLid));
     }
 
     if (this.isLidUser(rawSender)) {

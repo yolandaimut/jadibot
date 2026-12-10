@@ -7,14 +7,17 @@ import path from 'path';
 import os from 'os';
 import util from 'util';
 import axios from 'axios';
+import * as cheerio from 'cheerio';
 import fetch from 'node-fetch';
 import crypto from 'crypto';
 import moment from 'moment-timezone';
+import archiver from 'archiver';
 import performanceNow from 'performance-now';
 import retry from 'async-retry';
-// import FormData from 'form-data';
+import FormData from 'form-data';
 import sharp from 'sharp';
-import { spawn } from 'child_process';
+import { exec, spawn } from 'child_process';
+import { pathToFileURL } from 'url';
 import pkg from 'file-type';
 import mapping from './mapping.js';
 import { SESSIONS_VOLUME_ROOT } from '../core/config.js';
@@ -824,6 +827,496 @@ class Function {
     }
   };
 
+  // membuat arsip zip cadangan source code dan menghapus arsip backup lama
+  backupSC = async (ignore = []) => {
+    try {
+      const backupName = `backup_${new Date().toISOString().replace(/:/g, '-')}.zip`;
+      const cwd = process.cwd();
+      const oldBackups = await fsp.readdir(cwd);
+      await Promise.all(
+        oldBackups
+          .filter((item) => item.startsWith('backup_') && item.endsWith('.zip') && item !== backupName)
+          .map((file) => fsp.unlink(path.join(cwd, file)).catch(() => {}))
+      );
+
+      return await new Promise((resolve, reject) => {
+        const output = fs.createWriteStream(backupName);
+        const archive = archiver('zip', { zlib: { level: 9 } });
+
+        output.on('close', () => {
+          resolve({
+            name: backupName,
+            size: (archive.pointer() / (1024 * 1024)).toFixed(2)
+          });
+        });
+
+        archive.on('warning', (err) => {
+          if (err.code === 'ENOENT') console.warn(err);
+          else reject(err);
+        });
+        archive.on('error', (err) => reject(err));
+
+        archive.pipe(output);
+        archive.glob('**/*', {
+          cwd,
+          ignore: ['node_modules/**/*', 'sampah/**/*', 'core/**', '.cache/**', '.npm/**', backupName, ...ignore]
+        });
+        archive.finalize();
+      });
+    } catch (error) {
+      console.error('Error creating backup:', error);
+      throw error;
+    }
+  };
+
+  // membuat arsip zip cadangan statis beserta durasi pembuatannya
+  createBackup = async (ignore = []) => {
+    const start = Date.now();
+    const projectPath = process.cwd();
+    const backupFilePath = path.join(projectPath, 'lullibot_backup.zip');
+
+    return new Promise((resolve, reject) => {
+      const output = fs.createWriteStream(backupFilePath);
+      const archive = archiver('zip', { zlib: { level: 9 } });
+
+      output.on('close', () => {
+        const duration = ((Date.now() - start) / 1000).toFixed(3);
+        resolve({
+          path: backupFilePath,
+          time: `${duration} seconds`,
+          size: (archive.pointer() / (1024 * 1024)).toFixed(2)
+        });
+      });
+
+      archive.on('error', (err) => reject(err));
+      archive.pipe(output);
+      archive.glob('**/*', {
+        cwd: projectPath,
+        ignore: ['node_modules/**/*', 'temp/**/*', 'core/**', '.cache/**', '.npm/**', backupFilePath, ...ignore]
+      });
+      archive.finalize();
+    });
+  };
+
+  // memulai ulang proses aplikasi sesuai konfigurasi script start di package.json
+  restart = () => {
+    const packageJsonPath = path.join(process.cwd(), 'package.json');
+    const mainScript = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')).scripts?.start;
+
+    try {
+      if (mainScript === 'pm2 start main.js && pm2 save && pm2 logs') {
+        exec('pm2 restart main', () => {});
+      } else if (mainScript === 'node index.js' || mainScript === 'node main.js') {
+        process.exit(0);
+      } else {
+        process.exit(1);
+      }
+    } catch (error) {
+      console.error('Error during restart:', error);
+    }
+  };
+
+  // membaca dan menghapus berkas penanda notifikasi restart terakhir
+  restarting = () => {
+    const fileName = 'restarting.txt';
+    try {
+      if (fs.existsSync(fileName)) {
+        const fileContent = JSON.parse(fs.readFileSync(fileName, 'utf-8'));
+        fs.unlinkSync(fileName);
+        return fileContent;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  // memeriksa ketersediaan modul npm dan menginstalnya otomatis jika belum terpasang
+  checkAndInstallModule = async (moduleName, version = null) => {
+    const fullModule = version ? `${moduleName}@${version}` : moduleName;
+    try {
+      await import(moduleName);
+      console.log(chalk.green(`[✔] Module '${moduleName}' sudah terinstal.`));
+    } catch {
+      console.log(chalk.yellow(`[⚠] Module '${moduleName}' tidak ditemukan. Menginstal...`));
+      await new Promise((resolve, reject) => {
+        const install = spawn('npm', ['install', fullModule], { stdio: 'inherit', shell: true });
+        install.on('close', (code) => {
+          if (code === 0) resolve();
+          else reject(new Error(`Gagal menginstal module '${moduleName}'`));
+        });
+      });
+      await import(`${moduleName}?${Date.now()}`);
+      console.log(chalk.green(`[✔] Module '${moduleName}' berhasil diinstal.`));
+    }
+  };
+
+  // memantau perubahan berkas lokal dan memuat ulang modul esm secara dinamis
+  reloadFile = (filePath) => {
+    fs.watchFile(filePath, async () => {
+      fs.unwatchFile(filePath);
+      console.log(
+        chalk.greenBright.bold('[ UPDATE ]'),
+        chalk.whiteBright(moment().format('DD/MM/YY HH:mm:ss')),
+        chalk.cyan.bold(`➠ ${path.basename(filePath)}`)
+      );
+      try {
+        await import(`${pathToFileURL(filePath).href}?cachebust=${Date.now()}`);
+      } catch (err) {
+        console.error('Failed to reload module:', err.message);
+      }
+      this.reloadFile(filePath);
+    });
+  };
+
+  // mengambil bacaan ayat, latin, terjemahan, tafsir, dan audio al-quran per surah dan ayat
+  alquran = async (surah, ayat) => {
+    try {
+      const res = await fetch(`https://kalam.sindonews.com/ayat/${ayat}/${surah}`);
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+      const html = await res.text();
+      const $$ = cheerio.load(html);
+
+      const fullTitle = $$('h1.judul-surat').text();
+      const Surah = fullTitle.split(' Ayat ke-')[0].trim();
+      const arab = $$('div.wrap-ayat-tafsir > div.list-ayat > div.arabic-ayat').text().trim();
+      const latin = $$('div.wrap-ayat-tafsir > div.list-ayat > div.wrap-detail-ayat > div.wrap-ayat > div.latin-ayat').text().trim();
+      const terjemahan = $$('div.wrap-ayat-tafsir > div.list-ayat > div.wrap-detail-ayat > div.wrap-ayat > div.arti-ayat').text().trim();
+
+      const tafsirRaw = $$('div.tafsir > div.desc-tafsir').html();
+      let tafsir = '';
+      if (tafsirRaw) {
+        tafsir = tafsirRaw
+          .replace(/<br\s*\/?>/g, '\n')
+          .replace(/<\/?small[^>]*>/g, '')
+          .replace(/\*\*\*/g, '')
+          .trim()
+          .replace(/\n\s*\n/g, '\n\n');
+      }
+
+      const keteranganRaw = $$('div.tafsir > div.keterangan').html();
+      let keterangan = '';
+      if (keteranganRaw) {
+        keterangan = keteranganRaw
+          .replace(/<br\s*\/?>/g, '\n')
+          .replace(/<\/?strong[^>]*>/g, '')
+          .trim()
+          .replace(/\n\s*\n/g, '\n\n');
+      }
+
+      const sPadded = String(parseInt(surah, 10)).padStart(3, '0');
+      const aPadded = String(parseInt(ayat, 10)).padStart(3, '0');
+      const audio = `https://quran.kemenag.go.id/cmsq/source/s01/${sPadded}${aPadded}.mp3`;
+
+      return {
+        developer: 'SuryaDev.',
+        surah: Surah,
+        arab,
+        latin,
+        terjemahan,
+        tafsir,
+        audio,
+        keterangan
+      };
+    } catch (e) {
+      console.error(`[ALQURAN] Error fetching surah ${surah} ayat ${ayat}: ${e.message}`);
+      throw e;
+    }
+  };
+
+  // mengambil daftar audio voice line hero mobile legends berdasarkan bahasa dan nama hero
+  MLSound = async (language, query) => {
+    const bahasa = ['id', 'en', 'ja'];
+    const lang = bahasa.includes(language) ? language : bahasa[0];
+    try {
+      const baseUrl = 'https://mobile-legends.fandom.com/wiki/';
+      const targetUrl = lang === 'en' ? `${baseUrl}${query}/Audio` : `${baseUrl}${query}/Audio/${lang}`;
+      const res = await axios.get(targetUrl);
+      if (!res || res.status !== 200) throw new Error(`Failed to fetch data, status: ${res?.status}`);
+
+      const $ = cheerio.load(res.data);
+      const result = [];
+      $('audio').each((_i, el) => {
+        const url = $(el).attr('src');
+        const text = $(el).parent().parent().text().split('.ogg')[1]?.trim();
+        if (url && text) result.push({ url, text });
+      });
+
+      return { status: true, developer: 'SuryaDev', result };
+    } catch (error) {
+      console.error(`[MLSOUND] Error fetching sound for '${query}': ${error.message}`);
+      return { status: false, developer: 'SuryaDev', message: 'Failed to fetch data' };
+    }
+  };
+
+  // mengunggah berkas lokal ke layanan uguu.se
+  uploadFileUgu = async (inputPath) => {
+    if (!fs.existsSync(inputPath)) throw new Error(`File not found: ${inputPath}`);
+    const form = new FormData();
+    form.append('files[]', fs.createReadStream(inputPath));
+    const { data } = await axios({
+      url: 'https://uguu.se/upload.php',
+      method: 'POST',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        ...form.getHeaders()
+      },
+      data: form
+    });
+    return data.files[0];
+  };
+
+  // mengunggah buffer gambar ke layanan mirror telegraph
+  telegraPh = async (buffer) => {
+    try {
+      const { ext } = (await fromBuffer(buffer)) || { ext: 'bin' };
+      const formData = new FormData();
+      formData.append('images', buffer, `file.${ext}`);
+
+      const response = await fetch('https://telegraph.zorner.men/upload', {
+        method: 'POST',
+        headers: { ...formData.getHeaders() },
+        body: formData
+      });
+      if (!response.ok) throw new Error(`Upload gagal (${response.status} ${response.statusText})`);
+
+      const json = await response.json();
+      if (!json || !Array.isArray(json.links) || json.links.length < 1) {
+        return { status: false, msg: 'Failed to upload!' };
+      }
+      return { status: true, url: json.links[0] };
+    } catch (e) {
+      console.error(`[TELEGRAPH] Error uploading: ${e.message}`);
+      return { status: false, msg: e.message };
+    }
+  };
+
+  // mengunggah gambar dari path lokal melalui server neoxr
+  uploadImage = async (inputPath) => {
+    if (!fs.existsSync(inputPath)) throw new Error('File not Found');
+    try {
+      const server = await axios.get('https://neoxr.my.id/srv').then((res) => res.data);
+      if (!server?.api_path) throw new Error('Could not get upload server from neoxr.my.id');
+
+      const form = new FormData();
+      form.append('someFiles', fs.createReadStream(inputPath));
+      const json = await axios.post(server.api_path, form, { headers: form.getHeaders() }).then((res) => res.data);
+      if (!json?.data?.url) throw new Error('Upload response invalid or no URL found.');
+
+      return { developer: 'SuryaDev.', status: true, url: json.data.url };
+    } catch (e) {
+      console.error(`[UPLOADIMAGE] Error uploading ${inputPath}: ${e.message}`);
+      return { developer: 'SuryaDev.', status: false, msg: e.message };
+    }
+  };
+
+  // mengunggah buffer atau url gambar ke freeimage.host
+  uploadImageV2 = async (input) => {
+    try {
+      let imageBuffer;
+      if (Buffer.isBuffer(input)) {
+        imageBuffer = input;
+      } else if (typeof input === 'string' && input.startsWith('http')) {
+        imageBuffer = await axios.get(input, { responseType: 'arraybuffer' }).then((res) => Buffer.from(res.data));
+      } else {
+        return { developer: 'SuryaDev.', status: false, msg: 'Invalid input for uploadImageV2.' };
+      }
+
+      const form = new FormData();
+      form.append('source', imageBuffer, 'image.jpg');
+      form.append('type', 'file');
+      form.append('action', 'upload');
+      form.append('timestamp', String(Date.now()));
+      form.append('auth_token', '3b0ead89f86c3bd199478b2e14afd7123d97507f');
+      form.append('nsfw', '0');
+
+      const { data: json } = await axios.post('https://freeimage.host/json', form, {
+        headers: {
+          Accept: '*/*',
+          'User-Agent': 'Mozilla/5.0 (Linux; Android 6.0.1; SM-J500G) AppleWebKit/537.36',
+          Origin: 'https://freeimage.host',
+          Referer: 'https://freeimage.host/',
+          ...form.getHeaders()
+        }
+      });
+
+      if (json.status_code !== 200 || !json.image?.url) {
+        return { developer: 'SuryaDev.', status: false, msg: 'Failed to Upload or invalid response!' };
+      }
+      return { developer: 'SuryaDev.', status: true, original: json, data: { url: json.image.url } };
+    } catch (e) {
+      console.error(`[UPLOADIMAGEV2] Error: ${e.message}`);
+      return { developer: 'SuryaDev.', status: false, msg: e.message };
+    }
+  };
+
+  // mengunggah berkas lokal sementara ke file.io berlaku 30 hari
+  fileio = async (inputPath) => {
+    if (!fs.existsSync(inputPath)) throw new Error(`File not found: ${inputPath}`);
+    try {
+      const form = new FormData();
+      form.append('file', fs.createReadStream(inputPath));
+      const res = await fetch('https://file.io/?expires=30d', { method: 'POST', body: form });
+      const json = await res.json();
+      if (!json?.link) throw new Error('Invalid response from file.io');
+
+      return {
+        developer: 'SuryaDev.',
+        status: json.success || false,
+        name: json.name,
+        mimetype: json.mimetype,
+        size: json.size,
+        url: json.link
+      };
+    } catch (e) {
+      console.error(`[FILEIO] Error uploading ${inputPath}: ${e.message}`);
+      return { developer: 'SuryaDev.', status: false, msg: e.message };
+    }
+  };
+
+  // mengunduh tautan media tiktok melalui endpoint savetik.co
+  tiktok = async (url) => {
+    const bodyForm = new FormData();
+    bodyForm.append('q', url);
+    bodyForm.append('lang', 'id');
+    try {
+      const { data } = await axios('https://savetik.co/api/ajaxSearch', {
+        method: 'POST',
+        data: bodyForm,
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          'User-Agent': 'PostmanRuntime/7.32.2'
+        }
+      });
+      const $ = cheerio.load(data.data);
+      const result = {
+        status: 200,
+        developer: 'SuryaDev.',
+        result: {
+          caption: $('div.video-data > div > .tik-left > div > .content > div > h3').text(),
+          thumbnail: $('.image-tik.open-popup img').attr('src'),
+          low: $('div.video-data > div > .tik-right > div > p:nth-child(1) > a').attr('href'),
+          medium: $('div.video-data > div > .tik-right > div > p:nth-child(2) > a').attr('href'),
+          hd: $('div.video-data > div > .tik-right > div > p:nth-child(3) > a').attr('href'),
+          audio: $('div.video-data > div > .tik-right > div > p:nth-child(4) > a').attr('href')
+        }
+      };
+      if (!result.result.low && !result.result.medium && !result.result.hd && !result.result.audio) {
+        throw new Error('No download links found for the given TikTok URL.');
+      }
+      return result;
+    } catch (e) {
+      console.error(`[TIKTOK] Error downloading ${url}: ${e.message}`);
+      return { status: 400, developer: 'SuryaDev.', message: e.message };
+    }
+  };
+
+  // mengunggah buffer berkas permanen ke catbox.moe
+  catbox = async (buffer) => {
+    try {
+      const ext = await this.getExt(buffer);
+      const bodyForm = new FormData();
+      bodyForm.append('fileToUpload', buffer, `file.${ext}`);
+      bodyForm.append('reqtype', 'fileupload');
+
+      const res = await fetch('https://catbox.moe/user/api.php', { method: 'POST', body: bodyForm });
+      if (!res.ok) throw new Error(`Upload to Catbox failed: ${res.status} ${res.statusText}`);
+      const url = await res.text();
+      if (!url.startsWith('https://')) throw new Error(`Catbox returned invalid URL: ${url}`);
+
+      return { status: true, url };
+    } catch (error) {
+      console.error(`[CATBOX] Error uploading: ${error.message}`);
+      return { status: false, message: error.message };
+    }
+  };
+
+  // mengunggah buffer berkas sementara ke tmpfiles.org
+  tmpfiles2 = async (buffer) => {
+    const { ext, mime } = (await fromBuffer(buffer)) || { ext: 'bin', mime: 'application/octet-stream' };
+    const form = new FormData();
+    form.append('file', buffer, { filename: `tmp.${ext}`, contentType: mime });
+    try {
+      const { data } = await axios.post('https://tmpfiles.org/api/v1/upload', form, { headers: form.getHeaders() });
+      const match = /https?:\/\/tmpfiles.org\/(.*)/.exec(data?.data?.url || '');
+      if (!match?.[1]) throw new Error('Invalid response from tmpfiles.org');
+      return `https://tmpfiles.org/dl/${match[1]}`;
+    } catch (error) {
+      console.error(`[TMPFILES] Error uploading: ${error.message}`);
+      return false;
+    }
+  };
+
+  // mengunggah buffer berkas sementara ke litterbox.catbox.moe dengan batas waktu kedaluwarsa
+  tmpfiles = async (buffer, mimeType = null, expire = '1h') => {
+    try {
+      let ext = 'jpg';
+      let finalMime = mimeType;
+
+      if (!finalMime) {
+        const fileType = await fromBuffer(buffer);
+        if (fileType) {
+          finalMime = fileType.mime;
+          ext = fileType.ext;
+        }
+      } else {
+        ext = finalMime.split('/')[1] || 'jpg';
+      }
+
+      const form = new FormData();
+      form.append('reqtype', 'fileupload');
+      form.append('time', expire);
+      form.append('fileToUpload', buffer, { filename: `upload.${ext}`, contentType: finalMime });
+
+      const { data } = await axios.post('https://litterbox.catbox.moe/resources/internals/api.php', form, {
+        headers: { ...form.getHeaders(), 'User-Agent': 'Mozilla/5.0' },
+        maxBodyLength: Infinity,
+        maxContentLength: Infinity
+      });
+
+      if (data && typeof data === 'string' && data.startsWith('http')) {
+        return data;
+      }
+      return false;
+    } catch (error) {
+      console.error('[LITTERBOX ERROR]', error.message);
+      return false;
+    }
+  };
+
+  // mengunggah buffer berkas ke qu.ax dengan percobaan ulang otomatis
+  quax = async (buffer) => {
+    try {
+      const ext = await this.getExt(buffer);
+      const form = new FormData();
+      form.append('files[]', Buffer.from(buffer), `${Date.now()}.${ext}`);
+      form.append('expiry', '-1');
+
+      const response = await retry(
+        async () => {
+          const json = await axios
+            .post('https://qu.ax/upload.php', form, {
+              headers: {
+                Origin: 'https://qu.ax',
+                Referer: 'https://qu.ax/',
+                ...form.getHeaders(),
+                'User-Agent': 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36'
+              }
+            })
+            .then((res) => res.data);
+          if (!json.success) throw new Error('Failed to upload!');
+          return json;
+        },
+        { retries: 5, factor: 2, minTimeout: 1000, maxTimeout: 5000 }
+      );
+
+      if (!response.success) return { status: false, message: 'Upload failed!' };
+      return { status: true, data: response.files[0] };
+    } catch (e) {
+      console.error(`[QUAX] Error uploading: ${e.message}`);
+      return { status: false, message: e.message };
+    }
+  };
 }
 
 export default new Function();

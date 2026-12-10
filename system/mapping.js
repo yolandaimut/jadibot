@@ -1,9 +1,7 @@
-// cache memori ttl bersama dan state konfigurasi global xu bot serta private bot
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+// cache memori bersama dan penyimpanan konfigurasi dinamis per sesi bot xu core
 import { CONFIG } from '../core/config.js';
 
+// pembersih cache otomatis berbasis ttl dengan satu interval global hemat ram
 class SweepCache {
   static instances = [];
   static sweeperStarted = false;
@@ -80,25 +78,20 @@ class SweepCache {
   }
 }
 
-const defaultTrashDir = path.join(os.tmpdir(), 'surya-core-trash');
-fs.mkdirSync(defaultTrashDir, { recursive: true });
-
 class Mapping {
   constructor() {
     this.retry = new Map();
     this.sessions = new Map();
+    this.sessionConfigs = new Map();
 
-    // cache anti duplikasi dan fitur private bot berbasis ttl
     this.processedMessages = new SweepCache(300000);
     this.processedRevoke = new SweepCache(300000);
     this.statusReactionCache = new SweepCache(300000);
-    this.uniqueViewOnce = new SweepCache(600000);
-    this.voHistory = new SweepCache(1800000);
-    this.gfMediaCache = new SweepCache(600000);
-    this.processedMsgs = new SweepCache(300000);
 
+    // merujuk langsung ke CONFIG asli dari core/config.js sebagai sumber tunggal default sistem
     this.cfg = CONFIG;
     this.plugins = {};
+
     this.detects = new Set();
     this.approvalData = new Map();
     this.timeoutApproval = null;
@@ -114,8 +107,6 @@ class Mapping {
     this.birthdayUnique = new Set();
     this.activeBotUsers = new Set();
 
-    this.teleBotInstance = null;
-    this.telePlugins = {};
     this.unoPacks = {};
     this.timeoutData = {};
   }
@@ -123,52 +114,136 @@ class Mapping {
 
 const mapping = new Mapping();
 
-// menjalankan simulasi fluktuasi harga pasar pada global.db
-export const startMarketInterval = () => {
-  if (!global.db) {
-    return setTimeout(startMarketInterval, 5000);
-  }
+// menyimpan atau memperbarui konfigurasi dinamis per sesi bot agar tersinkron real-time dari dashboard
+export function setSessionConfig(ownerUserId, userDatabase = {}) {
+  const cleanId = String(ownerUserId || '').trim();
+  if (!cleanId) return null;
 
-  if (!global.db.market) {
-    global.db.market = {
-      goldPrice: 1500000,
-      trend: 'up',
-      history: [1500000]
-    };
-  }
+  const settings = userDatabase.settings && typeof userDatabase.settings === 'object' ? userDatabase.settings : {};
+  const privateSettings = userDatabase.privateSettings && typeof userDatabase.privateSettings === 'object'
+    ? userDatabase.privateSettings
+    : {};
 
-  setInterval(() => {
-    const market = global.db.market;
-    const isUp = market.trend === 'up';
-    const moveUp = Math.random() < (isUp ? 0.6 : 0.4);
-    const percentChange = Math.random() * 1.5 + 0.5;
-    const multiplier = moveUp ? 1 + percentChange / 100 : 1 - percentChange / 100;
+  const dynamicEntry = {
+    ownerUserId: cleanId,
+    botType: userDatabase.botType === 'private_bot' ? 'private_bot' : 'xu_bot',
+    botName: settings.botName || CONFIG.botName,
+    packname: settings.packname || CONFIG.platformName,
+    author: settings.author || 'Surya Core',
+    header: settings.menuConfig?.header || CONFIG.header,
+    footer: settings.menuConfig?.footer || CONFIG.footer,
+    thumbnailUrl: settings.menuConfig?.thumbnailUrl || '',
+    autoRead: Boolean(settings.autoRead ?? true),
+    publicMode: Boolean(settings.publicMode ?? true),
+    isNoPrefix: Boolean(settings.isNoPrefix ?? true),
+    allowedPc: Boolean(settings.allowedPc ?? true),
+    isAiEnabled: Boolean(settings.isAiEnabled),
+    aiGroupAutoReply: Boolean(settings.aiGroupAutoReply),
+    aiSystemPrompt: String(settings.aiSystemPrompt || ''),
+    prefixConfig: settings.prefixConfig || {
+      prefixes: '.!/#',
+      cooldownSeconds: 3,
+      spamLimit: CONFIG.spam?.limit || 3,
+      spamCooldownSeconds: CONFIG.spam?.cooldown || 10
+    },
+    limitConfig: settings.limitConfig || {
+      defaultLimit: 25,
+      resetHourWib: 0,
+      autoResetEnabled: true
+    },
+    customMessages: settings.customMessages || {},
+    owners: Array.isArray(settings.owners) ? [...settings.owners] : [],
+    toxic: Array.isArray(settings.toxic) ? [...settings.toxic] : [],
+    bannedGroups: Array.isArray(settings.bannedGroups) ? [...settings.bannedGroups] : [],
+    groupConfigs: settings.groupConfigs && typeof settings.groupConfigs === 'object' ? { ...settings.groupConfigs } : {},
+    privateSettings: { ...privateSettings },
+    updatedAt: Date.now()
+  };
 
-    let newPrice = Math.floor(market.goldPrice * multiplier);
-    if (newPrice < 500000) newPrice = 500000;
-    if (newPrice > 3000000) newPrice = 3000000;
+  mapping.sessionConfigs.set(cleanId, dynamicEntry);
+  return dynamicEntry;
+}
 
-    market.goldPrice = newPrice;
-    market.trend = moveUp ? 'up' : 'down';
-    market.history.push(market.goldPrice);
-    if (market.history.length > 5) market.history.shift();
-  }, 5 * 60 * 1000).unref();
-};
+// membaca konfigurasi dinamis milik satu sesi bot berdasarkan ownerUserId
+export function getSessionConfig(ownerUserId) {
+  const cleanId = String(ownerUserId || '').trim();
+  if (!cleanId) return null;
+  return mapping.sessionConfigs.get(cleanId) || null;
+}
+
+// menggabungkan CONFIG statis core/config.js dengan override dinamis sesi tanpa memutasi objek global
+export function getEffectiveSessionConfig(ownerUserId) {
+  const dynamic = getSessionConfig(ownerUserId);
+  if (!dynamic) return CONFIG;
+
+  return {
+    ...CONFIG,
+    botName: dynamic.botName || CONFIG.botName,
+    header: dynamic.header || CONFIG.header,
+    footer: dynamic.footer || CONFIG.footer,
+    isNoPrefix: dynamic.isNoPrefix,
+    allowedPc: dynamic.allowedPc,
+    cooldown: {
+      ...CONFIG.cooldown,
+      command: Math.max(0, Number(dynamic.prefixConfig?.cooldownSeconds ?? 3) * 1000)
+    },
+    spam: {
+      ...CONFIG.spam,
+      limit: Number(dynamic.prefixConfig?.spamLimit ?? CONFIG.spam.limit),
+      cooldown: Number(dynamic.prefixConfig?.spamCooldownSeconds ?? CONFIG.spam.cooldown)
+    },
+    mess: {
+      ...CONFIG.mess,
+      ...dynamic.customMessages
+    }
+  };
+}
+
+// menghapus cache konfigurasi dinamis saat sesi bot dihentikan permanen
+export function deleteSessionConfig(ownerUserId) {
+  const cleanId = String(ownerUserId || '').trim();
+  if (!cleanId) return false;
+  return mapping.sessionConfigs.delete(cleanId);
+}
 
 export default mapping;
 
-export const {
+const cfg = mapping.cfg;
+const plugins = mapping.plugins;
+const retry = mapping.retry;
+const sessions = mapping.sessions;
+const sessionConfigs = mapping.sessionConfigs;
+const processedMessages = mapping.processedMessages;
+const processedRevoke = mapping.processedRevoke;
+const statusReactionCache = mapping.statusReactionCache;
+
+const detects = mapping.detects;
+const approvalData = mapping.approvalData;
+const timeoutApproval = mapping.timeoutApproval;
+
+const processedAlarms = mapping.processedAlarms;
+const alarmLogs = mapping.alarmLogs;
+const sentAdzans = mapping.sentAdzans;
+const adzanLogs = mapping.adzanLogs;
+const siderLogs = mapping.siderLogs;
+
+const anniversaryUnique = mapping.anniversaryUnique;
+const siderUnique = mapping.siderUnique;
+const birthdayUnique = mapping.birthdayUnique;
+const activeBotUsers = mapping.activeBotUsers;
+
+const unoPacks = mapping.unoPacks;
+const timeoutData = mapping.timeoutData;
+
+export {
   cfg,
   plugins,
   retry,
   sessions,
+  sessionConfigs,
   processedMessages,
   processedRevoke,
   statusReactionCache,
-  uniqueViewOnce,
-  voHistory,
-  gfMediaCache,
-  processedMsgs,
   detects,
   approvalData,
   timeoutApproval,
@@ -181,10 +256,7 @@ export const {
   siderUnique,
   birthdayUnique,
   activeBotUsers,
-  teleBotInstance,
-  telePlugins,
   unoPacks,
-  timeoutData
-} = mapping;
-
-export { SweepCache };
+  timeoutData,
+  SweepCache
+};
