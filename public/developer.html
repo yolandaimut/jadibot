@@ -6,7 +6,7 @@
   <title>Panel Developer — Xu Core</title>
   <!-- ikon tab browser xu core -->
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" />
-  <link rel="shortcut icon" href="/favicon.svg?v=1" />
+  <link rel="shortcut icon" href="/favicon.svg?v=2" />
   <!-- memuat splash dan pengendali layar penuh global -->
   <script src="/xu-splash.js?v=1"></script>
   <script src="/tailwind.js" defer></script>
@@ -311,21 +311,13 @@
 
   <!-- header navigasi panel developer ringkas dengan dropdown profil -->
   <header class="sticky top-0 z-40 flex items-center justify-between gap-2 w-full px-3 py-2 sm:px-6 sm:py-2.5 theme-header backdrop-blur-xl">
-    <a href="/developer" class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden select-none group" aria-label="Xu Core Developer">
-      <!-- logo utama developer desain tile segi enam -->
-      <svg class="w-9 h-9 shrink-0 transition-transform duration-200 group-hover:scale-105" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <linearGradient id="xuCoreHexDevGrad" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#818cf8" />
-            <stop offset="100%" stop-color="#06b6d4" />
-          </linearGradient>
-        </defs>
-        <rect x="4" y="4" width="56" height="56" rx="16" fill="#090d16" />
-        <rect x="4" y="4" width="56" height="56" rx="16" stroke="url(#xuCoreHexDevGrad)" stroke-width="2" stroke-opacity="0.35" />
-        <polygon points="32,12 49,22 49,42 32,52 15,42 15,22" stroke="url(#xuCoreHexDevGrad)" stroke-width="3.2" stroke-linejoin="round" />
-        <path fill="url(#xuCoreHexDevGrad)" d="M18.5 23H21.8L24.8 32L21.8 41H18.5L21.5 32L18.5 23Z" />
-        <path fill="url(#xuCoreHexDevGrad)" d="M29.2 23H32.5L29.5 32L32.5 41H29.2L26.2 32L29.2 23Z" />
-        <path fill="#f8fafc" d="M34.5 23H37.8V36.5L39 37.7H41L42.2 36.5V23H45.5V37.6L42.1 41H37.9L34.5 37.6V23Z" />
+    <a href="/developer" class="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden select-none group" aria-label="Xu Core Developer">
+      <!-- ikon monogram xu developer langsung tanpa dinding kotak -->
+      <svg class="w-8 h-8 shrink-0 transition-transform duration-200 group-hover:scale-105" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" aria-hidden="true">
+        <g fill="currentColor">
+          <path d="M 12.8 17.5 C 14.5 15.5, 17.8 15.2, 19.8 17.6 C 21.2 19.3, 21.0 22.0, 19.8 25.4 C 18.2 29.8, 16.4 34.6, 15.6 38.6 C 15.0 41.5, 15.4 43.2, 17.2 43.6 C 20.0 44.2, 23.5 40.5, 27.2 35.4 C 29.8 31.8, 32.2 27.5, 33.6 24.2 C 34.8 21.4, 36.2 18.5, 38.2 17.8 C 40.8 16.9, 43.5 18.6, 43.2 22.2 C 42.8 27.2, 40.6 33.8, 39.8 38.4 C 39.2 41.8, 40.2 43.5, 42.2 43.5 C 44.5 43.5, 47.8 38.4, 50.4 32.8 C 52.4 28.5, 54.2 24.0, 55.0 21.8 C 55.6 20.2, 54.2 19.0, 52.6 20.8 C 49.6 24.2, 46.5 32.4, 44.6 37.8 C 43.4 41.2, 41.8 44.8, 38.6 44.8 C 35.4 44.8, 33.8 40.5, 34.8 34.2 C 35.8 28.2, 38.2 21.2, 35.8 19.6 C 33.6 18.2, 29.2 25.5, 25.4 32.2 C 21.4 39.2, 17.2 45.4, 13.8 46.2 C 10.6 47.0, 8.5 44.0, 9.4 37.5 C 10.2 31.8, 12.8 24.2, 10.4 19.6 C 9.8 18.4, 11.2 16.2, 12.8 17.5 Z" />
+          <path d="M 12.5 41.2 C 14.5 38.2, 19.2 32.2, 24.6 25.8 C 28.5 21.2, 32.2 17.8, 33.2 18.5 C 34.2 19.2, 31.2 24.2, 26.5 30.5 C 21.5 37.2, 15.8 43.5, 14.2 43.8 C 13.2 44.0, 11.8 42.2, 12.5 41.2 Z" />
+        </g>
       </svg>
 
       <span class="sr-only">XU CORE DEVELOPER</span>
