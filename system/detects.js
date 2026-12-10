@@ -8,9 +8,9 @@ import models from './models.js';
 import metadataHandler from './metadata.js';
 import handleAntiHacked from './antihacked.js';
 import socket from './socket.js';
-import mapping from './mapping.js';
 import multidb from './multidb.js';
 import { initVerification } from './verification.js';
+import mapping, { reportRuntimeError } from './mapping.js';
 
 const processedDetectsCache = new NodeCache({ stdTTL: 300, checkperiod: 60 });
 const formatter = new Intl.NumberFormat('id-ID', { notation: 'compact', compactDisplay: 'short' });
@@ -156,7 +156,7 @@ async function resolveStubParameterItem(client, item) {
   return parsed;
 }
 
-// memproses seluruh event stub grup baileys dengan isolasi multi-sesi xu bot
+// memproses seluruh event stub grup baileys dan meneruskan error runtime ke inspector website
 const handleGroupEvents = async (client, chat) => {
   if (!client || !chat || !chat.key) return;
   if (chat.key.remoteJid === 'status@broadcast') return;
@@ -464,8 +464,9 @@ const handleGroupEvents = async (client, chat) => {
       }
     }
   } catch (err) {
-    console.error('[DETECTS ERROR]', err?.message || err);
+    console.error('[DETECTS ERROR]', err?.stack || err?.message || err);
     func.logAndWrite('error', `Error in group event handler: ${err.message}`, 'red');
+    reportRuntimeError('system/detects.js', err);
   }
 };
 

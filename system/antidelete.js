@@ -3,6 +3,7 @@ import NodeCache from 'node-cache';
 import { jidNormalizedUser } from '@whiskeysockets/baileys';
 import { isAnyBot } from './utils.js';
 import lid from './lid.js';
+import { reportRuntimeError } from './mapping.js';
 
 const messageCache = new NodeCache({ stdTTL: 20, checkperiod: 10 });
 
@@ -24,7 +25,7 @@ function resolveActorPn(rawJid = '', altJid = '') {
   return '';
 }
 
-// menangani event protocolMessage revoke dan mengirim ulang pesan jika dihapus oleh pengirim aslinya
+// menangani event protocolMessage revoke dan meneruskan error runtime ke inspector website
 const antiDeleteHandler = async (client, revokeEvent, deletedMessage) => {
   try {
     if (!client || !deletedMessage || !revokeEvent) return;
@@ -85,7 +86,8 @@ const antiDeleteHandler = async (client, revokeEvent, deletedMessage) => {
       );
     }
   } catch (err) {
-    console.error('[ANTI-DELETE ERROR]', err?.message || err);
+    console.error('[ANTI-DELETE ERROR]', err?.stack || err?.message || err);
+    reportRuntimeError('system/antidelete.js', err);
   }
 };
 

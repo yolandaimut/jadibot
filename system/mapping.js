@@ -78,6 +78,24 @@ class SweepCache {
   }
 }
 
+// pengelola cache bersama, konfigurasi sesi, dan penerus error runtime ke inspector website
+let runtimeErrorReporter = null;
+
+// mendaftarkan fungsi pengirim error ke inspector website saat server aktif
+export function setRuntimeErrorReporter(reporterFn) {
+  runtimeErrorReporter = typeof reporterFn === 'function' ? reporterFn : null;
+}
+
+// meneruskan error runtime modul mana pun ke real-time syntax & runtime inspector
+export function reportRuntimeError(sourceLabel = 'System', errorObj = null) {
+  if (typeof runtimeErrorReporter !== 'function' || !errorObj) return;
+  try {
+    runtimeErrorReporter(sourceLabel, errorObj);
+  } catch {
+    // abaikan kegagalan pelaporan error agar tidak memicu loop
+  }
+}
+
 class Mapping {
   constructor() {
     this.retry = new Map();
@@ -85,10 +103,11 @@ class Mapping {
     this.sessionConfigs = new Map();
 
     this.processedMessages = new SweepCache(300000);
+    this.processedMsgs = this.processedMessages;
     this.processedRevoke = new SweepCache(300000);
     this.statusReactionCache = new SweepCache(300000);
+    this.gfMediaCache = new SweepCache(300000);
 
-    // merujuk langsung ke CONFIG asli dari core/config.js sebagai sumber tunggal default sistem
     this.cfg = CONFIG;
     this.plugins = {};
 
@@ -109,16 +128,12 @@ class Mapping {
 
     this.unoPacks = {};
     this.timeoutData = {};
-
-    // private bot map
-    this.gfMediaCache = new Set();
-    this.processedMsgs = new Set();
   }
 }
 
 const mapping = new Mapping();
 
-// menyimpan atau memperbarui konfigurasi dinamis per sesi bot agar tersinkron real-time dari dashboard
+// menyimpan atau memperbarui konfigurasi dinamis per sesi bot secara real-time
 export function setSessionConfig(ownerUserId, userDatabase = {}) {
   const cleanId = String(ownerUserId || '').trim();
   if (!cleanId) return null;
@@ -175,7 +190,7 @@ export function getSessionConfig(ownerUserId) {
   return mapping.sessionConfigs.get(cleanId) || null;
 }
 
-// menggabungkan CONFIG statis core/config.js dengan override dinamis sesi tanpa memutasi objek global
+// menggabungkan config statis core dengan override dinamis sesi tanpa memutasi objek global
 export function getEffectiveSessionConfig(ownerUserId) {
   const dynamic = getSessionConfig(ownerUserId);
   if (!dynamic) return CONFIG;
@@ -218,8 +233,10 @@ const retry = mapping.retry;
 const sessions = mapping.sessions;
 const sessionConfigs = mapping.sessionConfigs;
 const processedMessages = mapping.processedMessages;
+const processedMsgs = mapping.processedMsgs;
 const processedRevoke = mapping.processedRevoke;
 const statusReactionCache = mapping.statusReactionCache;
+const gfMediaCache = mapping.gfMediaCache;
 
 const detects = mapping.detects;
 const approvalData = mapping.approvalData;
@@ -239,9 +256,6 @@ const activeBotUsers = mapping.activeBotUsers;
 const unoPacks = mapping.unoPacks;
 const timeoutData = mapping.timeoutData;
 
-const gfMediaCache = mapping.gfMediaCache;
-const processedMsgs = mapping.processedMsgs;
-
 export {
   cfg,
   plugins,
@@ -249,8 +263,10 @@ export {
   sessions,
   sessionConfigs,
   processedMessages,
+  processedMsgs,
   processedRevoke,
   statusReactionCache,
+  gfMediaCache,
   detects,
   approvalData,
   timeoutApproval,
@@ -265,7 +281,5 @@ export {
   activeBotUsers,
   unoPacks,
   timeoutData,
-  gfMediaCache,
-  processedMsgs,
   SweepCache
 };

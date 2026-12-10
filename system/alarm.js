@@ -6,7 +6,7 @@ import { getJadwalSholat } from '../lib/jadwalsholat.js';
 import func from './functions.js';
 import socket from './socket.js';
 import utils from './utils.js';
-import { processedAlarms, alarmLogs } from './mapping.js';
+import { processedAlarms, alarmLogs, reportRuntimeError } from './mapping.js';
 
 const fstatus = {
   key: {
@@ -59,7 +59,7 @@ const executeAlarmAction = async (sock, data, groupId, metadata, isBotAdmin) => 
   );
 };
 
-// memilih soket xu bot terbaik dengan prioritas admin grup dan fallback otomatis bila gagal
+// memilih soket xu bot terbaik untuk eksekusi alarm dan meneruskan error ke inspector website
 const scheduleTaskAlarm = async (_mainClient, data, chatId, alarmUniqueId) => {
   const socketsToCheck = getConnectedXuBotSockets();
   if (socketsToCheck.length === 0) return false;
@@ -119,6 +119,7 @@ const scheduleTaskAlarm = async (_mainClient, data, chatId, alarmUniqueId) => {
 
   if (!sentSuccessfully) {
     func.logAndWrite('alarm', `Failed: ${alarmUniqueId} | Last Error: ${lastError?.message}`, 'red');
+    if (lastError) reportRuntimeError('system/alarm.js (scheduleTaskAlarm)', lastError);
   }
 
   return sentSuccessfully;
@@ -142,68 +143,73 @@ function addMinutesToTime(waktu, extraMinutes = 20) {
   return `${String(jam).padStart(2, '0')}:${String(menit).padStart(2, '0')}`;
 }
 
-// memindai seluruh grup yang memiliki alarm aktif pada menit berjalan
+// memindai seluruh grup yang memiliki alarm aktif pada menit berjalan dengan pelaporan error ke website
 const checkAlarmGroups = async (client) => {
-  const groupsMap = global.db?.groups || {};
-  const alarmData = Object.entries(groupsMap).filter(
-    ([, group]) => group && !group.banned && Array.isArray(group.alarm) && group.alarm.length > 0
-  );
-  if (alarmData.length === 0) return;
+  try {
+    const groupsMap = global.db?.groups || {};
+    const alarmData = Object.entries(groupsMap).filter(
+      ([, group]) => group && !group.banned && Array.isArray(group.alarm) && group.alarm.length > 0
+    );
+    if (alarmData.length === 0) return;
 
-  const now = moment.tz('Asia/Jakarta');
-  const dayNow = now.day();
-  const timeNow = now.format('HH:mm');
-  const nowTimestamp = Date.now();
-  const dynamicEvents = ['sahur', 'imsak', 'maghrib'];
+    const now = moment.tz('Asia/Jakarta');
+    const dayNow = now.day();
+    const timeNow = now.format('HH:mm');
+    const nowTimestamp = Date.now();
+    const dynamicEvents = ['sahur', 'imsak', 'maghrib'];
 
-  for (const [jid, group] of alarmData) {
-    const hasDynamicAlarm = group.alarm.some((a) => a && dynamicEvents.includes(a.name));
-    let citySchedule = null;
+    for (const [jid, group] of alarmData) {
+      const hasDynamicAlarm = group.alarm.some((a) => a && dynamicEvents.includes(a.name));
+      let citySchedule = null;
 
-    if (hasDynamicAlarm) {
-      const targetCity = group.city || 'semarang';
-      const fetchedSchedule = await getJadwalSholat(targetCity).catch(() => null);
-      if (fetchedSchedule && fetchedSchedule.status !== false) {
-        citySchedule = fetchedSchedule;
+      if (hasDynamicAlarm) {
+        const targetCity = group.city || 'semarang';
+        const fetchedSchedule = await getJadwalSholat(targetCity).catch(() => null);
+        if (fetchedSchedule && fetchedSchedule.status !== false) {
+          citySchedule = fetchedSchedule;
+        }
       }
-    }
 
-    for (const item of group.alarm) {
-      if (!item || !item.status) continue;
-      let effectiveTime = item.time;
+      for (const item of group.alarm) {
+        if (!item || !item.status) continue;
+        let effectiveTime = item.time;
 
-      if (dynamicEvents.includes(item.name) && citySchedule && typeof citySchedule[item.name] === 'string') {
-        effectiveTime = citySchedule[item.name];
-        item.time = effectiveTime;
+        if (dynamicEvents.includes(item.name) && citySchedule && typeof citySchedule[item.name] === 'string') {
+          effectiveTime = citySchedule[item.name];
+          item.time = effectiveTime;
 
-        if (item.name === 'maghrib') {
-          const maghribOverIndex = group.alarm.findIndex((x) => x?.name === 'maghrib over');
-          if (maghribOverIndex !== -1) {
-            group.alarm[maghribOverIndex].time = addMinutesToTime(effectiveTime, 20);
+          if (item.name === 'maghrib') {
+            const maghribOverIndex = group.alarm.findIndex((x) => x?.name === 'maghrib over');
+            if (maghribOverIndex !== -1) {
+              group.alarm[maghribOverIndex].time = addMinutesToTime(effectiveTime, 20);
+            }
+          }
+        }
+
+        if (isAlarmDayMatched(item.days, dayNow) && timeNow === effectiveTime) {
+          const alarmUniqueId = `${jid}-${item.name}-${effectiveTime}`;
+          const lastProcessed = processedAlarms.get(alarmUniqueId) || 0;
+
+          if (nowTimestamp - lastProcessed < 60 * 1000) continue;
+          processedAlarms.set(alarmUniqueId, nowTimestamp);
+
+          const success = await scheduleTaskAlarm(client, item, jid, alarmUniqueId);
+          if (!success) {
+            processedAlarms.delete(alarmUniqueId);
           }
         }
       }
+    }
 
-      if (isAlarmDayMatched(item.days, dayNow) && timeNow === effectiveTime) {
-        const alarmUniqueId = `${jid}-${item.name}-${effectiveTime}`;
-        const lastProcessed = processedAlarms.get(alarmUniqueId) || 0;
-
-        if (nowTimestamp - lastProcessed < 60 * 1000) continue;
-        processedAlarms.set(alarmUniqueId, nowTimestamp);
-
-        const success = await scheduleTaskAlarm(client, item, jid, alarmUniqueId);
-        if (!success) {
-          processedAlarms.delete(alarmUniqueId);
-        }
+    const cleanupThreshold = 5 * 60 * 1000;
+    for (const [id, timestamp] of processedAlarms.entries()) {
+      if (nowTimestamp - timestamp > cleanupThreshold) {
+        processedAlarms.delete(id);
       }
     }
-  }
-
-  const cleanupThreshold = 5 * 60 * 1000;
-  for (const [id, timestamp] of processedAlarms.entries()) {
-    if (nowTimestamp - timestamp > cleanupThreshold) {
-      processedAlarms.delete(id);
-    }
+  } catch (error) {
+    console.error(chalk.red(`[ALARM FATAL] ${error?.stack || error?.message || error}`));
+    reportRuntimeError('system/alarm.js (checkAlarmGroups)', error);
   }
 };
 

@@ -7,7 +7,7 @@ import func from './functions.js';
 import socket from './socket.js';
 import multidb from './multidb.js';
 import models from './models.js';
-import mapping, { processedMessages } from './mapping.js';
+import mapping, { processedMessages, reportRuntimeError } from './mapping.js';
 
 let isEventsStarted = false;
 let isCheckingSewa = false;
@@ -160,7 +160,7 @@ function normalizeDatabase() {
   }
 }
 
-// mereset hit statistik harian, absen grup, dan limit user xu bot tanpa menyentuh private bot
+// mereset hit statistik harian, absen grup, dan limit user xu bot dengan pelaporan error ke website
 function clearDailyXuBotData() {
   const freeLimit = Number(models.settings?.limit?.free ?? 50);
   try {
@@ -189,6 +189,7 @@ function clearDailyXuBotData() {
     return true;
   } catch (e) {
     console.error(chalk.red(`✗ Error in clearDailyXuBotData: ${e.message}`));
+    reportRuntimeError('system/events.js (clearDailyXuBotData)', e);
     return false;
   }
 }
@@ -351,25 +352,35 @@ async function runExpirationChecks() {
   }
 }
 
-// menjalankan normalisasi awal, cron reset 00:00 wib, dan interval pengecekan masa aktif
+// menjalankan normalisasi awal, cron reset harian, dan interval masa aktif dengan laporan error ke website
 export default async function startXuEvents() {
   if (isEventsStarted) return;
   isEventsStarted = true;
 
-  normalizeDatabase();
-  console.log(chalk.green('✓ Initial Xu Bot database normalization complete.'));
+  try {
+    normalizeDatabase();
+    console.log(chalk.green('✓ Initial Xu Bot database normalization complete.'));
+  } catch (err) {
+    console.error(chalk.red(`[EVENTS INIT ERROR] ${err?.stack || err?.message || err}`));
+    reportRuntimeError('system/events.js (initial normalize)', err);
+  }
 
   cron.schedule(
     '0 0 0 * * *',
     async () => {
-      const todayKey = moment.tz('Asia/Jakarta').format('YYYY-MM-DD');
-      if (lastDailyResetKey === todayKey) return;
-      lastDailyResetKey = todayKey;
+      try {
+        const todayKey = moment.tz('Asia/Jakarta').format('YYYY-MM-DD');
+        if (lastDailyResetKey === todayKey) return;
+        lastDailyResetKey = todayKey;
 
-      clearDailyXuBotData();
-      normalizeDatabase();
-      await multidb.save();
-      console.log(chalk.green('✓ Daily database normalization complete.'));
+        clearDailyXuBotData();
+        normalizeDatabase();
+        await multidb.save();
+        console.log(chalk.green('✓ Daily database normalization complete.'));
+      } catch (cronErr) {
+        console.error(chalk.red(`[EVENTS CRON ERROR] ${cronErr?.stack || cronErr?.message || cronErr}`));
+        reportRuntimeError('system/events.js (daily cron)', cronErr);
+      }
     },
     { scheduled: true, timezone: 'Asia/Jakarta' }
   );
@@ -379,7 +390,8 @@ export default async function startXuEvents() {
       await runExpirationChecks();
       if (processedMessages.size > 4000) processedMessages.clear();
     } catch (err) {
-      console.error(chalk.red(`[EVENTS LOOP ERROR] ${err.message}`));
+      console.error(chalk.red(`[EVENTS LOOP ERROR] ${err?.stack || err?.message || err}`));
+      reportRuntimeError('system/events.js (expiration loop)', err);
     }
   }, 60 * 1000).unref();
 }

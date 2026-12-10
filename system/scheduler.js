@@ -7,7 +7,7 @@ import socket from './socket.js';
 import multidb from './multidb.js';
 import checkAlarmGroups from './alarm.js';
 import checkPrayerTime from './adzan.js';
-import { anniversaryUnique, siderUnique, birthdayUnique, siderLogs } from './mapping.js';
+import { anniversaryUnique, siderUnique, birthdayUnique, siderLogs, reportRuntimeError } from './mapping.js';
 
 const SIDER_KICK_DELAY_MS = 3000;
 let isSchedulerStarted = false;
@@ -72,7 +72,7 @@ sekali lagi, happy birthday surya pada 21 mei 2026 🥳 semoga tahun ini jadi ta
   return type === 'dev' ? arr[0] : arr[currentAge % arr.length];
 };
 
-// memeriksa dan mengirim ucapan ulang tahun otomatis beserta bonus saldo ke user xu bot
+// memeriksa dan mengirim ucapan ulang tahun otomatis dengan pelaporan error ke inspector website
 const checkBirthdayUser = async (socketsToCheck) => {
   const usersMap = global.db?.users || {};
   const metadataMap = global.db?.metadata || {};
@@ -141,7 +141,7 @@ const checkBirthdayUser = async (socketsToCheck) => {
             await targetSocket.sendMessage(groupId, messagePayload);
             await func.delay(1000);
           } catch (err) {
-            console.error(chalk.yellow(`[BIRTHDAY SKIP] Failed sending to group ${groupId}:${err.message}`));
+            console.error(chalk.yellow(`[BIRTHDAY SKIP] Failed sending to group ${groupId}: ${err.message}`));
           }
         }
       } else if (socketsToCheck[0]) {
@@ -150,7 +150,8 @@ const checkBirthdayUser = async (socketsToCheck) => {
 
       func.logAndWrite('scheduler', `Sent birthday wish to ${userId}`);
     } catch (error) {
-      console.error(chalk.red(`[BIRTHDAY ERROR] User ${userId}:${error.message}`));
+      console.error(chalk.red(`[BIRTHDAY ERROR] User ${userId}: ${error.message}`));
+      reportRuntimeError('system/scheduler.js (birthday)', error);
     }
   }
 
@@ -159,7 +160,7 @@ const checkBirthdayUser = async (socketsToCheck) => {
   }
 };
 
-// memeriksa dan mengirim ucapan anniversary kelipatan 100 hari untuk pasangan terdaftar
+// memeriksa dan mengirim ucapan anniversary kelipatan 100 hari dengan pelaporan error ke website
 const checkAnniversaries = async (socketsToCheck) => {
   const usersMap = global.db?.users || {};
   const today = moment.tz('Asia/Jakarta');
@@ -179,7 +180,12 @@ const checkAnniversaries = async (socketsToCheck) => {
       }
 
       if (elapsedDays > 0 && elapsedDays % 100 === 0 && elapsedDays === user.pasangan.nextAnniversary) {
-        const anniversaryUniqueId = `anniversary-${userJid}-${user.pasangan.id}-${elapsedDays}`; if (anniversaryUnique.has(anniversaryUniqueId)) continue; anniversaryUnique.add(anniversaryUniqueId);  await func.delay(3000); const message = `Selamat ${elapsedDays} hari bersama, @${userJid.split('@')[0]} dan @${user.pasangan.id.split('@')[0]}! ✨ Setiap momen yang kalian lewati adalah bagian dari cerita indah yang terus berkembang. Semoga cinta kalian semakin kuat dan penuh kebahagiaan. Teruslah saling mendukung dan mencintai satu sama lain. ❤️💫`;
+        const anniversaryUniqueId = `anniversary-${userJid}-${user.pasangan.id}-${elapsedDays}`;
+        if (anniversaryUnique.has(anniversaryUniqueId)) continue;
+        anniversaryUnique.add(anniversaryUniqueId);
+
+        await func.delay(3000);
+        const message = `Selamat ${elapsedDays} hari bersama, @${userJid.split('@')[0]} dan @${user.pasangan.id.split('@')[0]}! ✨ Setiap momen yang kalian lewati adalah bagian dari cerita indah yang terus berkembang. Semoga cinta kalian semakin kuat dan penuh kebahagiaan. Teruslah saling mendukung dan mencintai satu sama lain. ❤️💫`;
 
         let isSent = false;
         let lastErr = null;
@@ -197,14 +203,16 @@ const checkAnniversaries = async (socketsToCheck) => {
         if (isSent) {
           user.pasangan.nextAnniversary = elapsedDays + 100;
           hasDbChanges = true;
-          func.logAndWrite('scheduler', `Sent anniversary ${elapsedDays} days for ${userJid} &${user.pasangan.id}.`);
+          func.logAndWrite('scheduler', `Sent anniversary ${elapsedDays} days for ${userJid} & ${user.pasangan.id}.`);
         } else {
-          console.error(chalk.red(`[ANNIV ERROR] All sockets failed for ${userJid}:${lastErr?.message}`));
+          console.error(chalk.red(`[ANNIV ERROR] All sockets failed for ${userJid}: ${lastErr?.message}`));
+          if (lastErr) reportRuntimeError('system/scheduler.js (anniversary)', lastErr);
           anniversaryUnique.delete(anniversaryUniqueId);
         }
       }
     } catch (error) {
-      console.error(chalk.red(`[ANNIV FATAL] User ${userJid}:${error.message}`));
+      console.error(chalk.red(`[ANNIV FATAL] User ${userJid}: ${error.message}`));
+      reportRuntimeError('system/scheduler.js (anniversary)', error);
     }
   }
 
@@ -227,7 +235,51 @@ const kickSiderMembers = async (targetSocket, groupId, membersToKick, participan
       if (isParticipant) {
         await targetSocket.groupParticipantsUpdate(groupId, [id], 'remove')
           .catch((e) => console.error(chalk.yellow(`[SIDER SKIP] Failed to kick ${id} from ${groupId}:${e.message}`)));
-        func.logAndWrite('scheduler', `Kicked sider ${id} from${groupId} via ${targetSocket.user?.name \vert{}\vert{} 'XuBot'}.`); } } catch (e) { console.error(chalk.red(`[SIDER ERROR] Kick ${id}: ${e.message}`)); } }  if (global.db?.groups?.[groupId] && Array.isArray(global.db.groups[groupId].member)) { if (Object.isFrozen(global.db.groups[groupId])) { global.db.groups[groupId] = JSON.parse(JSON.stringify(global.db.groups[groupId])); } global.db.groups[groupId].member = global.db.groups[groupId].member.filter((m) => !kickSet.has(m?.jid)); multidb.save(); } };  // memindai anggota pasif lebih dari 30 hari pada grup dengan fitur autokicksider aktif const checkSiderGroups = async (socketsToCheck, botJidsMap) => { const dayLimit = 86400000 * 30; const now = Date.now(); const activeGroups = Object.entries(global.db?.groups \vert{}\vert{} {}).filter( ([, group]) => group && !group.banned && group.autokicksider && Array.isArray(group.member) );  for (const [groupId, group] of activeGroups) { if (siderUnique.has(groupId)) continue;  const metadata = global.db?.metadata?.[groupId]; if (!metadata \vert{}\vert{} !Array.isArray(metadata.participants)) continue;  let targetSocket = null; for (const sock of socketsToCheck) { const sockJid = botJidsMap.get(sock); const botSetting = global.db?.setting?.[sockJid] \vert{}\vert{} {}; if (botSetting.maintenance) continue; if (Array.isArray(botSetting.bannedGroups) && botSetting.bannedGroups.includes(groupId)) continue;  const botParticipant = metadata.participants.find((p) => p?.id && jidNormalizedUser(p.id) === sockJid); if (botParticipant && ['admin', 'superadmin'].includes(botParticipant.admin)) { targetSocket = sock; break; } }  if (!targetSocket) { if (now - (siderLogs.get(groupId) \vert{}\vert{} 0) > 60000) { console.log(chalk.yellow(`[SIDER SKIP] "${group.name || groupId}" | Bot bukan admin.`));
+        func.logAndWrite('scheduler', `Kicked sider ${id} from${groupId} via ${targetSocket.user?.name || 'XuBot'}.`); }
+    } catch (e) {
+      console.error(chalk.red(`[SIDER ERROR] Kick ${id}: ${e.message}`));
+    }
+  }
+  if (global.db?.groups?.[groupId] && Array.isArray(global.db.groups[groupId].member)) {
+  if (Object.isFrozen(global.db.groups[groupId])) {
+    global.db.groups[groupId] = JSON.parse(JSON.stringify(global.db.groups[groupId]));
+  }
+  global.db.groups[groupId].member = global.db.groups[groupId].member.filter((m) => !kickSet.has(m?.jid));
+  multidb.save();
+  }
+};
+
+// memindai anggota pasif lebih dari 30 hari pada grup autokicksider dengan pelaporan error ke website
+const checkSiderGroups = async (socketsToCheck, botJidsMap) => {
+  const dayLimit = 86400000 * 30;
+  const now = Date.now();
+  const activeGroups = Object.entries(global.db?.groups || {}).filter(
+    ([, group]) => group && !group.banned && group.autokicksider && Array.isArray(group.member)
+  );
+
+  for (const [groupId, group] of activeGroups) {
+    if (siderUnique.has(groupId)) continue;
+
+    const metadata = global.db?.metadata?.[groupId];
+    if (!metadata || !Array.isArray(metadata.participants)) continue;
+
+    let targetSocket = null;
+    for (const sock of socketsToCheck) {
+      const sockJid = botJidsMap.get(sock);
+      const botSetting = global.db?.setting?.[sockJid] || {};
+      if (botSetting.maintenance) continue;
+      if (Array.isArray(botSetting.bannedGroups) && botSetting.bannedGroups.includes(groupId)) continue;
+
+      const botParticipant = metadata.participants.find((p) => p?.id && jidNormalizedUser(p.id) === sockJid);
+      if (botParticipant && ['admin', 'superadmin'].includes(botParticipant.admin)) {
+        targetSocket = sock;
+        break;
+      }
+    }
+
+    if (!targetSocket) {
+      if (now - (siderLogs.get(groupId) || 0) > 60000) {
+        console.log(chalk.yellow(`[SIDER SKIP] "${group.name || groupId}" | Bot bukan admin.`));
         siderLogs.set(groupId, now);
       }
       continue;
@@ -261,7 +313,8 @@ const kickSiderMembers = async (targetSocket, groupId, membersToKick, participan
         });
         await kickSiderMembers(targetSocket, groupId, lastseenMembers, metadata.participants);
       } catch (error) {
-        console.error(chalk.red(`[SIDER ERROR] Group ${groupId}:${error.message}`));
+        console.error(chalk.red(`[SIDER ERROR] Group ${groupId}: ${error.message}`));
+        reportRuntimeError('system/scheduler.js (sider)', error);
       } finally {
         setTimeout(() => siderUnique.delete(groupId), 3600000).unref();
       }
@@ -269,7 +322,7 @@ const kickSiderMembers = async (targetSocket, groupId, membersToKick, participan
   }
 };
 
-// memulai loop pekerja jadwal cepat (10 detik) dan pekerja sider (30 detik) secara tunggal
+// memulai loop pekerja jadwal cepat dan sider serta meneruskan seluruh error ke inspector website
 export default async function startXuScheduler() {
   if (isSchedulerStarted) return;
   isSchedulerStarted = true;
@@ -295,11 +348,34 @@ export default async function startXuScheduler() {
       const taskNames = ['Alarm', 'Adzan', 'Birthday', 'Anniversary'];
       results.forEach((result, index) => {
         if (result.status === 'rejected') {
-          console.error(chalk.red(`[FAST TASK ERROR] ${taskNames[index]} failed:${result.reason}`));
+          console.error(chalk.red(`[FAST TASK ERROR] ${taskNames[index]} failed: ${result.reason}`));
+          reportRuntimeError(`system/scheduler.js (${taskNames[index]})`, result.reason);
         }
       });
     } catch (e) {
-      console.error(chalk.red(`[FAST TASK FATAL] ${e.message}`)); } finally { isFastTaskRunning = false; setTimeout(runFastSchedule, 10000).unref(); } };  const runSiderSchedule = async () => { const activeSockets = getConnectedXuBotSockets(); if (activeSockets.length === 0 \vert{}\vert{} isSiderRunning) { setTimeout(runSiderSchedule, 30000).unref(); return; }  isSiderRunning = true; try { const botJidsMap = new Map(); activeSockets.forEach((sock) => botJidsMap.set(sock, jidNormalizedUser(sock.user.id))); await checkSiderGroups(activeSockets, botJidsMap); } catch (e) { console.error(chalk.red(`[HEAVY TASK ERROR] Sider: ${e.message}`));
+      console.error(chalk.red(`[FAST TASK FATAL] ${e.message}`));
+      reportRuntimeError('system/scheduler.js (runFastSchedule)', e);
+    } finally {
+      isFastTaskRunning = false;
+      setTimeout(runFastSchedule, 10000).unref();
+    }
+  };
+
+  const runSiderSchedule = async () => {
+    const activeSockets = getConnectedXuBotSockets();
+    if (activeSockets.length === 0 || isSiderRunning) {
+      setTimeout(runSiderSchedule, 30000).unref();
+      return;
+    }
+
+    isSiderRunning = true;
+    try {
+      const botJidsMap = new Map();
+      activeSockets.forEach((sock) => botJidsMap.set(sock, jidNormalizedUser(sock.user.id)));
+      await checkSiderGroups(activeSockets, botJidsMap);
+    } catch (e) {
+      console.error(chalk.red(`[HEAVY TASK ERROR] Sider: ${e.message}`));
+      reportRuntimeError('system/scheduler.js (runSiderSchedule)', e);
     } finally {
       isSiderRunning = false;
       setTimeout(runSiderSchedule, 30000).unref();

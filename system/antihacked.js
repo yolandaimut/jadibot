@@ -4,6 +4,7 @@ import func from './functions.js';
 import utils from './utils.js';
 import socket from './socket.js';
 import lid from './lid.js';
+import { reportRuntimeError } from './mapping.js';
 
 // memeriksa apakah target terdaftar sebagai admin atau superadmin di daftar peserta grup
 function checkIsAdmin(participants, targetJid) {
@@ -51,7 +52,7 @@ function getActiveXuBotSockets() {
   });
 }
 
-// mengeksekusi tindakan pertahanan grup saat terjadi perubahan jabatan atau pengusiran ilegal
+// mengeksekusi tindakan pertahanan grup dan melaporkan error runtime ke inspector website
 const handleAntiHacked = async (client, chat, context = {}) => {
   const {
     chatId,
@@ -202,6 +203,7 @@ const handleAntiHacked = async (client, chat, context = {}) => {
     }
   } catch (error) {
     func.logAndWrite('error', `Anti-Hacked Error: ${error.message}`, 'red');
+    reportRuntimeError('system/antihacked.js', error);
   }
 };
 

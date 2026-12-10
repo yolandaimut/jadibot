@@ -5,7 +5,7 @@ import { jidNormalizedUser } from '@whiskeysockets/baileys';
 import { getJadwalSholat } from '../lib/jadwalsholat.js';
 import func from './functions.js';
 import socket from './socket.js';
-import { sentAdzans, adzanLogs } from './mapping.js';
+import { sentAdzans, adzanLogs, reportRuntimeError } from './mapping.js';
 
 const PRAYER_THUMBS = {
   subuh: 'https://telegra.ph/file/b666be3c20c68d9bd0139.jpg',
@@ -57,7 +57,7 @@ const executeAdzanAction = async (sock, groupId, waktu, azanAudio, city, metadat
   );
 };
 
-// memeriksa jadwal sholat per kota untuk setiap grup yang mengaktifkan fitur autosholat
+// memeriksa jadwal sholat per kota untuk grup autosholat dan melaporkan error ke inspector website
 const checkPrayerTime = async () => {
   try {
     const groupData = Object.entries(global.db?.groups || {}).filter(
@@ -146,6 +146,7 @@ const checkPrayerTime = async () => {
         if (!sentSuccessfully) {
           sentAdzans.delete(adzanEventId);
           func.logAndWrite('adzan', `Failed: ${adzanEventId} | Last Error: ${lastError?.message}`, 'red');
+          if (lastError) reportRuntimeError('system/adzan.js (sendAdzan)', lastError);
         }
       }
     }
@@ -159,8 +160,9 @@ const checkPrayerTime = async () => {
 
     return true;
   } catch (error) {
-    console.error(chalk.red(`[ADZAN FATAL] ${error.message}`));
+    console.error(chalk.red(`[ADZAN FATAL] ${error?.stack || error?.message || error}`));
     func.logAndWrite('adzan', `Fatal Error: ${error.message}`, 'red');
+    reportRuntimeError('system/adzan.js (checkPrayerTime)', error);
     return false;
   }
 };
