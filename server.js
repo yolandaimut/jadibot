@@ -13,6 +13,7 @@ import {
   initPersistentDirectories
 } from './core/config.js';
 import { reloadPersistentSessionSecret } from './core/auth.js';
+import { flushMasterDatabaseToDiskSync } from './core/database.js';
 import { initializeDefaultPlugin, watchPluginsDirectory } from './core/plugin-manager.js';
 import { registerHttpRoutes, registerSocketHandlers } from './core/socket-routes.js';
 import { startAutoBackupWorker } from './core/auto-backup.js';
@@ -104,9 +105,10 @@ const io = new SocketIOServer(httpServer, {
   allowEIO3: true
 });
 
-// Muat seluruh modul sistem xu core dari folder system/
+// memuat seluruh modul sistem xu core secara singleton tanpa cache-buster agar state terbagi utuh
 async function loadSystemCoreModules() {
   const loadedModules = {
+    mapping: null,
     serialize: null,
     functions: {},
     extra: null,
@@ -117,7 +119,11 @@ async function loadSystemCoreModules() {
     metadata: null,
     lid: null,
     database: null,
-    mapping: null
+    detects: null,
+    groups: null,
+    antidelete: null,
+    scheduler: null,
+    events: null
   };
 
   const moduleSpecs = [
@@ -131,7 +137,12 @@ async function loadSystemCoreModules() {
     { key: 'multidb', file: 'multidb.js' },
     { key: 'metadata', file: 'metadata.js' },
     { key: 'lid', file: 'lid.js' },
-    { key: 'database', file: 'database.js' }
+    { key: 'database', file: 'database.js' },
+    { key: 'detects', file: 'detects.js' },
+    { key: 'groups', file: 'groups.js' },
+    { key: 'antidelete', file: 'antidelete.js' },
+    { key: 'scheduler', file: 'scheduler.js' },
+    { key: 'events', file: 'events.js' }
   ];
 
   for (const spec of moduleSpecs) {
@@ -139,9 +150,10 @@ async function loadSystemCoreModules() {
     if (!fs.existsSync(targetPath)) continue;
 
     try {
-      const imported = await import(`${pathToFileURL(targetPath).href}?v=${Date.now()}`);
+      const imported = await import(pathToFileURL(targetPath).href);
       const exported = imported.default || imported;
-      loadedModules[spec.key] = spec.key === 'extra' && typeof exported === 'function' ? new exported() : exported;
+      const shouldInstantiate = (spec.key === 'extra' || spec.key === 'groups') && typeof exported === 'function';
+      loadedModules[spec.key] = shouldInstantiate ? new exported() : exported;
     } catch (loadError) {
       console.error(`[SYSTEM WARN] Gagal memuat system/${spec.file}: ${loadError.message}`);
     }
@@ -154,7 +166,7 @@ async function loadSystemCoreModules() {
   return loadedModules;
 }
 
-// Jalankan bootstrap xu core beserta auto-restore vault, hook multidb, dan graceful shutdown
+// menjalankan bootstrap xu core beserta auto-restore vault, lifecycle events, scheduler, dan graceful shutdown
 async function bootstrap() {
   initPersistentDirectories();
   await restoreVaultFromSupabaseOnBoot();
@@ -165,7 +177,6 @@ async function bootstrap() {
   if (coreModules.multidb && typeof coreModules.multidb.initDatabase === 'function') {
     await coreModules.multidb.initDatabase();
 
-    // Bungkus multidb.save agar setiap penyimpanan otomatis memicu tier 3 vault sync
     if (typeof coreModules.multidb.save === 'function') {
       const originalMultidbSave = coreModules.multidb.save.bind(coreModules.multidb);
       coreModules.multidb.save = (...saveArgs) => {
@@ -178,11 +189,16 @@ async function bootstrap() {
     setInterval(() => coreModules.multidb.save(), 60000).unref();
   }
 
+  if (typeof coreModules.events === 'function') {
+    await coreModules.events().catch((err) => {
+      console.error('[SYSTEM WARN] Gagal memulai system/events.js:', err.message);
+    });
+  }
+
   initializeDefaultPlugin();
   watchPluginsDirectory(io);
   registerHttpRoutes(app);
   registerSocketHandlers(io, coreModules);
-  // --- daftarkan whitelist sesi aktif dan mulai worker backup sesi terenkripsi setiap 3 jam ---
   registerActiveSessionsProvider(getActiveSessionNamesSet);
 
   httpServer.listen(SERVER_PORT, '0.0.0.0', () => {
@@ -190,14 +206,27 @@ async function bootstrap() {
     restoreExistingSessionsOnBoot(io, coreModules);
     startPeriodicSessionsVaultWorker(getActiveSessionNamesSet);
     startAutoBackupWorker();
+
+    if (typeof coreModules.scheduler === 'function') {
+      coreModules.scheduler().catch((err) => {
+        console.error('[SYSTEM WARN] Gagal memulai system/scheduler.js:', err.message);
+      });
+    }
   });
 
-  // Pastikan seluruh perubahan terakhir terkirim ke supabase sebelum proses berhenti
   let isShuttingDown = false;
   const handleGracefulShutdown = async (signalName) => {
     if (isShuttingDown) return;
     isShuttingDown = true;
-    console.log(`[XU CORE] Menerima ${signalName}, menyinkronkan data terakhir ke Supabase Vault...`);
+    console.log(`[XU CORE] Menerima ${signalName}, menyinkronkan data terakhir ke disk dan Supabase Vault...`);
+    try {
+      flushMasterDatabaseToDiskSync();
+    } catch (flushErr) {
+      console.error('[SHUTDOWN FLUSH WARN]', flushErr.message);
+    }
+    if (coreModules.multidb && typeof coreModules.multidb.save === 'function') {
+      await coreModules.multidb.save().catch(() => {});
+    }
     await flushPendingVaultSyncOnShutdown();
     process.exit(0);
   };
