@@ -54,6 +54,8 @@ import {
   setupCodeEditorEnhancements,
   syncGatewayAndWebhookAvailability,
   updateAiPersonaBadgesUI,
+  formatWorkspaceSessionLabel,
+  updateWorkspaceSessionLabelUI,
   updateCodeInspectorReport
 } from './manage.js';
 import {
@@ -799,8 +801,8 @@ export async function refreshAdminVaultStatus(isManualPoll = false, forceNow = f
 
     if (labelEl) {
       labelEl.textContent = vault.isSyncing
-        ? 'Vault • Syncing...'
-        : (lastTs > 0 ? `Vault • ${formatWibTimeOnly(lastTs)}` : 'Vault • Ready');
+        ? 'Vault: Syncing...'
+        : (lastTs > 0 ? `Vault: ${formatWibTimeOnly(lastTs)}` : 'Vault: Ready');
     }
     if (dotEl) {
       dotEl.className = vault.lastError
@@ -832,7 +834,7 @@ export async function triggerAdminVaultSyncNow() {
   const btn = getEl('adminVaultSyncNowBtn');
   const labelEl = getEl('adminVaultStatusLabel');
   if (btn) btn.disabled = true;
-  if (labelEl) labelEl.textContent = 'Vault • Syncing...';
+  if (labelEl) labelEl.textContent = 'Vault: Syncing...';
 
   try {
     const res = await fetch('/api/admin/vault/sync', { method: 'POST', credentials: 'same-origin' });
@@ -847,7 +849,6 @@ export async function triggerAdminVaultSyncNow() {
     if (btn) btn.disabled = false;
   }
 }
-
 // menyinkronkan angka metrik dan ukuran sesi dari snapshot monitor global
 function syncFromGlobalMonitorSnapshot(monitorSnapshot) {
   if (!monitorSnapshot || typeof monitorSnapshot !== 'object') return;
@@ -993,7 +994,7 @@ export function animateMetricCounter(elementId, newValue) {
   sessionCounterFrames.set(elementId, requestAnimationFrame(stepFrame));
 }
 
-// menampilkan sisa masa aktif dan status paket di kartu status workspace serta tab profil
+// menampilkan sisa masa aktif dan status paket dalam 1 pill horizontal utuh
 export function renderSubscriptionCountdown(subscriptionOrExpiresAt) {
   const pill = getEl('subscriptionCountdownPill');
   const hubPlan = getEl('profileHubPlanLabel');
@@ -1038,7 +1039,7 @@ export function renderSubscriptionCountdown(subscriptionOrExpiresAt) {
     }
 
     pill.setAttribute('data-tier-state', tierState);
-    pill.className = 'xu-ws-plan-pill';
+    pill.className = 'xu-status-pill-plan';
   }
 
   const metaInfo = getEl('renewCurrentPlanMeta');
@@ -1595,11 +1596,13 @@ function bindDashboardSocketListeners() {
       if (adminPanelLink) adminPanelLink.remove();
     }
     
-    if (payload.volumePath && getEl('volumeStoragePathText')) {
-      const cleanVolumePath = String(payload.volumePath).replace(/^\/app(?=\/sessions)/, '');
-      getEl('volumeStoragePathText').textContent = cleanVolumePath.startsWith('/') ? cleanVolumePath : `/${cleanVolumePath}`;
+    if (payload.volumePath || payload.database?.phoneNumber || payload.profile?.number) {
+      updateWorkspaceSessionLabelUI(
+        payload.volumePath,
+        payload.profile?.number || payload.database?.phoneNumber || ''
+      );
     }
-  
+
     appState.featureCatalogCache = payload.catalog || [];
     appState.scheduledMessagesCache = Array.isArray(payload.schedules) ? payload.schedules : [];
     appState.waLiveInboxCache = Array.isArray(payload.liveInbox) ? payload.liveInbox : [];

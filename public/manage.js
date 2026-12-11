@@ -30,7 +30,7 @@ export function setPillSwitchState(elementId, isChecked) {
   switchEl.setAttribute('data-checked', val ? 'true' : 'false');
 }
 
-// memperbarui indikator status ai persona pada kartu status workspace dan form kelola
+// memperbarui indikator status ai persona pada strip status atas dan form kelola
 export function updateAiPersonaBadgesUI(isEnabled) {
   const stripBadge = getEl('aiStatusStripBadge');
   const cfgBadge = getEl('cfgAiStateBadge');
@@ -41,7 +41,7 @@ export function updateAiPersonaBadgesUI(isEnabled) {
   if (stripBadge) {
     stripBadge.textContent = activeFlag ? 'AI: ON' : 'AI: OFF';
     stripBadge.setAttribute('data-enabled', activeFlag ? 'true' : 'false');
-    stripBadge.className = 'xu-ws-ai-badge';
+    stripBadge.className = 'xu-status-ai-pill';
   }
   if (cfgBadge) {
     cfgBadge.textContent = activeFlag ? 'ON' : 'OFF';
@@ -49,6 +49,24 @@ export function updateAiPersonaBadgesUI(isEnabled) {
       ? 'px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/35 font-mono-code text-[10px] text-violet-300 font-bold'
       : 'px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 font-mono-code text-[10px] text-slate-400';
   }
+}
+
+// mengekstrak id atau nomor sesi bersih tanpa prefix direktori /sessions/
+export function formatWorkspaceSessionLabel(volumePath, fallbackPhone = '') {
+  const cleanPath = String(volumePath || '').trim().replace(/[\\/]+$/, '');
+  const segments = cleanPath.split(/[\\/]/).filter(Boolean);
+  const lastSegment = segments.length > 0 ? segments[segments.length - 1] : '';
+  const resolvedId = (lastSegment && lastSegment.toLowerCase() !== 'sessions')
+    ? lastSegment
+    : String(fallbackPhone || '').replace(/\D/g, '');
+  return resolvedId ? `Session: ${resolvedId}` : 'Session: -';
+}
+
+// memperbarui teks indikator sesi pada baris paling atas dashboard
+export function updateWorkspaceSessionLabelUI(volumePath, fallbackPhone = '') {
+  const pathEl = getEl('volumeStoragePathText');
+  if (!pathEl) return;
+  pathEl.textContent = formatWorkspaceSessionLabel(volumePath, fallbackPhone);
 }
 
 // menyusun referensi template kode dan daftar variabel context sesuai tipe bot pilihan

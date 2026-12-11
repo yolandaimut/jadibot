@@ -2332,6 +2332,244 @@
       }
     }
   </style>
+  <style id="xuWorkspaceStatusStyles">
+    /* area status horizontal ringkas menyatu dengan latar halaman di bawah header */
+    .xu-status-strip {
+      margin: 0 -0.75rem;
+      padding: 0.75rem 0.95rem 0.85rem;
+      border-bottom: 1px solid var(--border-subtle);
+      background-color: transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    @media (min-width: 640px) {
+      .xu-status-strip {
+        margin: 0;
+        padding: 0.8rem 0.15rem 0.9rem;
+      }
+    }
+
+    /* baris pertama: indikator titik + nomor sesi di kiri, badge ai rata kanan */
+    .xu-status-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .xu-status-session {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .xu-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background-color: #10b981;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+      flex: none;
+    }
+
+    .xu-status-session-text {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .xu-status-ai-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 24px;
+      padding: 0 0.6rem;
+      border-radius: 9999px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.66rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      flex: none;
+    }
+
+    .xu-status-ai-pill[data-enabled="true"] {
+      background-color: rgba(139, 92, 246, 0.14);
+      border-color: rgba(139, 92, 246, 0.36);
+      color: #c4b5fd;
+    }
+
+    :root[data-theme="light"] .xu-status-ai-pill[data-enabled="true"] {
+      background-color: #ede9fe;
+      border-color: rgba(124, 58, 237, 0.32);
+      color: #5b21b6;
+    }
+
+    /* baris bawah: pill paket 1 baris utuh diikuti grup sejajar perpanjang dan vault */
+    .xu-status-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .xu-status-actions-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .xu-status-pill-plan {
+      display: inline-flex;
+      align-items: center;
+      height: 30px;
+      padding: 0 0.8rem;
+      border-radius: 9999px;
+      background-color: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #6ee7b7;
+      white-space: nowrap;
+      box-sizing: border-box;
+    }
+
+    .xu-status-pill-plan[data-tier-state="warn"] {
+      background-color: rgba(245, 158, 11, 0.13);
+      border-color: rgba(245, 158, 11, 0.3);
+      color: #fcd34d;
+    }
+
+    .xu-status-pill-plan[data-tier-state="expired"] {
+      background-color: rgba(244, 63, 94, 0.13);
+      border-color: rgba(244, 63, 94, 0.32);
+      color: #fda4af;
+    }
+
+    .xu-status-pill-plan[data-tier-state="reseller"] {
+      background-color: rgba(14, 165, 233, 0.13);
+      border-color: rgba(14, 165, 233, 0.3);
+      color: #7dd3fc;
+    }
+
+    :root[data-theme="light"] .xu-status-pill-plan {
+      background-color: #d1fae5;
+      border-color: rgba(5, 150, 105, 0.34);
+      color: #065f46;
+    }
+
+    :root[data-theme="light"] .xu-status-pill-plan[data-tier-state="warn"] {
+      background-color: #fef3c7;
+      border-color: rgba(217, 119, 6, 0.34);
+      color: #92400e;
+    }
+
+    :root[data-theme="light"] .xu-status-pill-plan[data-tier-state="expired"] {
+      background-color: #ffe4e6;
+      border-color: rgba(225, 29, 72, 0.32);
+      color: #be123c;
+    }
+
+    :root[data-theme="light"] .xu-status-pill-plan[data-tier-state="reseller"] {
+      background-color: #e0f2fe;
+      border-color: rgba(2, 132, 199, 0.32);
+      color: #075985;
+    }
+
+    /* tombol perpanjang setinggi tepat 30px sejajar dengan pill vault */
+    .xu-status-btn-renew {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 30px;
+      padding: 0 0.9rem;
+      border-radius: 9999px;
+      border: 1px solid transparent;
+      background-color: var(--accent-main);
+      color: var(--accent-ink);
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1;
+      white-space: nowrap;
+      box-sizing: border-box;
+      transition: background-color 0.16s ease, transform 0.14s ease;
+    }
+
+    .xu-status-btn-renew:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .xu-status-btn-renew:active {
+      transform: scale(0.95);
+    }
+
+    /* pill vault dan tombol sync menyatu setinggi tepat 30px sejajar tombol perpanjang */
+    .xu-status-pill-vault {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      height: 30px;
+      padding: 0 4px 0 0.72rem;
+      border-radius: 9999px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.69rem;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      box-sizing: border-box;
+    }
+
+    .xu-status-pill-vault.hidden {
+      display: none !important;
+    }
+
+    .xu-status-btn-sync {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 22px;
+      padding: 0 0.55rem;
+      border-radius: 9999px;
+      background-color: var(--bg-hover);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-primary);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.63rem;
+      font-weight: 700;
+      line-height: 1;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+    }
+
+    .xu-status-btn-sync:hover:not(:disabled) {
+      border-color: var(--border-strong);
+    }
+
+    .xu-status-btn-sync:active:not(:disabled) {
+      transform: scale(0.94);
+    }
+
+    .xu-status-btn-sync:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
 </head>
 
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
@@ -2565,28 +2803,27 @@
 
       <!-- wadah eksklusif info sesi, onboarding, dan 4 kartu metrik khusus tab dashboard -->
       <div id="dashboardExclusiveOverview" class="space-y-3.5 sm:space-y-4">
-        <!-- kartu status workspace ringkas berisi path sesi, status ai, paket aktif, dan vault -->
-        <div id="workspaceStatusCard" class="xu-ws-status-card">
-          <div class="xu-ws-top-row">
-            <div class="xu-ws-session-wrap">
-              <span id="sessionMonitorLiveDot" class="xu-ws-status-dot" aria-hidden="true"></span>
-              <span id="volumeStoragePathText" class="xu-ws-session-path">/sessions/qr_user</span>
+        <!-- strip status atas ringkas menyatu dengan latar halaman -->
+        <div id="workspaceStatusCard" class="xu-status-strip">
+          <div class="xu-status-top">
+            <div class="xu-status-session">
+              <span id="sessionMonitorLiveDot" class="xu-status-dot" aria-hidden="true"></span>
+              <span id="volumeStoragePathText" class="xu-status-session-text">Session: -</span>
             </div>
-            <span id="aiStatusStripBadge" data-enabled="false" class="xu-ws-ai-badge">AI: OFF</span>
+            <span id="aiStatusStripBadge" data-enabled="false" class="xu-status-ai-pill">AI: OFF</span>
           </div>
 
-          <div class="xu-ws-bottom-row">
-            <div class="xu-ws-plan-col">
-              <span id="subscriptionCountdownPill" data-tier-state="active" class="xu-ws-plan-pill">Active Plan • 1 Slot • -</span>
-              <button type="button" onclick="openRenewModal()" class="xu-ws-btn-primary">Perpanjang</button>
-            </div>
+          <div class="xu-status-pills">
+            <span id="subscriptionCountdownPill" data-tier-state="active" class="xu-status-pill-plan">Active Plan • 1 Slot • -</span>
 
-            <div id="adminVaultStatusWrap" class="xu-ws-vault-col hidden">
-              <div class="xu-ws-vault-meta">
+            <div class="xu-status-actions-group">
+              <button type="button" onclick="openRenewModal()" class="xu-status-btn-renew">Perpanjang</button>
+
+              <div id="adminVaultStatusWrap" class="xu-status-pill-vault hidden">
                 <span id="adminVaultStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true"></span>
-                <span id="adminVaultStatusLabel">Vault • Ready</span>
+                <span id="adminVaultStatusLabel">Vault: Ready</span>
+                <button id="adminVaultSyncNowBtn" type="button" onclick="triggerAdminVaultSyncNow()" title="Force Sync Vault Now" class="xu-status-btn-sync">Sync</button>
               </div>
-              <button id="adminVaultSyncNowBtn" type="button" onclick="triggerAdminVaultSyncNow()" title="Force Sync Vault Now" class="xu-ws-btn-sync">Sync</button>
             </div>
           </div>
 
