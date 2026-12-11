@@ -1,4 +1,4 @@
-// modul frontend statistik gateway global real-time dengan animasi count-up mulus, text glow, dan border glow
+// modul frontend statistik gateway global real-time dengan animasi count-up dan kilau garis per kotak aktif
 const GATEWAY_STATS_ENDPOINT = '/api/gateway/stats';
 const COUNT_ANIMATION_DURATION_MS = 680;
 
@@ -9,8 +9,7 @@ const widgetState = {
   lastPayload: null,
   currentValues: new Map(),
   activeFrames: new Map(),
-  glowTimers: new Map(),
-  cardGlowTimer: null
+  glowTimers: new Map()
 };
 
 // memformat angka bulat ke format pemisah ribuan titik indonesia
@@ -24,43 +23,31 @@ function easeOutQuart(progress) {
   return 1 - Math.pow(1 - progress, 4);
 }
 
-// memicu efek pendar cahaya text-shadow murni tanpa kotak pembungkus pada angka berubah
-function triggerNumberTextGlow(elementId, targetEl) {
+// memicu efek pendar cahaya angka dan garis bingkai hanya pada kotak statistik yang berubah
+function triggerCellAndNumberGlow(elementId, targetEl) {
   if (!targetEl) return;
 
+  const cellEl = targetEl.closest('.xu-gw-hero-box, .xu-gw-stat-cell');
   const prevTimer = widgetState.glowTimers.get(elementId);
   if (prevTimer) clearTimeout(prevTimer);
 
   targetEl.classList.remove('xu-gw-glow-active');
+  if (cellEl) cellEl.classList.remove('xu-gw-cell-glow-active');
   void targetEl.offsetWidth;
+
   targetEl.classList.add('xu-gw-glow-active');
+  if (cellEl) cellEl.classList.add('xu-gw-cell-glow-active');
 
   const cleanupTimer = setTimeout(() => {
     targetEl.classList.remove('xu-gw-glow-active');
+    if (cellEl) cellEl.classList.remove('xu-gw-cell-glow-active');
     widgetState.glowTimers.delete(elementId);
-  }, 1150);
+  }, 1180);
 
   widgetState.glowTimers.set(elementId, cleanupTimer);
 }
 
-// memicu efek cahaya menyala halus pada bingkai kartu utama selaras dengan lonjakan angka
-function triggerCardBorderGlow() {
-  const cardEl = document.getElementById('gwStatBentoCard');
-  if (!cardEl) return;
-
-  if (widgetState.cardGlowTimer) clearTimeout(widgetState.cardGlowTimer);
-
-  cardEl.classList.remove('xu-gw-card-glow-active');
-  void cardEl.offsetWidth;
-  cardEl.classList.add('xu-gw-card-glow-active');
-
-  widgetState.cardGlowTimer = setTimeout(() => {
-    cardEl.classList.remove('xu-gw-card-glow-active');
-    widgetState.cardGlowTimer = null;
-  }, 1200);
-}
-
-// menggerakkan angka naik atau turun secara halus dengan format ribuan titik tanpa kliping kotak
+// menggerakkan angka naik atau turun secara halus dan menyalakan bingkai kotak aktif saja
 export function animateGatewayCounter(elementId, nextRawValue, { suffix = '' } = {}) {
   const containerEl = document.getElementById(elementId);
   if (!containerEl) return false;
@@ -92,7 +79,6 @@ export function animateGatewayCounter(elementId, nextRawValue, { suffix = '' } =
     return true;
   }
 
-  // tentukan nilai awal transisi agar animasi saat initial load tetap terasa halus dan natural
   const startValue = hasPrev
     ? prevValue
     : Math.max(0, nextValue - Math.min(35, Math.max(1, Math.round(nextValue * 0.04))));
@@ -106,7 +92,7 @@ export function animateGatewayCounter(elementId, nextRawValue, { suffix = '' } =
     return false;
   }
 
-  triggerNumberTextGlow(elementId, containerEl);
+  triggerCellAndNumberGlow(elementId, containerEl);
 
   const startedAt = performance.now();
   const delta = nextValue - startValue;
@@ -138,19 +124,15 @@ export function animateGatewayCounter(elementId, nextRawValue, { suffix = '' } =
   return true;
 }
 
-// menerapkan payload statistik gateway global ke seluruh angka dan memicu border glow kartu bila ada perubahan
+// menerapkan payload statistik gateway global ke masing-masing kotak secara independen
 export function applyGlobalGatewayStatsPayload(payload) {
   if (!payload || typeof payload !== 'object') return;
   widgetState.lastPayload = payload;
 
-  const changedReceived = animateGatewayCounter('gwStatMessagesReceived', payload.totalMessagesReceived);
-  const changedSent = animateGatewayCounter('gwStatMessagesSent', payload.totalMessagesSent);
-  const changedUsers = animateGatewayCounter('gwStatTotalUsers', payload.totalUsers);
-  const changedFeatures = animateGatewayCounter('gwStatTotalFeatures', payload.totalFeatures, { suffix: '+' });
-
-  if (changedReceived || changedSent || changedUsers || changedFeatures) {
-    triggerCardBorderGlow();
-  }
+  animateGatewayCounter('gwStatMessagesReceived', payload.totalMessagesReceived);
+  animateGatewayCounter('gwStatMessagesSent', payload.totalMessagesSent);
+  animateGatewayCounter('gwStatTotalUsers', payload.totalUsers);
+  animateGatewayCounter('gwStatTotalFeatures', payload.totalFeatures, { suffix: '+' });
 }
 
 // mengambil data awal atau polling statistik gateway global dari endpoint http
@@ -214,7 +196,7 @@ export function initGlobalGatewayStatsWidget({ socket = null, pollIntervalMs = 5
   });
 }
 
-// jalankan otomatis pada halaman standalone (seperti login.html) bila belum diinisialisasi modul lain
+// jalankan otomatis pada halaman standalone bila belum diinisialisasi modul lain
 if (typeof document !== 'undefined') {
   const autoBootStandalone = () => {
     const sectionEl = document.getElementById('globalGatewayStatsSection');

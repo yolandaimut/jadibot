@@ -2316,71 +2316,70 @@
   </style>
   <style id="xuWizardTitleShimmerFix">
     @keyframes xuWizardTextShimmerSweep {
-      0% { background-position: 180% 50%; }
-      100% { background-position: -80% 50%; }
+      0% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
     }
+
+    /* efek kilau cahaya putih menyapu huruf terus-menerus setiap 2.6 detik pada judul wizard */
+    #createBotWizardModal .xu-wizard-shimmer-title,
     .xu-wizard-shimmer-title {
       display: inline-block;
+      background-color: transparent !important;
       background-image: linear-gradient(
         110deg,
-        rgba(255, 255, 255, 0.52) 28%,
+        rgba(255, 255, 255, 0.48) 0%,
+        rgba(255, 255, 255, 0.48) 40%,
         #ffffff 50%,
-        rgba(255, 255, 255, 0.52) 72%
+        rgba(255, 255, 255, 0.48) 60%,
+        rgba(255, 255, 255, 0.48) 100%
       ) !important;
-      background-size: 220% 100% !important;
+      background-size: 260% 100% !important;
+      background-repeat: no-repeat !important;
       -webkit-background-clip: text !important;
       background-clip: text !important;
       -webkit-text-fill-color: transparent !important;
       color: transparent !important;
-      animation: xuWizardTextShimmerSweep 2.4s linear infinite !important;
+      will-change: background-position;
+      animation: xuWizardTextShimmerSweep 2.6s linear infinite !important;
     }
   </style>
+
   <style id="xuGatewayExactGlowStyles">
-    @keyframes xuGwNumberGlowPulse {
-      0% {
-        text-shadow: 0 0 0 rgba(255, 255, 255, 0);
-        transform: scale(1);
-      }
-      35% {
-        text-shadow: 0 0 18px rgba(255, 255, 255, 0.85), 0 0 32px rgba(255, 255, 255, 0.42);
-        transform: scale(1.03);
-      }
-      100% {
-        text-shadow: 0 0 0 rgba(255, 255, 255, 0);
-        transform: scale(1);
-      }
+    @keyframes xuGwCellBorderPulse {
+      0% { opacity: 0; }
+      24% { opacity: 1; }
+      100% { opacity: 0; }
     }
 
-    @keyframes xuGwNumberGlowPulseLight {
-      0% {
-        text-shadow: 0 0 0 rgba(9, 9, 11, 0);
-        transform: scale(1);
+    @keyframes xuGwHeroTextGlow {
+      0% { text-shadow: 0 0 0 rgba(255, 255, 255, 0); }
+      28% {
+        text-shadow:
+          0 0 14px rgba(255, 255, 255, 0.78),
+          0 0 30px rgba(255, 255, 255, 0.4),
+          0 0 48px rgba(255, 255, 255, 0.18);
       }
-      35% {
-        text-shadow: 0 0 14px rgba(9, 9, 11, 0.28), 0 0 24px rgba(9, 9, 11, 0.14);
-        transform: scale(1.03);
-      }
-      100% {
-        text-shadow: 0 0 0 rgba(9, 9, 11, 0);
-        transform: scale(1);
-      }
+      100% { text-shadow: 0 0 0 rgba(255, 255, 255, 0); }
     }
 
-    @keyframes xuGwCardBorderAmbient {
-      0%, 100% {
-        border-color: rgba(255, 255, 255, 0.09);
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.13),
-          0 0 22px -12px rgba(255, 255, 255, 0.08),
-          0 14px 36px -18px rgba(0, 0, 0, 0.85);
+    @keyframes xuGwSubTextGlow {
+      0% { text-shadow: 0 0 0 rgba(255, 255, 255, 0); }
+      28% {
+        text-shadow:
+          0 0 10px rgba(255, 255, 255, 0.7),
+          0 0 22px rgba(255, 255, 255, 0.32);
       }
-      50% {
-        border-color: rgba(255, 255, 255, 0.16);
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.22),
-          0 0 26px -10px rgba(255, 255, 255, 0.14),
-          0 14px 36px -18px rgba(0, 0, 0, 0.85);
+      100% { text-shadow: 0 0 0 rgba(255, 255, 255, 0); }
+    }
+
+    @keyframes xuGwTextGlowLight {
+      0% { text-shadow: 0 0 0 rgba(9, 9, 11, 0); }
+      28% {
+        text-shadow:
+          0 0 12px rgba(9, 9, 11, 0.28),
+          0 0 24px rgba(9, 9, 11, 0.12);
       }
+      100% { text-shadow: 0 0 0 rgba(9, 9, 11, 0); }
     }
 
     @keyframes xuGwLiveDotMonochrome {
@@ -2396,21 +2395,67 @@
       }
     }
 
-    /* matikan garis shimmer sweep lama di dalam kotak statistik gateway */
+    /* matikan kilau bingkai luar kartu agar cahaya tidak membungkus seluruh kartu dan footer */
+    #gwStatBentoCard {
+      position: relative;
+      overflow: hidden;
+      border-radius: 22px;
+      border: 1px solid var(--border-subtle) !important;
+      box-shadow: var(--card-shadow) !important;
+      animation: none !important;
+    }
+
+    #gwStatBentoCard::before,
+    #gwStatBentoCard::after,
     #globalGatewayStatsSection .xu-gw-hero-box::after,
     #globalGatewayStatsSection .xu-gw-stat-cell::after {
       content: none !important;
-      animation: none !important;
       display: none !important;
+      animation: none !important;
     }
 
+    /* lapisan garis kilau individual khusus pada kotak statistik yang angkanya sedang berubah */
     #globalGatewayStatsSection .xu-gw-hero-box,
     #globalGatewayStatsSection .xu-gw-stat-cell {
+      position: relative;
       background-color: transparent !important;
       box-shadow: none !important;
     }
 
-    /* pendar cahaya text-shadow murni pada keempat angka statistik gateway */
+    #globalGatewayStatsSection .xu-gw-hero-box::before,
+    #globalGatewayStatsSection .xu-gw-stat-cell::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0;
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      background: radial-gradient(
+        ellipse 85% 65% at 50% 0%,
+        rgba(255, 255, 255, 0.085) 0%,
+        transparent 72%
+      );
+      box-shadow:
+        inset 0 0 18px rgba(255, 255, 255, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      will-change: opacity;
+    }
+
+    #globalGatewayStatsSection .xu-gw-hero-box::before {
+      border-radius: 21px 21px 0 0;
+    }
+
+    #globalGatewayStatsSection .xu-gw-stat-cell::before {
+      border-radius: 0;
+    }
+
+    #globalGatewayStatsSection .xu-gw-hero-box.xu-gw-cell-glow-active::before,
+    #globalGatewayStatsSection .xu-gw-stat-cell.xu-gw-cell-glow-active::before {
+      animation: xuGwCellBorderPulse 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    }
+
+    /* pendar cahaya text-shadow murni pada angka statistik yang sedang berubah */
     #gwStatMessagesReceived,
     #gwStatMessagesSent,
     #gwStatTotalUsers,
@@ -2420,122 +2465,41 @@
       border: 0;
       box-shadow: none;
       overflow: visible;
-      transition: text-shadow 300ms ease, transform 300ms ease;
     }
 
-    #globalGatewayStatsSection .xu-gw-glow-active {
-      animation: xuGwNumberGlowPulse 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    #gwStatMessagesReceived.xu-gw-glow-active {
+      animation: xuGwHeroTextGlow 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
     }
 
-    :root[data-theme="light"] #globalGatewayStatsSection .xu-gw-glow-active {
-      animation: xuGwNumberGlowPulseLight 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    #gwStatMessagesSent.xu-gw-glow-active,
+    #gwStatTotalUsers.xu-gw-glow-active,
+    #gwStatTotalFeatures.xu-gw-glow-active {
+      animation: xuGwSubTextGlow 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
     }
 
-    /* bingkai kartu bento statistik gateway dengan kilau halus di tepi atas tanpa shimmer sweep */
-    #gwStatBentoCard {
-      position: relative;
-      overflow: hidden;
-      border-radius: 22px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.14),
-        0 0 24px -10px rgba(255, 255, 255, 0.1),
-        0 14px 36px -18px rgba(0, 0, 0, 0.85);
-      transition: border-color 450ms ease, box-shadow 450ms ease;
-      animation: xuGwCardBorderAmbient 4.8s ease-in-out infinite;
-    }
-
-    #gwStatBentoCard::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 8%;
-      right: 8%;
-      height: 1px;
-      pointer-events: none;
-      z-index: 3;
-      background: linear-gradient(
-        90deg,
-        transparent 0%,
-        rgba(255, 255, 255, 0.22) 25%,
-        rgba(255, 255, 255, 0.58) 50%,
-        rgba(255, 255, 255, 0.22) 75%,
-        transparent 100%
-      );
-      opacity: 0.72;
-      transition: opacity 420ms ease;
-    }
-
-    #gwStatBentoCard::after {
-      content: '';
-      position: absolute;
-      top: -48px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 78%;
-      height: 96px;
-      pointer-events: none;
-      z-index: 0;
-      background: radial-gradient(
-        ellipse at center,
-        rgba(255, 255, 255, 0.095) 0%,
-        rgba(255, 255, 255, 0.03) 45%,
-        transparent 72%
-      );
-      opacity: 0.65;
-      transition: opacity 420ms ease;
-    }
-
-    #gwStatBentoCard.xu-gw-card-glow-active {
-      animation: none !important;
-      border-color: rgba(255, 255, 255, 0.32) !important;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.38),
-        0 0 26px rgba(255, 255, 255, 0.09),
-        inset 0 0 18px rgba(255, 255, 255, 0.04) !important;
-    }
-
-    #gwStatBentoCard.xu-gw-card-glow-active::before,
-    #gwStatBentoCard.xu-gw-card-glow-active::after {
-      opacity: 1;
-    }
-
-    /* indikator titik live putih lembut selaras video referensi */
+    /* indikator titik live monokrom di baris footer */
     #gwStatLiveDot {
       background-color: var(--accent-main) !important;
       animation: xuGwLiveDotMonochrome 2.1s ease-in-out infinite !important;
     }
 
-    :root[data-theme="light"] #gwStatBentoCard {
-      border-color: rgba(9, 9, 11, 0.12);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.9),
-        0 10px 28px -14px rgba(9, 9, 11, 0.12);
-      animation: none;
-    }
-
-    :root[data-theme="light"] #gwStatBentoCard::before {
-      background: linear-gradient(
-        90deg,
-        transparent 0%,
-        rgba(9, 9, 11, 0.12) 25%,
-        rgba(9, 9, 11, 0.28) 50%,
-        rgba(9, 9, 11, 0.12) 75%,
-        transparent 100%
-      );
-    }
-
-    :root[data-theme="light"] #gwStatBentoCard::after {
+    /* penyesuaian warna kilau kotak aktif pada tema terang */
+    :root[data-theme="light"] #globalGatewayStatsSection .xu-gw-hero-box::before,
+    :root[data-theme="light"] #globalGatewayStatsSection .xu-gw-stat-cell::before {
+      border-color: rgba(9, 9, 11, 0.34);
       background: radial-gradient(
-        ellipse at center,
-        rgba(9, 9, 11, 0.045) 0%,
+        ellipse 85% 65% at 50% 0%,
+        rgba(9, 9, 11, 0.05) 0%,
         transparent 72%
       );
+      box-shadow: inset 0 0 14px rgba(9, 9, 11, 0.06);
     }
 
-    :root[data-theme="light"] #gwStatBentoCard.xu-gw-card-glow-active {
-      border-color: rgba(9, 9, 11, 0.3) !important;
-      box-shadow: 0 12px 32px -12px rgba(9, 9, 11, 0.22) !important;
+    :root[data-theme="light"] #gwStatMessagesReceived.xu-gw-glow-active,
+    :root[data-theme="light"] #gwStatMessagesSent.xu-gw-glow-active,
+    :root[data-theme="light"] #gwStatTotalUsers.xu-gw-glow-active,
+    :root[data-theme="light"] #gwStatTotalFeatures.xu-gw-glow-active {
+      animation: xuGwTextGlowLight 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
     }
   </style>
 </head>
