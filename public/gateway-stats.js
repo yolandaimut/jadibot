@@ -1,14 +1,15 @@
-// modul frontend statistik gateway global real-time dengan animasi gulir digit (odometer rolling)
+// modul frontend statistik gateway global real-time dengan animasi gulir digit dan glow pulse
 const GATEWAY_STATS_ENDPOINT = '/api/gateway/stats';
 const ROLL_DIGIT_HEIGHT_EM = 1.15;
 
 const widgetState = {
   isInitialized: false,
-  clockTimer: null,
   pollTimer: null,
   boundSocket: null,
   lastPayload: null,
-  renderedValues: new Map()
+  renderedValues: new Map(),
+  numericValues: new Map(),
+  glowTimers: new Map()
 };
 
 // memformat angka bulat ke format pemisah ribuan titik indonesia
@@ -45,7 +46,33 @@ function createStaticCharElement(charText) {
   return charEl;
 }
 
-// menggerakkan digit yang berubah secara halus dengan transisi gulir vertikal
+// memicu efek cahaya glow menyala dan kilau shimmer pada angka dan kotak induknya
+function triggerCounterGlowEffect(elementId, counterEl) {
+  if (!counterEl) return;
+  const parentBox = counterEl.closest('.xu-gw-hero-box, .xu-gw-stat-cell');
+
+  const prevTimer = widgetState.glowTimers.get(elementId);
+  if (prevTimer) clearTimeout(prevTimer);
+
+  counterEl.classList.remove('xu-gw-glow-burst');
+  if (parentBox) parentBox.classList.remove('xu-gw-cell-shimmer');
+
+  // paksa reflow singkat agar animasi selalu berulang penuh saat angka naik berturut-turut
+  void counterEl.offsetWidth;
+
+  counterEl.classList.add('xu-gw-glow-burst');
+  if (parentBox) parentBox.classList.add('xu-gw-cell-shimmer');
+
+  const cleanupTimer = setTimeout(() => {
+    counterEl.classList.remove('xu-gw-glow-burst');
+    if (parentBox) parentBox.classList.remove('xu-gw-cell-shimmer');
+    widgetState.glowTimers.delete(elementId);
+  }, 980);
+
+  widgetState.glowTimers.set(elementId, cleanupTimer);
+}
+
+// menggerakkan digit yang berubah secara halus dengan transisi gulir vertikal dan glow pulse
 export function animateGatewayCounter(elementId, nextRawValue, { suffix = '' } = {}) {
   const containerEl = document.getElementById(elementId);
   if (!containerEl) return;
@@ -53,6 +80,8 @@ export function animateGatewayCounter(elementId, nextRawValue, { suffix = '' } =
   const nextValue = Math.max(0, Math.round(Number(nextRawValue) || 0));
   const formattedText = formatIdNumber(nextValue, suffix);
   const prevFormatted = widgetState.renderedValues.get(elementId);
+  const prevNumeric = widgetState.numericValues.get(elementId);
+  const hasNumericChanged = prevNumeric === undefined ? nextValue > 0 : nextValue !== prevNumeric;
 
   containerEl.setAttribute('aria-label', formattedText);
 
@@ -64,6 +93,7 @@ export function animateGatewayCounter(elementId, nextRawValue, { suffix = '' } =
   if (prefersReducedMotion) {
     containerEl.textContent = formattedText;
     widgetState.renderedValues.set(elementId, formattedText);
+    widgetState.numericValues.set(elementId, nextValue);
     return;
   }
 
@@ -92,6 +122,8 @@ export function animateGatewayCounter(elementId, nextRawValue, { suffix = '' } =
       trackEl.style.transform = `translate3d(0, -${digitNum * ROLL_DIGIT_HEIGHT_EM}em, 0)`;
     });
     widgetState.renderedValues.set(elementId, formattedText);
+    widgetState.numericValues.set(elementId, nextValue);
+    if (hasNumericChanged) triggerCounterGlowEffect(elementId, containerEl);
     return;
   }
 
@@ -115,6 +147,7 @@ export function animateGatewayCounter(elementId, nextRawValue, { suffix = '' } =
   containerEl.appendChild(fragment);
   containerEl.dataset.rollerReady = '1';
   widgetState.renderedValues.set(elementId, formattedText);
+  widgetState.numericValues.set(elementId, nextValue);
 
   if (!prevFormatted && pendingTargets.length > 0) {
     requestAnimationFrame(() => {
@@ -124,8 +157,11 @@ export function animateGatewayCounter(elementId, nextRawValue, { suffix = '' } =
             trackEl.style.transform = `translate3d(0, -${targetDigit * ROLL_DIGIT_HEIGHT_EM}em, 0)`;
           }
         });
+        if (hasNumericChanged) triggerCounterGlowEffect(elementId, containerEl);
       });
     });
+  } else if (hasNumericChanged) {
+    triggerCounterGlowEffect(elementId, containerEl);
   }
 }
 
@@ -138,35 +174,6 @@ export function applyGlobalGatewayStatsPayload(payload) {
   animateGatewayCounter('gwStatMessagesSent', payload.totalMessagesSent);
   animateGatewayCounter('gwStatTotalUsers', payload.totalUsers);
   animateGatewayCounter('gwStatTotalFeatures', payload.totalFeatures, { suffix: '+' });
-
-  const dotEl = document.getElementById('gwStatLiveDot');
-  if (dotEl) {
-    dotEl.classList.remove('opacity-40');
-    dotEl.classList.add('opacity-100');
-  }
-}
-
-// memperbarui jam digital real-time zona asia/jakarta pada pil atas kartu
-function updateGatewayLiveClockNow() {
-  const clockEl = document.getElementById('gwStatLiveClock');
-  if (!clockEl) return;
-
-  try {
-    const formattedTime = new Intl.DateTimeFormat('id-ID', {
-      timeZone: 'Asia/Jakarta',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false
-    }).format(new Date()).replaceAll('.', ':');
-    clockEl.textContent = formattedTime;
-  } catch {
-    const now = new Date();
-    const h = String(now.getHours()).padStart(2, '0');
-    const m = String(now.getMinutes()).padStart(2, '0');
-    const s = String(now.getSeconds()).padStart(2, '0');
-    clockEl.textContent = `${h}:${m}:${s}`;
-  }
 }
 
 // mengambil data awal atau polling statistik gateway global dari endpoint http
@@ -194,11 +201,6 @@ export function initGlobalGatewayStatsWidget({ socket = null, pollIntervalMs = 5
   const sectionEl = document.getElementById('globalGatewayStatsSection');
   if (!sectionEl) return;
 
-  if (!widgetState.clockTimer) {
-    updateGatewayLiveClockNow();
-    widgetState.clockTimer = setInterval(updateGatewayLiveClockNow, 1000);
-  }
-
   if (socket && widgetState.boundSocket !== socket) {
     widgetState.boundSocket = socket;
     socket.on('gateway:stats:update', (statsPayload) => {
@@ -217,7 +219,6 @@ export function initGlobalGatewayStatsWidget({ socket = null, pollIntervalMs = 5
 
   fetchGlobalGatewayStatsOnce();
 
-  // aktifkan polling ringan bila halaman tidak memakai koneksi socket.io (misal login/landing)
   if (!socket) {
     widgetState.pollTimer = setInterval(() => {
       if (document.visibilityState === 'visible') {
