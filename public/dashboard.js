@@ -410,17 +410,18 @@ export function triggerManualSessionSync() {
   const sock = getSocketClient();
   sock?.emit('session:sync');
   if (appState.isCurrentUserAdmin) sock?.emit('admin:sessions:list');
-  showCyberToast('Sinkronisasi', 'Memuat ulang status sesi dan statistik...', 'info');
+  showCyberToast('Sinkronisasi', 'Reload session state and statistics...', 'info');
 }
 
-// berpindah antar tab workspace pada halaman dashboard
+// berpindah antar tab workspace serta menyembunyikan seluruh seksi eksklusif beranda di tab selain home
 export function switchWorkspaceTab(targetTab) {
   if (targetTab === 'developer' && !appState.isCurrentUserAdmin) {
-    showTopToast('Tab IDE khusus admin platform', true);
+    showTopToast('Tab IDE khusus platform admin', true);
     return;
   }
 
   appState.activeWorkspaceTab = targetTab;
+  const isDashboardTab = targetTab === 'dashboard';
 
   const views = {
     dashboard: getEl('workspaceDashboardView'),
@@ -444,6 +445,12 @@ export function switchWorkspaceTab(targetTab) {
     sectionEl.classList.toggle('grid', key === targetTab);
   }
 
+  // pastikan wadah 4 seksi showcase & faq 100% hanya tampil di tab home
+  const exclusiveOverview = getEl('dashboardExclusiveOverview');
+  if (exclusiveOverview) {
+    exclusiveOverview.classList.toggle('hidden', !isDashboardTab);
+  }
+
   for (const [key, btnEl] of Object.entries(buttons)) {
     if (!btnEl) continue;
     const isActive = key === targetTab;
@@ -453,7 +460,7 @@ export function switchWorkspaceTab(targetTab) {
 
   window.scrollTo(0, 0);
 
-  if (targetTab === 'dashboard') {
+  if (isDashboardTab) {
     syncHomeProfileAndInstanceUI();
     renderHomeCapabilitiesShowcase();
     requestAnimationFrame(() => resizeDashboardCharts());
@@ -950,7 +957,7 @@ export async function submitVerifyPasswordOtp() {
   }
 }
 
-// memperbarui status koneksi ui, menyatukan profil bot di instans bot, dan memuat statistik sesi saat online
+// memperbarui status koneksi ui, avatar & nama bot di instans bot, serta blok statistik & grafik sesi saat online
 export function updateConnectionUIState(statusState, profileObject, isAutoReconnect = false, disconnectReason = '') {
   const badge = getEl('connectionStatusBadge');
   if (!badge) return;
@@ -963,7 +970,7 @@ export function updateConnectionUIState(statusState, profileObject, isAutoReconn
 
   const icon = getEl('connectionStatusIcon');
   const text = getEl('connectionStatusText');
-  const sessionAnalyticsEl = getEl('botSessionOnlyAnalyticsSection');
+  const onlineOnlyBlocks = document.querySelectorAll('[data-bot-online-only="true"]');
 
   if (appState.currentConnectionStatus === 'CONNECTED') {
     stopAuthCountdownTimer();
@@ -992,18 +999,22 @@ export function updateConnectionUIState(statusState, profileObject, isAutoReconn
       const resolvedAvatar =
         profileObject.avatarUrl ||
         `https://ui-avatars.com/api/?name=${encodeURIComponent(profileObject.name || 'Bot')}&background=10b981&color=fff`;
-      if (getEl('botProfileName')) getEl('botProfileName').textContent = profileObject.name || 'WhatsApp Bot';
+      if (getEl('botProfileName')) {
+        getEl('botProfileName').textContent = profileObject.name || 'WhatsApp Bot';
+        getEl('botProfileName').classList.remove('hidden');
+      }
       if (getEl('botProfileNumber')) getEl('botProfileNumber').textContent = `+${profileObject.number || '-'}`;
-      if (getEl('botProfileAvatar')) getEl('botProfileAvatar').src = resolvedAvatar;
+      if (getEl('botProfileAvatar')) {
+        getEl('botProfileAvatar').src = resolvedAvatar;
+        getEl('botProfileAvatar').classList.remove('hidden');
+      }
       if (!appState.brandingAvatarBase64Payload && getEl('brandingAvatarPreviewImg')) {
         getEl('brandingAvatarPreviewImg').src = resolvedAvatar;
       }
     }
 
-    if (sessionAnalyticsEl) {
-      sessionAnalyticsEl.classList.remove('hidden');
-      requestAnimationFrame(() => resizeDashboardCharts());
-    }
+    onlineOnlyBlocks.forEach((blockEl) => blockEl.classList.remove('hidden'));
+    requestAnimationFrame(() => resizeDashboardCharts());
 
     const nowMs = Date.now();
     if (!window._xuLastAutoManagedFetchMs || nowMs - window._xuLastAutoManagedFetchMs > 20000) {
@@ -1018,7 +1029,7 @@ export function updateConnectionUIState(statusState, profileObject, isAutoReconn
     if (isAutoReconnect) {
       showConnectionPanelState('loading');
     }
-    if (sessionAnalyticsEl) sessionAnalyticsEl.classList.add('hidden');
+    onlineOnlyBlocks.forEach((blockEl) => blockEl.classList.add('hidden'));
   } else {
     window._xuActiveBotJid = '';
     stopAuthCountdownTimer();
@@ -1028,7 +1039,7 @@ export function updateConnectionUIState(statusState, profileObject, isAutoReconn
 
     const isTimeoutReason = ['MAX_RETRY_EXCEEDED', 'SESSION_EXPIRED_RELINK'].includes(String(disconnectReason || '').toUpperCase());
     showConnectionPanelState('idle', { showTimeoutAlert: isTimeoutReason });
-    if (sessionAnalyticsEl) sessionAnalyticsEl.classList.add('hidden');
+    onlineOnlyBlocks.forEach((blockEl) => blockEl.classList.add('hidden'));
   }
 
   updateBotUptimeDisplayNow();
@@ -1088,17 +1099,19 @@ export function confirmSessionLogout() {
   showTopToast('Menghapus sesi bot Anda...');
 }
 
-// memantau posisi scroll konsol terminal untuk auto-scroll cerdas
+// memantau posisi scroll konsol terminal untuk menjeda dan melanjutkan auto-scroll otomatis
 function setupTerminalScrollWatcher() {
   const terminalBox = getEl('terminalLogOutput');
   const resumeBtn = getEl('resumeAutoScrollBtn');
-  if (!terminalBox || !resumeBtn) return;
+  if (!terminalBox || !resumeBtn || terminalBox.dataset.scrollBound === '1') return;
+  terminalBox.dataset.scrollBound = '1';
 
   terminalBox.addEventListener('scroll', () => {
     const distanceFromBottom = terminalBox.scrollHeight - terminalBox.scrollTop - terminalBox.clientHeight;
-    appState.isTerminalAutoScrollEnabled = distanceFromBottom <= 24;
-    resumeBtn.classList.toggle('hidden', appState.isTerminalAutoScrollEnabled);
-  });
+    const isAtBottom = distanceFromBottom <= 20;
+    appState.isTerminalAutoScrollEnabled = isAtBottom;
+    resumeBtn.classList.toggle('hidden', isAtBottom);
+  }, { passive: true });
 }
 
 // mengaktifkan kembali auto-scroll terminal ke baris terbawah
@@ -1106,35 +1119,9 @@ export function resumeTerminalAutoScroll() {
   const terminalBox = getEl('terminalLogOutput');
   appState.isTerminalAutoScrollEnabled = true;
   getEl('resumeAutoScrollBtn')?.classList.add('hidden');
-  if (terminalBox) terminalBox.scrollTop = terminalBox.scrollHeight;
-}
-
-// mengubah filter level log yang tampil di konsol
-export function setTerminalFilter(levelFilter) {
-  appState.activeLogFilter = levelFilter;
-  updateButtonGroupState(
-    '.log-filter-btn',
-    'data-log-filter',
-    levelFilter,
-    'log-filter-btn px-2.5 py-0.5 rounded-md accent-bg font-bold',
-    'log-filter-btn px-2.5 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-400 hover:text-white'
-  );
-  renderFilteredTerminalLogs();
-}
-
-// membangun elemen satu baris log konsol
-function buildTerminalLineElement(logEntry) {
-  const cleanMessage = String(logEntry?.message ?? '').trim();
-  if (!cleanMessage) return null;
-
-  const lineElement = document.createElement('div');
-  const normalizedLevel = String(logEntry?.level || 'info').toLowerCase();
-  const colorMap = { success: 'text-emerald-400', warn: 'text-amber-300', error: 'text-rose-400', msg: 'text-cyan-400' };
-  const levelColorClass = colorMap[normalizedLevel] || 'text-slate-300';
-
-  lineElement.className = `block m-0 p-0 whitespace-pre-wrap break-all ${levelColorClass}`;
-  lineElement.innerHTML = `<span class="text-slate-500 select-none">[${escapeHtmlString(logEntry?.timestamp || '--:--:--')}]</span> ${escapeHtmlString(cleanMessage)}`;
-  return lineElement;
+  if (terminalBox) {
+    terminalBox.scrollTop = terminalBox.scrollHeight;
+  }
 }
 
 // merender ulang seluruh log konsol sesuai filter level aktif
@@ -1154,7 +1141,11 @@ function renderFilteredTerminalLogs() {
     const lineEl = buildTerminalLineElement(entry);
     if (lineEl) terminalBox.appendChild(lineEl);
   }
-  if (appState.isTerminalAutoScrollEnabled) terminalBox.scrollTop = terminalBox.scrollHeight;
+  if (appState.isTerminalAutoScrollEnabled) {
+    requestAnimationFrame(() => {
+      terminalBox.scrollTop = terminalBox.scrollHeight;
+    });
+  }
 }
 
 // menambahkan satu baris log baru ke buffer dan tampilan konsol
@@ -1174,7 +1165,11 @@ function appendTerminalLine(logEntry) {
   if (!lineElement) return;
 
   terminalBox.appendChild(lineElement);
-  if (appState.isTerminalAutoScrollEnabled) terminalBox.scrollTop = terminalBox.scrollHeight;
+  if (appState.isTerminalAutoScrollEnabled) {
+    requestAnimationFrame(() => {
+      terminalBox.scrollTop = terminalBox.scrollHeight;
+    });
+  }
 }
 
 // menyalin isi log konsol ke clipboard

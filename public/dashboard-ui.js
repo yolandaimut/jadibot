@@ -325,7 +325,7 @@ export function syncConnectionControlsUI() {
   }
 }
 
-// mengatur tampilan state kartu status koneksi serta menyembunyikannya saat online agar profil tampil menyatu di instans bot
+// mengatur state panel status koneksi dan menampilkan avatar serta nama bot di header instans bot saat online
 export function showConnectionPanelState(stateName, { showTimeoutAlert = false } = {}) {
   const isConnected = stateName === 'connected';
   const connCard = getEl('connectionStatusPanelCard');
@@ -335,20 +335,17 @@ export function showConnectionPanelState(stateName, { showTimeoutAlert = false }
   const authBox = getEl('authenticationBox');
   const pairingPanel = getEl('pairingCodeAuthPanel');
   const qrPanel = getEl('qrCodeAuthPanel');
-  const profileCard = getEl('connectedProfileCard');
   const timeoutAlert = getEl('connTimeoutAlert');
+  const botAvatarEl = getEl('botProfileAvatar');
+  const botNameEl = getEl('botProfileName');
 
-  if (connCard) {
-    connCard.classList.toggle('hidden', isConnected);
-  }
+  if (connCard) connCard.classList.toggle('hidden', isConnected);
   if (consoleCard) {
     consoleCard.classList.toggle('lg:col-span-12', isConnected);
     consoleCard.classList.toggle('lg:col-span-7', !isConnected);
   }
-  if (profileCard) {
-    profileCard.classList.toggle('hidden', !isConnected);
-    profileCard.classList.toggle('flex', isConnected);
-  }
+  if (botAvatarEl) botAvatarEl.classList.toggle('hidden', !isConnected);
+  if (botNameEl) botNameEl.classList.toggle('hidden', !isConnected);
 
   idleView?.classList.toggle('hidden', stateName !== 'idle');
   loadingView?.classList.toggle('hidden', stateName !== 'loading');

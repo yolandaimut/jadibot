@@ -1411,7 +1411,54 @@
       50% { transform: scaleY(1); }
     }
 
-    /* efek kilau dan shimmer pada kartu statistik sesi bot */
+    /* tinggi tetap terminal konsol agar selalu scroll di dalam kotak dan tidak memanjang ke bawah */
+    #terminalLogOutput {
+      height: 16rem !important;
+      max-height: 280px !important;
+      overflow-y: auto !important;
+      overscroll-behavior: contain;
+    }
+    @media (min-width: 640px) {
+      #terminalLogOutput {
+        height: 17.5rem !important;
+      }
+    }
+
+    /* saklar pil tema & layar penuh pada kartu bawah drawer */
+    .xu-drawer-pill-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 38px;
+      height: 20px;
+      padding: 2px;
+      border-radius: 9999px;
+      background-color: rgba(113, 113, 122, 0.35);
+      border: 1px solid var(--border-strong);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+      cursor: pointer;
+      flex: none;
+    }
+    .xu-drawer-pill-switch[data-checked="true"] {
+      background-color: var(--accent-main);
+      border-color: var(--accent-main);
+    }
+    .xu-drawer-pill-thumb {
+      display: block;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background-color: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      transform: translateX(0);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .xu-drawer-pill-switch[data-checked="true"] .xu-drawer-pill-thumb {
+      transform: translateX(18px);
+      background-color: var(--accent-ink);
+    }
+
+    /* efek kilau dan shimmer pada 6 kartu statistik sesi bot */
     .xu-session-metric-card {
       position: relative;
       overflow: hidden;
@@ -1441,8 +1488,13 @@
       animation: xuMetricNumPulse 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    /* efek kilau dan shimmer pada kartu statistik gateway global */
-    .xu-gw-bento-card::after {
+    /* efek kilau statistik gateway terbatas pada masing-masing kotak metrik (tidak menyentuh footer) */
+    .xu-gw-hero-box,
+    .xu-gw-stat-cell {
+      transition: box-shadow 420ms ease, background-color 320ms ease;
+    }
+    .xu-gw-hero-box::after,
+    .xu-gw-stat-cell::after {
       content: "";
       position: absolute;
       inset: 0;
@@ -1450,14 +1502,16 @@
       background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
       transform: translateX(-120%) skewX(-18deg);
       pointer-events: none;
-      z-index: 4;
+      z-index: 3;
     }
-    .xu-gw-bento-card.xu-gw-card-glow-active {
-      border-color: var(--accent-main, #fafafa) !important;
-      box-shadow: 0 0 24px var(--accent-glow, rgba(255, 255, 255, 0.22)), inset 0 0 14px var(--accent-soft, rgba(255, 255, 255, 0.08));
+    .xu-gw-hero-box.xu-gw-cell-glow,
+    .xu-gw-stat-cell.xu-gw-cell-glow {
+      box-shadow: inset 0 0 18px var(--accent-glow, rgba(255, 255, 255, 0.14));
+      background-color: var(--accent-soft, rgba(255, 255, 255, 0.04));
     }
-    .xu-gw-bento-card.xu-gw-card-shimmer::after {
-      animation: xuMetricShimmerSweep 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    .xu-gw-hero-box.xu-gw-cell-shimmer::after,
+    .xu-gw-stat-cell.xu-gw-cell-shimmer::after {
+      animation: xuMetricShimmerSweep 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .xu-gw-glow-active {
       display: inline-block;
@@ -1521,6 +1575,24 @@
     }
     .xu-music-eq-bar:nth-child(3) {
       animation-delay: 340ms;
+    }
+  </style>
+  <style id="xuBrandSyncStyle">
+    /* menyeragamkan gaya teks brand xu core di header dan footer agar serasi dengan hamburger menu */
+    .xu-brand-static-title {
+      font-family: 'Shrikhand', 'Poppins', sans-serif !important;
+      font-size: 1.2rem;
+      font-weight: 400;
+      letter-spacing: 0.015em;
+      line-height: 1.1;
+      color: var(--ink-primary);
+      white-space: nowrap;
+    }
+    #dashboardHomeFooter .font-heading-modern {
+      font-family: 'Shrikhand', 'Poppins', sans-serif !important;
+      font-size: 1.05rem;
+      font-weight: 400;
+      letter-spacing: 0.015em;
     }
   </style>
 </head>
@@ -1665,7 +1737,7 @@
   <!-- backdrop kanan semi-transparan buram untuk menutup side drawer -->
   <div id="xuHamburgerBackdrop" onclick="toggleHamburgerDrawer(false)" class="hidden"></div>
 
-  <!-- side drawer kiri sebagian layar bergaya pohon navigasi bersih -->
+  <!-- side drawer kiri sebagian layar dengan panel bawah tampilan, layar penuh & followme -->
   <aside id="xuHamburgerDrawer" aria-label="Menu Samping Xu Core" class="flex flex-col overflow-hidden shadow-2xl">
     <div class="px-4 py-3.5 border-b border-slate-800/80 flex items-center justify-between gap-2 shrink-0">
       <span class="xu-display-italic text-lg text-white truncate">Xu Core</span>
@@ -1767,21 +1839,40 @@
       </div>
     </div>
 
-    <!-- kartu bawah drawer ringkas -->
+    <!-- kotak bawah drawer: tampilan (pill switch), layar penuh (pill switch), dan followme -->
     <div class="p-3 shrink-0">
-      <div class="rounded-2xl bg-slate-950/90 border border-slate-800/90 px-3 py-2.5 space-y-2 text-xs">
-        <div class="flex items-center justify-between">
-          <span class="text-slate-300 font-semibold">Tampilan</span>
-          <button type="button" onclick="window.toggleMonochromeTheme && window.toggleMonochromeTheme(event)" class="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-semibold text-white">
-            <span id="drawerThemeModeLabel">Gelap</span>
+      <div class="rounded-2xl bg-slate-950/95 border border-slate-800/90 px-3.5 py-2.5 divide-y divide-slate-800/80 text-xs">
+        <!-- tampilan -->
+        <div class="py-2 flex items-center justify-between gap-2">
+          <span class="text-slate-200 font-semibold">Tampilan</span>
+          <button id="drawerThemeToggleRow" type="button" onclick="window.toggleMonochromeTheme && window.toggleMonochromeTheme(event)" class="inline-flex items-center gap-2 cursor-pointer">
+            <span id="drawerThemeSwitch" role="switch" aria-checked="true" data-checked="true" class="xu-drawer-pill-switch">
+              <span class="xu-drawer-pill-thumb"></span>
+            </span>
+            <span id="drawerThemeModeLabel" class="font-bold text-white min-w-[42px] text-left">Gelap</span>
           </button>
         </div>
-        <div class="flex items-center justify-between border-t border-slate-800/70 pt-2">
-          <span class="text-slate-300 font-semibold">Layar Penuh</span>
-          <button type="button" data-xu-fullscreen-btn="1" data-fullscreen="false" onclick="window.toggleDashboardFullscreen && window.toggleDashboardFullscreen(event)" class="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-semibold text-white">
-            <span data-xu-fullscreen-label>Aktifkan</span>
+
+        <!-- layar penuh -->
+        <div class="py-2 flex items-center justify-between gap-2">
+          <span class="text-slate-200 font-semibold">Layar Penuh</span>
+          <button id="drawerFullscreenToggleRow" type="button" data-xu-fullscreen-btn="1" data-fullscreen="false" onclick="window.toggleDashboardFullscreen && window.toggleDashboardFullscreen(event)" class="inline-flex items-center gap-2 cursor-pointer">
+            <span id="drawerFullscreenSwitch" role="switch" aria-checked="false" data-checked="false" class="xu-drawer-pill-switch">
+              <span class="xu-drawer-pill-thumb"></span>
+            </span>
           </button>
         </div>
+
+        <!-- followme saluran resmi xu core -->
+        <a href="https://whatsapp.com/channel/0029Vb2KIw6AYlUDoUOwGt1l" target="_blank" rel="noopener noreferrer" class="pt-2.5 pb-1 flex items-center justify-between gap-2 group">
+          <div class="min-w-0">
+            <p class="font-extrabold text-white leading-tight group-hover:underline">FollowMe</p>
+            <p class="text-[11px] text-slate-400 truncate mt-0.5">Ikuti saluran resmi Xu Core</p>
+          </div>
+          <svg class="w-4 h-4 text-slate-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+          </svg>
+        </a>
       </div>
     </div>
   </aside>
@@ -1841,10 +1932,10 @@
     <!-- wadah utama aplikasi setelah payload session:ready diterima -->
     <div id="liveApplicationContainer" class="hidden space-y-5">
 
-      <!-- tampilan tab home / beranda utama -->
+      <!-- tampilan tab home / beranda utama sesuai urutan 1 sampai 7 -->
       <section id="workspaceDashboardView" class="grid grid-cols-1 gap-5">
 
-        <!-- kartu profil user terpusat dengan posisi status dot presisi & detail paket aktif -->
+        <!-- 1. kartu profil user -->
         <div id="homeUserProfileCard" class="saas-glass-card rounded-2xl border border-slate-800/90 p-5 sm:p-6 flex flex-col items-center text-center space-y-3.5 relative overflow-hidden">
           <div class="xu-avatar-stage">
             <img id="homeProfileAvatar" src="https://ui-avatars.com/api/?name=U&background=18181b&color=fff" alt="Avatar Profil" class="w-20 h-20 rounded-full object-cover border-2 border-slate-700 bg-slate-950 shadow-lg block" />
@@ -1907,12 +1998,18 @@
           </div>
         </div>
 
-        <!-- kartu instans bot: status koneksi, grid 2x2 statistik, dan 4 tombol pengaturan cepat -->
+        <!-- 2. kartu instans bot (profil bot online menyatu di atas + statistik 2x2 + pengaturan cepat + quick toggles) -->
         <div id="botInstanceCard" class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 space-y-4">
           <div class="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3.5">
-            <div class="flex items-center gap-2 min-w-0">
-              <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white font-mono-code">INSTANS BOT</h2>
-              <span id="botEngineActivePill" class="px-2 py-0.5 rounded-md accent-soft-bg border accent-border accent-text font-mono-code text-[9px] font-bold uppercase shrink-0">XU BOT</span>
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img id="botProfileAvatar" src="https://ui-avatars.com/api/?name=Bot&background=10b981&color=fff" alt="Avatar Bot" class="hidden w-10 h-10 rounded-full object-cover border-2 border-emerald-500/45 bg-slate-900 shrink-0" />
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h2 id="botInstanceTitleText" class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white font-mono-code truncate">INSTANS BOT</h2>
+                  <span id="botEngineActivePill" class="px-2 py-0.5 rounded-md accent-soft-bg border accent-border accent-text font-mono-code text-[9px] font-bold uppercase shrink-0">XU BOT</span>
+                </div>
+                <p id="botProfileName" class="hidden text-xs font-bold text-emerald-400 truncate mt-0.5">-</p>
+              </div>
             </div>
 
             <div id="connectionStatusBadge" class="flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[11px] font-semibold font-mono-code shrink-0">
@@ -1921,11 +2018,15 @@
             </div>
           </div>
 
+          <!-- elemen hidden kompatibilitas id nomor profil bot -->
+          <span id="botProfileNumber" class="hidden" aria-hidden="true">-</span>
+          <div id="connectedProfileCard" class="hidden" aria-hidden="true"></div>
+
           <!-- grid 2x2 kotak metrik instans bot -->
           <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
             <div class="rounded-xl bg-slate-950/85 border border-slate-800/90 p-3 sm:p-3.5 space-y-1 min-w-0">
               <span class="block text-[10px] font-mono-code font-semibold uppercase tracking-wider text-slate-400">Nomor Telepon</span>
-              <p id="instanceBotPhone" class="text-xs sm:text-sm font-mono-code font-bold text-white truncate">Belum diatur</p>
+              <p id="instanceBotPhone" class="text-[10px] sm:text-xs font-mono-code font-bold text-white tracking-tight whitespace-nowrap overflow-x-auto">Belum diatur</p>
             </div>
 
             <div class="rounded-xl bg-slate-950/85 border border-slate-800/90 p-3 sm:p-3.5 space-y-1 min-w-0">
@@ -1944,7 +2045,7 @@
             </div>
           </div>
 
-          <!-- 4 tombol pengaturan cepat instans bot: pemilik, tipe, nomor, dan metode -->
+          <!-- 4 tombol pengaturan cepat instans bot -->
           <div class="space-y-2">
             <div class="grid grid-cols-3 gap-2">
               <button type="button" onclick="openOwnerQuickModal()" class="py-3 px-2 rounded-xl bg-slate-950/75 hover:bg-slate-800/80 border border-dashed border-slate-700/90 hover:border-slate-500 flex flex-col items-center justify-center gap-1.5 text-slate-300 hover:text-white transition-all active:scale-95">
@@ -1970,7 +2071,7 @@
             </button>
           </div>
 
-          <!-- kontrol cepat saklar bot & pemeliharaan sesi (hanya aktif saat online) -->
+          <!-- quick toggles & pemeliharaan sesi (hanya aktif saat online) -->
           <div id="botConnectedControlsWrapper" class="hidden pt-3 border-t border-slate-800/80 space-y-2.5">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div class="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800/80">
@@ -2005,9 +2106,8 @@
           </div>
         </div>
 
-        <!-- grid konsol real-time & status koneksi berdampingan di layar lebar -->
+        <!-- 3. kartu konsol (tinggi tetap & scroll) + panel status koneksi (otomatis sembunyi saat online) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- kartu konsol modern bergaya jendela dengan tombol start, stop, keluar & bungkus -->
           <div id="botConsoleCard" class="lg:col-span-7 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 flex flex-col space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
               <div class="flex items-center gap-2 min-w-0">
@@ -2026,8 +2126,8 @@
                   <span>Bungkus</span>
                 </label>
 
-                <button id="resumeAutoScrollBtn" type="button" onclick="resumeTerminalAutoScroll()" class="hidden px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-mono-code font-semibold">
-                  Paused
+                <button id="resumeAutoScrollBtn" type="button" onclick="resumeTerminalAutoScroll()" class="hidden px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[10px] font-mono-code font-bold transition-colors">
+                  Paused &darr;
                 </button>
                 <button type="button" onclick="copyTerminalLogs()" title="Salin Log" class="p-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white transition-all active:scale-95">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
@@ -2047,7 +2147,7 @@
               <button type="button" data-log-filter="error" onclick="setTerminalFilter('error')" class="log-filter-btn px-2.5 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-rose-400/80 hover:text-rose-300">ERR</button>
             </div>
 
-            <div id="terminalLogOutput" class="flex-1 min-h-[250px] max-h-[330px] overflow-auto rounded-xl bg-black/95 border border-slate-800/90 px-3 py-2.5 font-mono-code text-[11px] sm:text-xs space-y-0.5 leading-relaxed"></div>
+            <div id="terminalLogOutput" class="h-64 sm:h-72 max-h-[280px] overflow-y-auto overflow-x-auto rounded-xl bg-black/95 border border-slate-800/90 px-3 py-2.5 font-mono-code text-[11px] sm:text-xs space-y-0.5 leading-relaxed"></div>
 
             <!-- 3 tombol kontrol koneksi: start, stop, keluar -->
             <div class="grid grid-cols-3 gap-2 pt-1">
@@ -2068,14 +2168,13 @@
             </div>
           </div>
 
-          <!-- kartu status koneksi (otomatis tersembunyi saat online karena profil sudah menyatu di instans bot) -->
+          <!-- panel status koneksi (otomatis tersembunyi saat bot online) -->
           <div id="connectionStatusPanelCard" class="lg:col-span-5 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 flex flex-col justify-between space-y-4">
             <div class="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
               <h2 class="text-sm font-bold text-white">Status Koneksi</h2>
               <span id="connPanelMethodTag" class="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 font-mono-code text-[10px] text-slate-400">Pairing Code</span>
             </div>
 
-            <!-- state 1: belum terhubung / idle -->
             <div id="connIdleView" class="flex-1 flex flex-col items-center justify-center text-center py-6 space-y-3.5">
               <div class="w-12 h-12 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-400">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
@@ -2088,7 +2187,6 @@
               </div>
             </div>
 
-            <!-- state 2: sedang membuat koneksi dengan garis progress animasi -->
             <div id="autoReconnectNotice" class="hidden flex-1 flex flex-col items-center justify-center text-center py-6 space-y-3">
               <p class="text-sm font-bold text-white">Membuat Koneksi WhatsApp...</p>
               <p id="connLoadingDesc" class="text-xs text-slate-400 max-w-xs leading-relaxed">Mohon tunggu sebentar, sedang menyambungkan ke server WhatsApp...</p>
@@ -2097,9 +2195,7 @@
               </div>
             </div>
 
-            <!-- state 3: kotak autentikasi kode pairing 60s & qr code 60s -->
             <div id="authenticationBox" class="hidden flex-1 flex flex-col justify-center space-y-3.5">
-              <!-- tampilan pairing code 60s -->
               <div id="pairingCodeAuthPanel" class="hidden space-y-3 text-center">
                 <div class="flex items-center justify-between gap-2">
                   <p class="text-xs sm:text-sm font-bold text-white">Masukkan Kode di WhatsApp</p>
@@ -2149,7 +2245,6 @@
                 </div>
               </div>
 
-              <!-- tampilan qr code 60s -->
               <div id="qrCodeAuthPanel" class="hidden space-y-3 text-center">
                 <div class="flex items-center justify-between gap-2">
                   <p class="text-xs sm:text-sm font-bold text-white">Pindai Kode QR Ini:</p>
@@ -2181,6 +2276,8 @@
           </div>
         </div>
 
+        <!-- 4. statistik sesi bot (6 kartu metrik, tampil hanya saat bot online) -->
+        <section id="botSessionOnlyAnalyticsSection" data-bot-online-only="true" class="hidden space-y-4">
           <div id="botSessionStatsSection" class="xu-gw-section">
             <div class="flex items-center justify-between gap-2 mb-3">
               <div class="flex items-center gap-2">
@@ -2194,7 +2291,6 @@
             </div>
 
             <div class="xu-session-grid">
-              <!-- kartu 1: pesan masuk -->
               <div class="saas-glass-card xu-session-metric-card border border-slate-800/90">
                 <svg class="xu-session-card-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.45" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
@@ -2207,7 +2303,6 @@
                 <p class="relative z-10 xu-session-card-caption">trafik pesan masuk</p>
               </div>
 
-              <!-- kartu 2: pesan terkirim -->
               <div class="saas-glass-card xu-session-metric-card border border-slate-800/90">
                 <svg class="xu-session-card-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.45" d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
@@ -2219,7 +2314,6 @@
                 <p class="relative z-10 xu-session-card-caption">respon bot, AI &amp; API</p>
               </div>
 
-              <!-- kartu 3: total user dengan rincian premium & banned -->
               <div class="saas-glass-card xu-session-metric-card border border-slate-800/90">
                 <svg class="xu-session-card-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.45" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
@@ -2235,7 +2329,6 @@
                 </button>
               </div>
 
-              <!-- kartu 4: total grup -->
               <div class="saas-glass-card xu-session-metric-card border border-slate-800/90">
                 <svg class="xu-session-card-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.45" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -2249,7 +2342,6 @@
                 </button>
               </div>
 
-              <!-- kartu 5: total chat menuju inbox pribadi -->
               <div class="saas-glass-card xu-session-metric-card border border-slate-800/90">
                 <svg class="xu-session-card-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.45" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
@@ -2261,7 +2353,6 @@
                 <a href="/chat?tab=inbox" class="xu-session-card-link">Chat Pribadi &rarr;</a>
               </div>
 
-              <!-- kartu 6: bot uptime & ukuran sesi -->
               <div class="saas-glass-card xu-session-metric-card border border-slate-800/90">
                 <svg class="xu-session-card-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <circle cx="12" cy="12" r="9" stroke-width="1.45" />
@@ -2275,9 +2366,63 @@
               </div>
             </div>
           </div>
+        </section>
 
-          <!-- grafik trafik 7 hari dan top 5 perintah populer (hanya saat bot terhubung) -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- 5. statistik gateway global (efek kilau per kotak individual tanpa membungkus footer) -->
+        <section id="globalGatewayStatsSection" class="xu-gw-section">
+          <div class="xu-gw-header">
+            <h2 class="xu-gw-title">Statistik Gateway</h2>
+            <p class="xu-gw-subtitle">Ringkasan kinerja layanan Xu Core secara real-time.</p>
+          </div>
+
+          <div id="gwStatBentoCard" class="xu-gw-bento-card">
+            <div class="xu-gw-hero-box">
+              <svg class="xu-gw-watermark-hero" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                <line x1="8" y1="8.5" x2="16" y2="8.5" /><line x1="8" y1="11.5" x2="16" y2="11.5" /><line x1="8" y1="14.5" x2="13" y2="14.5" />
+              </svg>
+              <div id="gwStatMessagesReceived" class="xu-gw-counter xu-gw-hero-number">0</div>
+              <p class="xu-gw-hero-label">Pesan Diterima</p>
+            </div>
+
+            <div class="xu-gw-grid-3">
+              <div class="xu-gw-stat-cell">
+                <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 2L11 13" /><path d="M22 2l-7 20-4-9-9-4 20-7z" />
+                </svg>
+                <div id="gwStatMessagesSent" class="xu-gw-counter xu-gw-sub-number">0</div>
+                <p class="xu-gw-sub-label">Terkirim</p>
+              </div>
+
+              <div class="xu-gw-stat-cell">
+                <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <div id="gwStatTotalUsers" class="xu-gw-counter xu-gw-sub-number">0</div>
+                <p class="xu-gw-sub-label">Pengguna</p>
+              </div>
+
+              <div class="xu-gw-stat-cell">
+                <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /><line x1="14" y1="4" x2="10" y2="20" />
+                </svg>
+                <div id="gwStatTotalFeatures" class="xu-gw-counter xu-gw-sub-number">0+</div>
+                <p class="xu-gw-sub-label">Fitur</p>
+              </div>
+            </div>
+
+            <div class="xu-gw-footer-row">
+              <span id="gwStatLiveDot" class="xu-gw-live-dot" aria-hidden="true"></span>
+              <p class="xu-gw-status-text">Statistik live diperbarui otomatis secara real-time.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. grafik trafik (trafik pesan sesi 7 hari saat online + live request velocity + cpu/ram/disk heartbeat) -->
+        <section id="realtimeSystemAnalyticsSection" class="space-y-5">
+          <!-- grafik trafik pesan sesi 7 hari & top 5 perintah populer (khusus saat bot online) -->
+          <div id="botSessionChartsRow" data-bot-online-only="true" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div class="lg:col-span-7 saas-glass-card border border-slate-800/90 rounded-2xl p-4 sm:p-5">
               <div class="flex items-center justify-between gap-2 mb-3">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono-code">Trafik Pesan Sesi (7 Hari)</h3>
@@ -2298,62 +2443,9 @@
               </div>
             </div>
           </div>
-        </section>
 
-        <!-- trafik realtime system: statistik gateway global, request velocity, dan cpu/ram/disk heartbeat -->
-        <section id="realtimeSystemAnalyticsSection" class="space-y-5">
-          <div id="globalGatewayStatsSection" class="xu-gw-section">
-            <div class="xu-gw-header">
-              <h2 class="xu-gw-title">Statistik Gateway</h2>
-              <p class="xu-gw-subtitle">Ringkasan kinerja layanan Xu Core secara real-time.</p>
-            </div>
-
-            <div id="gwStatBentoCard" class="xu-gw-bento-card">
-              <div class="xu-gw-hero-box">
-                <svg class="xu-gw-watermark-hero" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                  <line x1="8" y1="8.5" x2="16" y2="8.5" /><line x1="8" y1="11.5" x2="16" y2="11.5" /><line x1="8" y1="14.5" x2="13" y2="14.5" />
-                </svg>
-                <div id="gwStatMessagesReceived" class="xu-gw-counter xu-gw-hero-number">0</div>
-                <p class="xu-gw-hero-label">Pesan Diterima</p>
-              </div>
-
-              <div class="xu-gw-grid-3">
-                <div class="xu-gw-stat-cell">
-                  <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M22 2L11 13" /><path d="M22 2l-7 20-4-9-9-4 20-7z" />
-                  </svg>
-                  <div id="gwStatMessagesSent" class="xu-gw-counter xu-gw-sub-number">0</div>
-                  <p class="xu-gw-sub-label">Terkirim</p>
-                </div>
-
-                <div class="xu-gw-stat-cell">
-                  <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" />
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                  </svg>
-                  <div id="gwStatTotalUsers" class="xu-gw-counter xu-gw-sub-number">0</div>
-                  <p class="xu-gw-sub-label">Pengguna</p>
-                </div>
-
-                <div class="xu-gw-stat-cell">
-                  <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /><line x1="14" y1="4" x2="10" y2="20" />
-                  </svg>
-                  <div id="gwStatTotalFeatures" class="xu-gw-counter xu-gw-sub-number">0+</div>
-                  <p class="xu-gw-sub-label">Fitur</p>
-                </div>
-              </div>
-
-              <div class="xu-gw-footer-row">
-                <span id="gwStatLiveDot" class="xu-gw-live-dot" aria-hidden="true"></span>
-                <p class="xu-gw-status-text">Statistik live diperbarui otomatis secara real-time.</p>
-              </div>
-            </div>
-          </div>
-
+          <!-- request velocity & real-time system cpu/ram/disk -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <!-- request velocity tanpa top active endpoints -->
             <div class="lg:col-span-7 saas-glass-card border border-slate-800/90 rounded-2xl p-4 sm:p-5 space-y-3.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -2370,7 +2462,6 @@
               </div>
             </div>
 
-            <!-- real-time system cpu/ram/disk heartbeat -->
             <div class="lg:col-span-5 saas-glass-card border border-slate-800/90 rounded-2xl p-4 sm:p-5 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -2393,346 +2484,342 @@
           </div>
         </section>
 
-        <!-- seksi showcase 1: kemampuan bot (dinamis dari katalog aktif xu core) -->
-        <section id="homeCapabilitiesSection" class="pt-3 space-y-4">
-          <div class="space-y-2.5">
-            <h2 class="xu-display-italic text-2xl sm:text-3xl text-white">Kemampuan bot</h2>
-            <p id="capTotalSubtitle" class="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-md">
-              Memuat jumlah command langsung dari engine yang sedang berjalan...
-            </p>
-            <button id="capAllCommandsBtn" type="button" onclick="switchWorkspaceTab('commands')" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white transition-all active:scale-95">
-              <span id="capAllCommandsBtnText">Daftar lengkap command &rarr;</span>
-            </button>
-          </div>
+        <!-- 7. wadah eksklusif 4 seksi showcase & faq (100% hanya tampil di tab home) -->
+        <div id="dashboardExclusiveOverview" class="space-y-6">
+          <!-- kemampuan bot -->
+          <section id="homeCapabilitiesSection" class="pt-3 space-y-4">
+            <div class="space-y-2.5">
+              <h2 class="xu-display-italic text-2xl sm:text-3xl text-white">Kemampuan bot</h2>
+              <p id="capTotalSubtitle" class="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-md">
+                Memuat jumlah command langsung dari engine yang sedang berjalan...
+              </p>
+              <button id="capAllCommandsBtn" type="button" onclick="switchWorkspaceTab('commands')" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white transition-all active:scale-95">
+                <span id="capAllCommandsBtnText">Daftar lengkap command &rarr;</span>
+              </button>
+            </div>
 
-          <div id="capCategoryCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
-        </section>
+            <div id="capCategoryCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </section>
 
-        <!-- seksi showcase 2: pilih paket yang tepat untuk anda (kompak dan muat 1 layar) -->
-        <section id="homePricingSection" class="pt-4 space-y-4">
-          <div class="text-center space-y-1.5">
-            <h2 class="xu-display-italic text-2xl sm:text-3xl text-white">Pilih Paket yang Tepat untuk Anda!</h2>
-            <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">Mulai gratis, lalu upgrade kapan saja sesuai kebutuhan bot WhatsApp Anda.</p>
-          </div>
+          <!-- pilih paket -->
+          <section id="homePricingSection" class="pt-4 space-y-4">
+            <div class="text-center space-y-1.5">
+              <h2 class="xu-display-italic text-2xl sm:text-3xl text-white">Pilih Paket yang Tepat untuk Anda!</h2>
+              <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">Mulai gratis, lalu upgrade kapan saja sesuai kebutuhan bot WhatsApp Anda.</p>
+            </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <!-- paket free -->
-            <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3">
-              <div class="space-y-2.5">
-                <div class="flex items-start justify-between gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3">
+                <div class="space-y-2.5">
                   <div>
                     <h3 class="text-base font-extrabold text-white">Free</h3>
                     <p class="text-[11px] text-slate-400 mt-0.5">Gratis selamanya untuk mulai mencoba panel Xu Core.</p>
                   </div>
+                  <div class="pb-2.5 border-b border-slate-800/80">
+                    <span class="text-2xl font-extrabold text-white tracking-tight">Gratis</span>
+                  </div>
+                  <ul class="space-y-1.5 text-[11px] text-slate-300">
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">Selamanya</strong> Aktif</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">1 Slot</strong> Sesi Bot</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Akses Xu Bot &amp; Private Bot</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Visual Auto-Reply &amp; Kustomisasi</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Integrasi AI Persona</span></li>
+                  </ul>
                 </div>
-                <div class="pb-2.5 border-b border-slate-800/80">
-                  <span class="text-2xl font-extrabold text-white tracking-tight">Gratis</span>
-                </div>
-                <ul class="space-y-1.5 text-[11px] text-slate-300">
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">Selamanya</strong> Aktif</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">1 Slot</strong> Sesi Bot</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Akses Xu Bot &amp; Private Bot</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Visual Auto-Reply &amp; Kustomisasi</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Integrasi AI Persona</span></li>
-                </ul>
+                <button type="button" onclick="handleHomeCtaPrimaryAction()" class="w-full py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white transition-all active:scale-95">
+                  Mulai Gratis
+                </button>
               </div>
-              <button type="button" onclick="handleHomeCtaPrimaryAction()" class="w-full py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white transition-all active:scale-95">
-                Mulai Gratis
-              </button>
-            </div>
 
-            <!-- paket plus -->
-            <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3">
-              <div class="space-y-2.5">
-                <div>
-                  <h3 class="text-base font-extrabold text-white">Plus</h3>
-                  <p class="text-[11px] text-slate-400 mt-0.5">Aktif 7 hari, pas untuk kebutuhan bot personal mingguan.</p>
-                </div>
-                <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
-                  <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
-                  <span class="text-2xl font-extrabold text-white tracking-tight">10.000</span>
-                  <span class="text-[11px] text-slate-400">/ 7 hari</span>
-                </div>
-                <ul class="space-y-1.5 text-[11px] text-slate-300">
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">7 Hari</strong> Masa Aktif</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Kustomisasi Penuh &amp; Auto-Reply</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>AI Persona &amp; Broadcast Anti-Spam</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>API Gateway &amp; Webhook Forwarder</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Aktivasi Otomatis via QRIS</span></li>
-                </ul>
-              </div>
-              <a href="/sewabot" class="w-full py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white text-center transition-all active:scale-95">
-                Pilih Paket
-              </a>
-            </div>
-
-            <!-- paket pro -->
-            <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3">
-              <div class="space-y-2.5">
-                <div>
-                  <h3 class="text-base font-extrabold text-white">Pro</h3>
-                  <p class="text-[11px] text-slate-400 mt-0.5">Aktif 30 hari penuh untuk operasional grup &amp; bisnis harian.</p>
-                </div>
-                <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
-                  <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
-                  <span class="text-2xl font-extrabold text-white tracking-tight">30.000</span>
-                  <span class="text-[11px] text-slate-400">/ 30 hari</span>
-                </div>
-                <ul class="space-y-1.5 text-[11px] text-slate-300">
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">30 Hari</strong> Masa Aktif</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Multi-Engine Xu Bot &amp; Private Bot</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Pesan Terjadwal &amp; Kontrol Grup</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>API Gateway Multi-Media + Webhook</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Backup &amp; Restore Database Akun</span></li>
-                </ul>
-              </div>
-              <a href="/sewabot" class="w-full py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white text-center transition-all active:scale-95">
-                Pilih Paket
-              </a>
-            </div>
-
-            <!-- paket elite (paling populer) -->
-            <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3 border-t-2 border-t-white">
-              <div class="space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="px-2.5 py-0.5 rounded-full bg-slate-950 border border-slate-700 font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-white">Paling Populer</span>
-                </div>
-                <div>
-                  <h3 class="text-base font-extrabold text-white">Elite</h3>
-                  <p class="text-[11px] text-slate-400 mt-0.5">Aktif 90 hari lebih hemat untuk pemakaian stabil jangka menengah.</p>
-                </div>
-                <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
-                  <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
-                  <span class="text-2xl font-extrabold text-white tracking-tight">80.000</span>
-                  <span class="text-[11px] text-slate-400">/ 90 hari</span>
-                </div>
-                <ul class="space-y-1.5 text-[11px] text-slate-300">
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">90 Hari</strong> Masa Aktif</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Semua Fitur Pro &amp; Prioritas Koneksi</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Integrasi AI Persona &amp; Vision</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Kontrol Moderasi Grup Lengkap</span></li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Hemat Lebih dari 10% per Bulan</span></li>
-                </ul>
-              </div>
-              <a href="/sewabot" class="w-full py-2 px-3 rounded-xl accent-bg text-xs font-extrabold text-center transition-all active:scale-95">
-                Pilih Paket
-              </a>
-            </div>
-
-            <!-- paket core -->
-            <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3 sm:col-span-2 lg:col-span-2">
-              <div class="space-y-2.5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3">
+                <div class="space-y-2.5">
                   <div>
-                    <h3 class="text-base font-extrabold text-white">Core</h3>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Aktif 180 hari (6 bulan penuh) dengan harga paling ekonomis.</p>
+                    <h3 class="text-base font-extrabold text-white">Plus</h3>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Aktif 7 hari, pas untuk kebutuhan bot personal mingguan.</p>
                   </div>
-                  <div class="flex items-baseline gap-1">
+                  <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
                     <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
-                    <span class="text-2xl font-extrabold text-white tracking-tight">145.000</span>
-                    <span class="text-[11px] text-slate-400">/ 180 hari</span>
+                    <span class="text-2xl font-extrabold text-white tracking-tight">10.000</span>
+                    <span class="text-[11px] text-slate-400">/ 7 hari</span>
+                  </div>
+                  <ul class="space-y-1.5 text-[11px] text-slate-300">
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">7 Hari</strong> Masa Aktif</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Kustomisasi Penuh &amp; Auto-Reply</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>AI Persona &amp; Broadcast Anti-Spam</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>API Gateway &amp; Webhook Forwarder</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Aktivasi Otomatis via QRIS</span></li>
+                  </ul>
+                </div>
+                <a href="/sewabot" class="w-full py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white text-center transition-all active:scale-95">
+                  Pilih Paket
+                </a>
+              </div>
+
+              <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3">
+                <div class="space-y-2.5">
+                  <div>
+                    <h3 class="text-base font-extrabold text-white">Pro</h3>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Aktif 30 hari penuh untuk operasional grup &amp; bisnis harian.</p>
+                  </div>
+                  <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
+                    <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
+                    <span class="text-2xl font-extrabold text-white tracking-tight">30.000</span>
+                    <span class="text-[11px] text-slate-400">/ 30 hari</span>
+                  </div>
+                  <ul class="space-y-1.5 text-[11px] text-slate-300">
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">30 Hari</strong> Masa Aktif</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Multi-Engine Xu Bot &amp; Private Bot</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Pesan Terjadwal &amp; Kontrol Grup</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>API Gateway Multi-Media + Webhook</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Backup &amp; Restore Database Akun</span></li>
+                  </ul>
+                </div>
+                <a href="/sewabot" class="w-full py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white text-center transition-all active:scale-95">
+                  Pilih Paket
+                </a>
+              </div>
+
+              <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3 border-t-2 border-t-white">
+                <div class="space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full bg-slate-950 border border-slate-700 font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-white">Paling Populer</span>
+                  </div>
+                  <div>
+                    <h3 class="text-base font-extrabold text-white">Elite</h3>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Aktif 90 hari lebih hemat untuk pemakaian stabil jangka menengah.</p>
+                  </div>
+                  <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
+                    <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
+                    <span class="text-2xl font-extrabold text-white tracking-tight">80.000</span>
+                    <span class="text-[11px] text-slate-400">/ 90 hari</span>
+                  </div>
+                  <ul class="space-y-1.5 text-[11px] text-slate-300">
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">90 Hari</strong> Masa Aktif</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Semua Fitur Pro &amp; Prioritas Koneksi</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Integrasi AI Persona &amp; Vision</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Kontrol Moderasi Grup Lengkap</span></li>
+                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Hemat Lebih dari 10% per Bulan</span></li>
+                  </ul>
+                </div>
+                <a href="/sewabot" class="w-full py-2 px-3 rounded-xl accent-bg text-xs font-extrabold text-center transition-all active:scale-95">
+                  Pilih Paket
+                </a>
+              </div>
+
+              <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3 sm:col-span-2 lg:col-span-2">
+                <div class="space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 class="text-base font-extrabold text-white">Core</h3>
+                      <p class="text-[11px] text-slate-400 mt-0.5">Aktif 180 hari (6 bulan penuh) dengan harga paling ekonomis.</p>
+                    </div>
+                    <div class="flex items-baseline gap-1">
+                      <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
+                      <span class="text-2xl font-extrabold text-white tracking-tight">145.000</span>
+                      <span class="text-[11px] text-slate-400">/ 180 hari</span>
+                    </div>
+                  </div>
+                  <div class="border-t border-slate-800/80 pt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-300">
+                    <div class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">180 Hari</strong> Masa Aktif Penuh</span></div>
+                    <div class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Akses Penuh Xu Bot &amp; Private Bot</span></div>
+                    <div class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>API Gateway Multi-Media &amp; Webhook</span></div>
+                    <div class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Pemulihan Sesi &amp; Backup Akun</span></div>
                   </div>
                 </div>
-                <div class="border-t border-slate-800/80 pt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-300">
-                  <div class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">180 Hari</strong> Masa Aktif Penuh</span></div>
-                  <div class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Akses Penuh Xu Bot &amp; Private Bot</span></div>
-                  <div class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>API Gateway Multi-Media &amp; Webhook</span></div>
-                  <div class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Pemulihan Sesi &amp; Backup Akun</span></div>
+                <a href="/sewabot" class="w-full sm:w-auto sm:self-end py-2 px-5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white text-center transition-all active:scale-95">
+                  Pilih Paket
+                </a>
+              </div>
+            </div>
+          </section>
+
+          <!-- kenapa harus xu core & kartu cta -->
+          <section id="homeWhySection" class="pt-4 space-y-4">
+            <div class="text-center space-y-1.5">
+              <h2 class="xu-display-italic text-2xl sm:text-3xl text-white">Kenapa Harus Xu Core?</h2>
+              <p class="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto leading-relaxed">
+                Platform bot WhatsApp modern yang siap pakai dalam hitungan menit tanpa sewa VPS manual, tanpa ribet, dan tetap aktif 24 jam.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div class="xu-showcase-card rounded-2xl p-4 sm:p-5 space-y-3">
+                <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                <div class="relative z-10 flex items-center gap-3">
+                  <span class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 text-white flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                  </span>
+                  <h3 class="text-sm font-extrabold text-white">Setup Instan Tanpa Ribet</h3>
+                </div>
+                <p class="relative z-10 text-xs text-slate-400 leading-relaxed">Hubungkan nomor WhatsApp lewat QR Code atau Kode Pairing 8 digit langsung dari browser tanpa instalasi server manual.</p>
+                <p class="relative z-10 text-[11px] font-semibold text-white flex items-center gap-1.5"><span class="text-emerald-400">&#10003;</span><span>Aktif dalam &lt; 1 menit</span></p>
+              </div>
+
+              <div class="xu-showcase-card rounded-2xl p-4 sm:p-5 space-y-3">
+                <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                <div class="relative z-10 flex items-center gap-3">
+                  <span class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 text-white flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                  </span>
+                  <h3 class="text-sm font-extrabold text-white">Aktif 24/7 &amp; Auto-Reconnect</h3>
+                </div>
+                <p class="relative z-10 text-xs text-slate-400 leading-relaxed">Bot tetap berjalan di server cloud bahkan saat HP utama sedang hemat baterai atau offline, dilengkapi pemulihan sesi otomatis.</p>
+                <p class="relative z-10 text-[11px] font-semibold text-white flex items-center gap-1.5"><span class="text-emerald-400">&#10003;</span><span>Stabil sepanjang hari</span></p>
+              </div>
+
+              <div class="xu-showcase-card rounded-2xl p-4 sm:p-5 space-y-3">
+                <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                <div class="relative z-10 flex items-center gap-3">
+                  <span class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 text-white flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                  </span>
+                  <h3 class="text-sm font-extrabold text-white">Fitur Lengkap Multi-Engine</h3>
+                </div>
+                <p class="relative z-10 text-xs text-slate-400 leading-relaxed">Beralih bebas antara Xu Bot berbasis plugin modular dan Private Bot dalam satu sesi multifungsi tanpa pairing ulang.</p>
+                <p class="relative z-10 text-[11px] font-semibold text-white flex items-center gap-1.5"><span class="text-emerald-400">&#10003;</span><span>Xu Bot ESM &amp; Private Bot</span></p>
+              </div>
+
+              <div class="xu-showcase-card rounded-2xl p-4 sm:p-5 space-y-3">
+                <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                <div class="relative z-10 flex items-center gap-3">
+                  <span class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 text-white flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                  </span>
+                  <h3 class="text-sm font-extrabold text-white">Bebas Kustomisasi Bot</h3>
+                </div>
+                <p class="relative z-10 text-xs text-slate-400 leading-relaxed">Atur nama bot, watermark stiker, pesan sistem, header/footer menu, sambutan grup, hingga AI Persona langsung dari dashboard.</p>
+                <p class="relative z-10 text-[11px] font-semibold text-white flex items-center gap-1.5"><span class="text-emerald-400">&#10003;</span><span>Tampil sesuai brandingmu</span></p>
+              </div>
+
+              <div class="xu-showcase-card rounded-2xl p-4 sm:p-5 space-y-3 sm:col-span-2 lg:col-span-2">
+                <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                <div class="relative z-10 flex items-center gap-3">
+                  <span class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 text-white flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                  </span>
+                  <h3 class="text-sm font-extrabold text-white">Keamanan Grup Otomatis</h3>
+                </div>
+                <p class="relative z-10 text-xs text-slate-400 leading-relaxed">Lengkapi grupmu dengan Anti-Link, Filter Kata Kasar, verifikasi member baru, pengingat adzan, serta kontrol moderasi otomatis 24 jam.</p>
+                <p class="relative z-10 text-[11px] font-semibold text-white flex items-center gap-1.5"><span class="text-emerald-400">&#10003;</span><span>Moderasi grup tanpa repot</span></p>
+              </div>
+            </div>
+
+            <div class="xu-showcase-card rounded-2xl p-5 sm:p-6 space-y-4">
+              <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+              <div class="relative z-10 space-y-1.5 max-w-lg">
+                <h3 class="text-lg sm:text-xl font-extrabold text-white leading-snug">Siap menjalankan bot WhatsApp otomatis kamu hari ini?</h3>
+                <p class="text-xs sm:text-sm text-slate-400 leading-relaxed">Hubungkan nomor WhatsApp-mu dan nikmati seluruh kontrol bot dalam satu dashboard terpadu.</p>
+              </div>
+              <div class="relative z-10 flex flex-wrap items-center gap-2.5">
+                <button id="homeCtaPrimaryBtn" type="button" onclick="handleHomeCtaPrimaryAction()" class="px-5 py-2.5 rounded-xl accent-bg font-extrabold text-xs inline-flex items-center gap-2 transition-all active:scale-95 accent-shadow">
+                  <span id="homeCtaPrimaryLabel">Buat Bot Sekarang</span>
+                </button>
+                <a href="/sewabot" class="px-5 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white transition-all active:scale-95">
+                  Lihat Paket Sewa
+                </a>
+              </div>
+            </div>
+          </section>
+
+          <!-- accordion faq -->
+          <section id="homeFaqSection" class="pt-4 pb-2 space-y-4">
+            <div class="text-center space-y-1.5">
+              <h2 class="xu-display-italic text-2xl sm:text-3xl text-white">Pertanyaan yang Sering Diajukan</h2>
+              <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">Temukan jawaban untuk pertanyaan umum tentang layanan kami. Jika belum menemukan jawabannya di sini, silakan hubungi kami.</p>
+            </div>
+
+            <div class="space-y-2.5 max-w-3xl mx-auto">
+              <div class="xu-faq-item saas-glass-card rounded-2xl border border-slate-800/90 overflow-hidden" data-open="false">
+                <button type="button" onclick="toggleFaqAccordion(this)" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-white">
+                  <span>Apa itu WhatsApp API Gateway?</span>
+                  <svg class="xu-faq-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div class="xu-faq-body">
+                  <div class="xu-faq-body-inner">
+                    <p class="px-4 pb-4 text-xs text-slate-400 leading-relaxed">
+                      WhatsApp API Gateway adalah layanan yang memungkinkan Anda mengirim dan menerima pesan WhatsApp secara terprogram menggunakan nomor Anda sendiri. Layanan ini berfungsi sebagai jembatan antara aplikasi Anda dan jaringan WhatsApp, sehingga cocok untuk notifikasi otomatis, bot layanan pelanggan, dan banyak kebutuhan lainnya.
+                    </p>
+                  </div>
                 </div>
               </div>
-              <a href="/sewabot" class="w-full sm:w-auto sm:self-end py-2 px-5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white text-center transition-all active:scale-95">
-                Pilih Paket
-              </a>
-            </div>
-          </div>
-        </section>
 
-        <!-- seksi showcase 3: kenapa harus xu core & kartu cta -->
-        <section id="homeWhySection" class="pt-4 space-y-4">
-          <div class="text-center space-y-1.5">
-            <h2 class="xu-display-italic text-2xl sm:text-3xl text-white">Kenapa Harus Xu Core?</h2>
-            <p class="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto leading-relaxed">
-              Platform bot WhatsApp modern yang siap pakai dalam hitungan menit tanpa sewa VPS manual, tanpa ribet, dan tetap aktif 24 jam.
-            </p>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div class="xu-showcase-card rounded-2xl p-4 sm:p-5 space-y-3">
-              <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-              <div class="relative z-10 flex items-center gap-3">
-                <span class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 text-white flex items-center justify-center shrink-0">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                </span>
-                <h3 class="text-sm font-extrabold text-white">Setup Instan Tanpa Ribet</h3>
-              </div>
-              <p class="relative z-10 text-xs text-slate-400 leading-relaxed">Hubungkan nomor WhatsApp lewat QR Code atau Kode Pairing 8 digit langsung dari browser tanpa instalasi server manual.</p>
-              <p class="relative z-10 text-[11px] font-semibold text-white flex items-center gap-1.5"><span class="text-emerald-400">&#10003;</span><span>Aktif dalam &lt; 1 menit</span></p>
-            </div>
-
-            <div class="xu-showcase-card rounded-2xl p-4 sm:p-5 space-y-3">
-              <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-              <div class="relative z-10 flex items-center gap-3">
-                <span class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 text-white flex items-center justify-center shrink-0">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                </span>
-                <h3 class="text-sm font-extrabold text-white">Aktif 24/7 &amp; Auto-Reconnect</h3>
-              </div>
-              <p class="relative z-10 text-xs text-slate-400 leading-relaxed">Bot tetap berjalan di server cloud bahkan saat HP utama sedang hemat baterai atau offline, dilengkapi pemulihan sesi otomatis.</p>
-              <p class="relative z-10 text-[11px] font-semibold text-white flex items-center gap-1.5"><span class="text-emerald-400">&#10003;</span><span>Stabil sepanjang hari</span></p>
-            </div>
-
-            <div class="xu-showcase-card rounded-2xl p-4 sm:p-5 space-y-3">
-              <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
-              <div class="relative z-10 flex items-center gap-3">
-                <span class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 text-white flex items-center justify-center shrink-0">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
-                </span>
-                <h3 class="text-sm font-extrabold text-white">Fitur Lengkap Multi-Engine</h3>
-              </div>
-              <p class="relative z-10 text-xs text-slate-400 leading-relaxed">Beralih bebas antara Xu Bot berbasis plugin modular dan Private Bot dalam satu sesi multifungsi tanpa pairing ulang.</p>
-              <p class="relative z-10 text-[11px] font-semibold text-white flex items-center gap-1.5"><span class="text-emerald-400">&#10003;</span><span>Xu Bot ESM &amp; Private Bot</span></p>
-            </div>
-
-            <div class="xu-showcase-card rounded-2xl p-4 sm:p-5 space-y-3">
-              <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
-              <div class="relative z-10 flex items-center gap-3">
-                <span class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 text-white flex items-center justify-center shrink-0">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
-                </span>
-                <h3 class="text-sm font-extrabold text-white">Bebas Kustomisasi Bot</h3>
-              </div>
-              <p class="relative z-10 text-xs text-slate-400 leading-relaxed">Atur nama bot, watermark stiker, pesan sistem, header/footer menu, sambutan grup, hingga AI Persona langsung dari dashboard.</p>
-              <p class="relative z-10 text-[11px] font-semibold text-white flex items-center gap-1.5"><span class="text-emerald-400">&#10003;</span><span>Tampil sesuai brandingmu</span></p>
-            </div>
-
-            <div class="xu-showcase-card rounded-2xl p-4 sm:p-5 space-y-3 sm:col-span-2 lg:col-span-2">
-              <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-              <div class="relative z-10 flex items-center gap-3">
-                <span class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 text-white flex items-center justify-center shrink-0">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                </span>
-                <h3 class="text-sm font-extrabold text-white">Keamanan Grup Otomatis</h3>
-              </div>
-              <p class="relative z-10 text-xs text-slate-400 leading-relaxed">Lengkapi grupmu dengan Anti-Link, Filter Kata Kasar, verifikasi member baru, pengingat adzan, serta kontrol moderasi otomatis 24 jam.</p>
-              <p class="relative z-10 text-[11px] font-semibold text-white flex items-center gap-1.5"><span class="text-emerald-400">&#10003;</span><span>Moderasi grup tanpa repot</span></p>
-            </div>
-          </div>
-
-          <!-- kartu cta -->
-          <div class="xu-showcase-card rounded-2xl p-5 sm:p-6 space-y-4">
-            <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
-            <div class="relative z-10 space-y-1.5 max-w-lg">
-              <h3 class="text-lg sm:text-xl font-extrabold text-white leading-snug">Siap menjalankan bot WhatsApp otomatis kamu hari ini?</h3>
-              <p class="text-xs sm:text-sm text-slate-400 leading-relaxed">Hubungkan nomor WhatsApp-mu dan nikmati seluruh kontrol bot dalam satu dashboard terpadu.</p>
-            </div>
-            <div class="relative z-10 flex flex-wrap items-center gap-2.5">
-              <button id="homeCtaPrimaryBtn" type="button" onclick="handleHomeCtaPrimaryAction()" class="px-5 py-2.5 rounded-xl accent-bg font-extrabold text-xs inline-flex items-center gap-2 transition-all active:scale-95 accent-shadow">
-                <span id="homeCtaPrimaryLabel">Buat Bot Sekarang</span>
-              </button>
-              <a href="/sewabot" class="px-5 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white transition-all active:scale-95">
-                Lihat Paket Sewa
-              </a>
-            </div>
-          </div>
-        </section>
-
-        <!-- seksi showcase 4: accordion pertanyaan yang sering diajukan (faq) -->
-        <section id="homeFaqSection" class="pt-4 pb-2 space-y-4">
-          <div class="text-center space-y-1.5">
-            <h2 class="xu-display-italic text-2xl sm:text-3xl text-white">Pertanyaan yang Sering Diajukan</h2>
-            <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">Temukan jawaban untuk pertanyaan umum tentang layanan kami. Jika belum menemukan jawabannya di sini, silakan hubungi kami.</p>
-          </div>
-
-          <div class="space-y-2.5 max-w-3xl mx-auto">
-            <div class="xu-faq-item saas-glass-card rounded-2xl border border-slate-800/90 overflow-hidden" data-open="false">
-              <button type="button" onclick="toggleFaqAccordion(this)" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-white">
-                <span>Apa itu WhatsApp API Gateway?</span>
-                <svg class="xu-faq-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-              </button>
-              <div class="xu-faq-body">
-                <div class="xu-faq-body-inner">
-                  <p class="px-4 pb-4 text-xs text-slate-400 leading-relaxed">
-                    WhatsApp API Gateway adalah layanan yang memungkinkan Anda mengirim dan menerima pesan WhatsApp secara terprogram menggunakan nomor Anda sendiri. Layanan ini berfungsi sebagai jembatan antara aplikasi Anda dan jaringan WhatsApp, sehingga cocok untuk notifikasi otomatis, bot layanan pelanggan, dan banyak kebutuhan lainnya.
-                  </p>
+              <div class="xu-faq-item saas-glass-card rounded-2xl border border-slate-800/90 overflow-hidden" data-open="false">
+                <button type="button" onclick="toggleFaqAccordion(this)" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-white">
+                  <span>Apakah layanan ini resmi dari WhatsApp?</span>
+                  <svg class="xu-faq-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div class="xu-faq-body">
+                  <div class="xu-faq-body-inner">
+                    <p class="px-4 pb-4 text-xs text-slate-400 leading-relaxed">
+                      Tidak. Ini adalah gateway tidak resmi yang menggunakan otomatisasi web untuk menghubungkan akun WhatsApp Anda. Layanan ini ditujukan untuk proyek pribadi, bisnis kecil, dan developer yang membutuhkan integrasi WhatsApp lebih sederhana tanpa proses rumit seperti pada WhatsApp Business API resmi.
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div class="xu-faq-item saas-glass-card rounded-2xl border border-slate-800/90 overflow-hidden" data-open="false">
-              <button type="button" onclick="toggleFaqAccordion(this)" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-white">
-                <span>Apakah layanan ini resmi dari WhatsApp?</span>
-                <svg class="xu-faq-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-              </button>
-              <div class="xu-faq-body">
-                <div class="xu-faq-body-inner">
-                  <p class="px-4 pb-4 text-xs text-slate-400 leading-relaxed">
-                    Tidak. Ini adalah gateway tidak resmi yang menggunakan otomatisasi web untuk menghubungkan akun WhatsApp Anda. Layanan ini ditujukan untuk proyek pribadi, bisnis kecil, dan developer yang membutuhkan integrasi WhatsApp lebih sederhana tanpa proses rumit seperti pada WhatsApp Business API resmi.
-                  </p>
+              <div class="xu-faq-item saas-glass-card rounded-2xl border border-slate-800/90 overflow-hidden" data-open="false">
+                <button type="button" onclick="toggleFaqAccordion(this)" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-white">
+                  <span>Bagaimana cara menghubungkan nomor saya?</span>
+                  <svg class="xu-faq-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div class="xu-faq-body">
+                  <div class="xu-faq-body-inner">
+                    <div class="px-4 pb-4 text-xs text-slate-400 leading-relaxed space-y-1.5">
+                      <p>Anda dapat menghubungkan nomor dengan dua cara dari halaman login atau terminal:</p>
+                      <p>1. <strong class="text-slate-200">Scan QR Code:</strong> Kode QR akan ditampilkan dan bisa dipindai melalui menu 'Perangkat Tertaut' di aplikasi WhatsApp Anda.</p>
+                      <p>2. <strong class="text-slate-200">Pairing Code:</strong> Kode 8 karakter akan dibuat. Masukkan kode tersebut di menu 'Perangkat Tertaut' pada aplikasi WhatsApp Anda dengan memilih opsi 'Tautkan dengan nomor telepon'.</p>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div class="xu-faq-item saas-glass-card rounded-2xl border border-slate-800/90 overflow-hidden" data-open="false">
-              <button type="button" onclick="toggleFaqAccordion(this)" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-white">
-                <span>Bagaimana cara menghubungkan nomor saya?</span>
-                <svg class="xu-faq-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-              </button>
-              <div class="xu-faq-body">
-                <div class="xu-faq-body-inner">
-                  <div class="px-4 pb-4 text-xs text-slate-400 leading-relaxed space-y-1.5">
-                    <p>Anda dapat menghubungkan nomor dengan dua cara dari halaman login atau terminal:</p>
-                    <p>1. <strong class="text-slate-200">Scan QR Code:</strong> Kode QR akan ditampilkan dan bisa dipindai melalui menu 'Perangkat Tertaut' di aplikasi WhatsApp Anda.</p>
-                    <p>2. <strong class="text-slate-200">Pairing Code:</strong> Kode 8 karakter akan dibuat. Masukkan kode tersebut di menu 'Perangkat Tertaut' pada aplikasi WhatsApp Anda dengan memilih opsi 'Tautkan dengan nomor telepon'.</p>
+              <div class="xu-faq-item saas-glass-card rounded-2xl border border-slate-800/90 overflow-hidden" data-open="false">
+                <button type="button" onclick="toggleFaqAccordion(this)" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-white">
+                  <span>Apakah layanan ini aman digunakan?</span>
+                  <svg class="xu-faq-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div class="xu-faq-body">
+                  <div class="xu-faq-body-inner">
+                    <p class="px-4 pb-4 text-xs text-slate-400 leading-relaxed">
+                      Koneksi dibuat langsung dari server ke WhatsApp dan kami tidak menyimpan isi pesan Anda. Namun karena ini adalah layanan tidak resmi, tetap ada risiko kecil dalam penggunaannya. Kami menyarankan memakai nomor yang bukan nomor pribadi utama untuk kebutuhan yang bersifat penting.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="xu-faq-item saas-glass-card rounded-2xl border border-slate-800/90 overflow-hidden" data-open="false">
+                <button type="button" onclick="toggleFaqAccordion(this)" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-white">
+                  <span>Apakah nomor saya bisa diblokir oleh WhatsApp?</span>
+                  <svg class="xu-faq-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div class="xu-faq-body">
+                  <div class="xu-faq-body-inner">
+                    <p class="px-4 pb-4 text-xs text-slate-400 leading-relaxed">
+                      Risiko pemblokiran sangat rendah jika layanan digunakan untuk komunikasi normal dan bukan untuk spam atau pengiriman pesan massal tanpa izin. Hindari mengirim pesan ke kontak yang tidak dikenal dalam jumlah besar. Sistem ini dirancang agar perilakunya menyerupai pengguna normal untuk meminimalkan risiko.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="xu-faq-item saas-glass-card rounded-2xl border border-slate-800/90 overflow-hidden" data-open="false">
+                <button type="button" onclick="toggleFaqAccordion(this)" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-white">
+                  <span>Apakah layanan ini aktif 24 jam?</span>
+                  <svg class="xu-faq-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div class="xu-faq-body">
+                  <div class="xu-faq-body-inner">
+                    <p class="px-4 pb-4 text-xs text-slate-400 leading-relaxed">
+                      Layanan dirancang untuk berjalan selama 24 jam, namun stabilitas koneksi tetap bergantung pada sesi Baileys dan koneksi WhatsApp yang dapat berubah sewaktu-waktu. Dalam kondisi tertentu, bot bisa mengalami gangguan sementara atau tidak merespons. Jika itu terjadi, kami menyarankan Anda memeriksa terminal terlebih dahulu. Apabila bot tetap tidak merespons, lakukan reconnect dengan cara logout, jalankan start kembali, lalu hubungkan ulang sesi WhatsApp Anda.
+                    </p>
                   </div>
                 </div>
               </div>
             </div>
-
-            <div class="xu-faq-item saas-glass-card rounded-2xl border border-slate-800/90 overflow-hidden" data-open="false">
-              <button type="button" onclick="toggleFaqAccordion(this)" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-white">
-                <span>Apakah layanan ini aman digunakan?</span>
-                <svg class="xu-faq-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-              </button>
-              <div class="xu-faq-body">
-                <div class="xu-faq-body-inner">
-                  <p class="px-4 pb-4 text-xs text-slate-400 leading-relaxed">
-                    Koneksi dibuat langsung dari server ke WhatsApp dan kami tidak menyimpan isi pesan Anda. Namun karena ini adalah layanan tidak resmi, tetap ada risiko kecil dalam penggunaannya. Kami menyarankan memakai nomor yang bukan nomor pribadi utama untuk kebutuhan yang bersifat penting.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div class="xu-faq-item saas-glass-card rounded-2xl border border-slate-800/90 overflow-hidden" data-open="false">
-              <button type="button" onclick="toggleFaqAccordion(this)" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-white">
-                <span>Apakah nomor saya bisa diblokir oleh WhatsApp?</span>
-                <svg class="xu-faq-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-              </button>
-              <div class="xu-faq-body">
-                <div class="xu-faq-body-inner">
-                  <p class="px-4 pb-4 text-xs text-slate-400 leading-relaxed">
-                    Risiko pemblokiran sangat rendah jika layanan digunakan untuk komunikasi normal dan bukan untuk spam atau pengiriman pesan massal tanpa izin. Hindari mengirim pesan ke kontak yang tidak dikenal dalam jumlah besar. Sistem ini dirancang agar perilakunya menyerupai pengguna normal untuk meminimalkan risiko.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div class="xu-faq-item saas-glass-card rounded-2xl border border-slate-800/90 overflow-hidden" data-open="false">
-              <button type="button" onclick="toggleFaqAccordion(this)" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-white">
-                <span>Apakah layanan ini aktif 24 jam?</span>
-                <svg class="xu-faq-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-              </button>
-              <div class="xu-faq-body">
-                <div class="xu-faq-body-inner">
-                  <p class="px-4 pb-4 text-xs text-slate-400 leading-relaxed">
-                    Layanan dirancang untuk berjalan selama 24 jam, namun stabilitas koneksi tetap bergantung pada sesi Baileys dan koneksi WhatsApp yang dapat berubah sewaktu-waktu. Dalam kondisi tertentu, bot bisa mengalami gangguan sementara atau tidak merespons. Jika itu terjadi, kami menyarankan Anda memeriksa terminal terlebih dahulu. Apabila bot tetap tidak merespons, lakukan reconnect dengan cara logout, jalankan start kembali, lalu hubungkan ulang sesi WhatsApp Anda.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+          </section>
+        </div>
 
       </section>
+
       <!-- tampilan tab kelola bot dengan 6 sub-tab terorganisasi -->
       <section id="workspaceManageView" data-manage-shared="true" class="hidden grid-cols-1 gap-4">
         <!-- header & bar navigasi sub-tab kelola -->
@@ -5265,6 +5352,292 @@
     })();
   </script>
 
+  <script>
+    (function initDashboardMonochromeAndLayout() {
+      'use strict';
+
+      const DASHBOARD_CHART_IDS = ['trafficVelocityChart', 'cpuHeartbeatChart', 'trafficHistoryChart'];
+      let isThemeTransitionRunning = false;
+      let transitionUnlockTimer = null;
+      let isChartPluginRegistered = false;
+
+      function getCurrentMonochromeTheme() {
+        return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      }
+
+      // menyinkronkan teks tema dan saklar pil di drawer serta dropdown
+      function updateThemeModeLabels(themeName) {
+        const isDark = themeName !== 'light';
+        const labelText = isDark ? 'Gelap' : 'Terang';
+        ['drawerThemeModeLabel', 'dropdownThemeModeLabel'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = labelText;
+        });
+
+        const drawerSwitch = document.getElementById('drawerThemeSwitch');
+        if (drawerSwitch) {
+          drawerSwitch.setAttribute('data-checked', isDark ? 'true' : 'false');
+          drawerSwitch.setAttribute('aria-checked', isDark ? 'true' : 'false');
+        }
+      }
+
+      // menyinkronkan saklar pil layar penuh di drawer secara real-time dengan document.fullscreenElement
+      function syncDrawerFullscreenSwitch() {
+        const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        const fsSwitch = document.getElementById('drawerFullscreenSwitch');
+        const fsRow = document.getElementById('drawerFullscreenToggleRow');
+        const headerFsBtn = document.getElementById('fullscreenToggleBtn');
+
+        if (fsSwitch) {
+          fsSwitch.setAttribute('data-checked', isFs ? 'true' : 'false');
+          fsSwitch.setAttribute('aria-checked', isFs ? 'true' : 'false');
+        }
+        if (fsRow) fsRow.setAttribute('data-fullscreen', isFs ? 'true' : 'false');
+        if (headerFsBtn) headerFsBtn.setAttribute('data-fullscreen', isFs ? 'true' : 'false');
+      }
+
+      function applyThemeToChartInstance(chartInstance, themeName) {
+        if (!chartInstance || !chartInstance.canvas) return;
+        const canvasId = chartInstance.canvas.id || '';
+        if (!DASHBOARD_CHART_IDS.includes(canvasId)) return;
+
+        const isLight = themeName === 'light';
+        const tickColor = isLight ? '#52525b' : '#a1a1aa';
+        const gridColor = isLight ? 'rgba(9, 9, 11, 0.08)' : 'rgba(255, 255, 255, 0.07)';
+        const legendColor = isLight ? '#09090b' : '#e4e4e7';
+
+        const scales = chartInstance.options && chartInstance.options.scales;
+        if (scales && typeof scales === 'object') {
+          Object.keys(scales).forEach((scaleKey) => {
+            const scaleObj = scales[scaleKey];
+            if (!scaleObj || typeof scaleObj !== 'object') return;
+            if (scaleObj.ticks && typeof scaleObj.ticks === 'object') scaleObj.ticks.color = tickColor;
+            if (scaleObj.grid && typeof scaleObj.grid === 'object') scaleObj.grid.color = gridColor;
+            if (scaleObj.border && typeof scaleObj.border === 'object') scaleObj.border.color = gridColor;
+          });
+        }
+
+        const plugins = chartInstance.options && chartInstance.options.plugins;
+        if (plugins && typeof plugins === 'object') {
+          if (plugins.legend && plugins.legend.labels) plugins.legend.labels.color = legendColor;
+          if (plugins.tooltip) {
+            plugins.tooltip.backgroundColor = isLight ? 'rgba(255, 255, 255, 0.98)' : 'rgba(17, 17, 20, 0.96)';
+            plugins.tooltip.titleColor = isLight ? '#09090b' : '#fafafa';
+            plugins.tooltip.bodyColor = isLight ? '#52525b' : '#d4d4d8';
+            plugins.tooltip.borderColor = isLight ? 'rgba(9, 9, 11, 0.14)' : 'rgba(255, 255, 255, 0.14)';
+            plugins.tooltip.borderWidth = 1;
+          }
+        }
+
+        const datasets = Array.isArray(chartInstance.data && chartInstance.data.datasets)
+          ? chartInstance.data.datasets
+          : [];
+
+        if (canvasId === 'trafficVelocityChart') {
+          const strokeColor = isLight ? '#059669' : '#34d399';
+          const fillColor = isLight ? 'rgba(5, 150, 105, 0.14)' : 'rgba(52, 211, 153, 0.16)';
+          datasets.forEach((ds) => {
+            ds.borderColor = strokeColor;
+            ds.backgroundColor = fillColor;
+            ds.pointBackgroundColor = strokeColor;
+            ds.pointBorderColor = isLight ? '#ffffff' : '#09090b';
+          });
+        } else if (canvasId === 'cpuHeartbeatChart') {
+          const lineColor = isLight ? '#09090b' : '#fafafa';
+          const fillColor = isLight ? 'rgba(9, 9, 11, 0.08)' : 'rgba(250, 250, 250, 0.1)';
+          datasets.forEach((ds) => {
+            ds.borderColor = lineColor;
+            ds.backgroundColor = fillColor;
+            ds.pointBackgroundColor = lineColor;
+            ds.pointBorderColor = isLight ? '#ffffff' : '#09090b';
+          });
+        } else if (canvasId === 'trafficHistoryChart') {
+          if (datasets[0]) {
+            datasets[0].backgroundColor = isLight ? '#10b981' : '#34d399';
+            datasets[0].borderColor = isLight ? '#059669' : '#10b981';
+          }
+          if (datasets[1]) {
+            datasets[1].backgroundColor = isLight ? '#ef4444' : '#f43f5e';
+            datasets[1].borderColor = isLight ? '#dc2626' : '#e11d48';
+          }
+        }
+      }
+
+      function ensureChartThemePluginRegistered() {
+        if (isChartPluginRegistered || typeof window.Chart === 'undefined' || typeof window.Chart.register !== 'function') {
+          return;
+        }
+        isChartPluginRegistered = true;
+        window.Chart.register({
+          id: 'xuCoreMonochromeThemePlugin',
+          beforeUpdate(chart) {
+            try {
+              applyThemeToChartInstance(chart, getCurrentMonochromeTheme());
+            } catch {}
+          }
+        });
+      }
+
+      function syncDashboardChartsTheme(themeName, shouldResize) {
+        if (typeof window.Chart === 'undefined') return;
+        ensureChartThemePluginRegistered();
+        const isLight = themeName === 'light';
+        window.Chart.defaults.color = isLight ? '#52525b' : '#a1a1aa';
+        window.Chart.defaults.borderColor = isLight ? 'rgba(9, 9, 11, 0.08)' : 'rgba(255, 255, 255, 0.07)';
+
+        DASHBOARD_CHART_IDS.forEach((canvasId) => {
+          try {
+            const canvasEl = document.getElementById(canvasId);
+            if (!canvasEl || typeof window.Chart.getChart !== 'function') return;
+            const chartInstance = window.Chart.getChart(canvasEl);
+            if (!chartInstance) return;
+            applyThemeToChartInstance(chartInstance, themeName);
+            if (canvasEl.offsetParent === null || canvasEl.clientWidth <= 0) return;
+            if (shouldResize) chartInstance.resize();
+            chartInstance.update('none');
+          } catch {}
+        });
+      }
+
+      function releaseThemeTransitionLock() {
+        isThemeTransitionRunning = false;
+        if (transitionUnlockTimer) {
+          clearTimeout(transitionUnlockTimer);
+          transitionUnlockTimer = null;
+        }
+      }
+
+      function applyMonochromeTheme(requestedTheme) {
+        const resolvedTheme = requestedTheme === 'light' ? 'light' : 'dark';
+        const rootEl = document.documentElement;
+        rootEl.setAttribute('data-theme', resolvedTheme);
+        rootEl.classList.toggle('dark', resolvedTheme === 'dark');
+        try { localStorage.setItem('xucore_theme_pref', resolvedTheme); } catch {}
+        updateThemeModeLabels(resolvedTheme);
+        if (window.XuCoreSplash && typeof window.XuCoreSplash.syncTheme === 'function') {
+          window.XuCoreSplash.syncTheme();
+        }
+        try { syncDashboardChartsTheme(resolvedTheme, false); } catch {}
+      }
+
+      function syncBottomNavActiveState() {
+        ['navTabDashboard', 'navTabManage', 'navTabCommands', 'navTabGateway'].forEach((id) => {
+          const btnEl = document.getElementById(id);
+          if (!btnEl) return;
+          btnEl.setAttribute('data-active', btnEl.classList.contains('accent-bg') ? 'true' : 'false');
+        });
+      }
+
+      function syncHomeFooterVisibility() {
+        const footerEl = document.getElementById('dashboardHomeFooter');
+        const dashViewEl = document.getElementById('workspaceDashboardView');
+        const mainEl = document.querySelector('main');
+        if (!footerEl || !dashViewEl) return;
+
+        const isHomeActive = !dashViewEl.classList.contains('hidden');
+        footerEl.classList.toggle('hidden', !isHomeActive);
+        if (mainEl) mainEl.classList.toggle('xu-main-no-footer', !isHomeActive);
+      }
+
+      window.toggleMonochromeTheme = function toggleMonochromeTheme(ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (isThemeTransitionRunning) return;
+
+        const nextTheme = getCurrentMonochromeTheme() === 'dark' ? 'light' : 'dark';
+        const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        if (typeof document.startViewTransition !== 'function' || prefersReducedMotion) {
+          applyMonochromeTheme(nextTheme);
+          return;
+        }
+
+        isThemeTransitionRunning = true;
+        let hasApplied = false;
+        const applyOnce = () => {
+          if (hasApplied) return;
+          hasApplied = true;
+          applyMonochromeTheme(nextTheme);
+        };
+
+        transitionUnlockTimer = setTimeout(() => {
+          applyOnce();
+          releaseThemeTransitionLock();
+        }, 700);
+
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight / 2;
+        const endRadius = Math.hypot(cx, cy) + 2;
+
+        try {
+          const transition = document.startViewTransition(() => applyOnce());
+          transition.ready
+            .then(() => {
+              document.documentElement.animate(
+                { clipPath: [`circle(0px at ${cx}px ${cy}px)`, `circle(${endRadius}px at ${cx}px ${cy}px)`] },
+                { duration: 480, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' }
+              );
+            })
+            .catch(() => applyOnce());
+
+          transition.finished
+            .catch(() => {})
+            .finally(() => {
+              applyOnce();
+              releaseThemeTransitionLock();
+              syncDashboardChartsTheme(nextTheme, false);
+            });
+        } catch {
+          applyOnce();
+          releaseThemeTransitionLock();
+        }
+      };
+
+      window.applyAccentTheme = function applyAccentTheme(requested) {
+        applyMonochromeTheme(requested === 'light' || requested === 'dark' ? requested : getCurrentMonochromeTheme());
+      };
+
+      function bootObservers() {
+        ensureChartThemePluginRegistered();
+        applyMonochromeTheme(getCurrentMonochromeTheme());
+        syncDrawerFullscreenSwitch();
+        syncBottomNavActiveState();
+        syncHomeFooterVisibility();
+
+        document.addEventListener('fullscreenchange', syncDrawerFullscreenSwitch);
+        document.addEventListener('webkitfullscreenchange', syncDrawerFullscreenSwitch);
+
+        if (typeof MutationObserver !== 'undefined') {
+          const dashViewEl = document.getElementById('workspaceDashboardView');
+          if (dashViewEl) {
+            new MutationObserver(syncHomeFooterVisibility).observe(dashViewEl, { attributes: true, attributeFilter: ['class'] });
+          }
+
+          const liveAppEl = document.getElementById('liveApplicationContainer');
+          if (liveAppEl) {
+            new MutationObserver(() => {
+              if (!liveAppEl.classList.contains('hidden')) {
+                const activeTheme = getCurrentMonochromeTheme();
+                syncHomeFooterVisibility();
+                setTimeout(() => syncDashboardChartsTheme(activeTheme, true), 150);
+              }
+            }).observe(liveAppEl, { attributes: true, attributeFilter: ['class'] });
+          }
+
+          const bottomNavEl = document.getElementById('bottomWorkspaceNav');
+          if (bottomNavEl) {
+            new MutationObserver(syncBottomNavActiveState).observe(bottomNavEl, { subtree: true, attributes: true, attributeFilter: ['class'] });
+          }
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootObservers);
+      } else {
+        bootObservers();
+      }
+    })();
+  </script>
+
   <!-- bootstrap aman modul dashboard -->
   <script>
     (function bootstrapDashboardPage() {
@@ -5283,6 +5656,87 @@
       } else {
         runSafeBoot();
       }
+    })();
+  </script>
+
+  <!-- proteksi anti-devtools dan pemblokiran inspeksi kode front-end -->
+  <script>
+    (function initAntiInspectGuard() {
+      'use strict';
+
+      const REDIRECT_TARGET_URL = '/login';
+      const DIMENSION_THRESHOLD_PX = 160;
+      const DEBUGGER_DELAY_THRESHOLD_MS = 120;
+      let isGuardTriggered = false;
+
+      // eksekusi pengalihan halaman saat devtools terdeteksi
+      function triggerPreventiveAction() {
+        if (isGuardTriggered) return;
+        isGuardTriggered = true;
+
+        for (let clearIndex = 0; clearIndex < 20; clearIndex += 1) {
+          try { console.clear(); } catch (clearErr) {}
+        }
+        try { document.documentElement.innerHTML = ''; } catch (domErr) {}
+        window.location.replace(REDIRECT_TARGET_URL);
+      }
+
+      // blokir menu klik kanan bawaan browser
+      document.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        return false;
+      });
+
+      // blokir pintasan keyboard inspeksi elemen dan view source
+      document.addEventListener('keydown', (event) => {
+        const pressedKey = String(event.key || '').toUpperCase();
+        const isCtrlOrMeta = event.ctrlKey || event.metaKey;
+        const isShift = event.shiftKey;
+        const isAlt = event.altKey;
+
+        const isF12 = pressedKey === 'F12' || event.keyCode === 123;
+        const isInspectShortcut = isCtrlOrMeta && isShift && ['I', 'J', 'C'].includes(pressedKey);
+        const isMacInspectShortcut = event.metaKey && isAlt && ['I', 'J', 'C'].includes(pressedKey);
+        const isViewSourceShortcut = isCtrlOrMeta && pressedKey === 'U';
+
+        if (isF12 || isInspectShortcut || isMacInspectShortcut || isViewSourceShortcut) {
+          event.preventDefault();
+          event.stopPropagation();
+          try { console.clear(); } catch (clearErr) {}
+          return false;
+        }
+        return true;
+      });
+
+      // deteksi pembukaan devtools melalui selisih dimensi viewport desktop
+      function detectDevToolsByViewport() {
+        const widthDiff = Math.abs(window.outerWidth - window.innerWidth);
+        const heightDiff = Math.abs(window.outerHeight - window.innerHeight);
+        const isLikelyDesktop = window.matchMedia('(pointer: fine)').matches;
+
+        if (isLikelyDesktop && (widthDiff > DIMENSION_THRESHOLD_PX || heightDiff > DIMENSION_THRESHOLD_PX)) {
+          triggerPreventiveAction();
+        }
+      }
+
+      // deteksi jeda eksekusi debugger
+      function detectDevToolsByDebugger() {
+        const startTimeMs = performance.now();
+        (function () {}).constructor('debugger')();
+        const elapsedMs = performance.now() - startTimeMs;
+
+        if (elapsedMs > DEBUGGER_DELAY_THRESHOLD_MS) {
+          triggerPreventiveAction();
+        }
+      }
+
+      window.addEventListener('resize', detectDevToolsByViewport);
+
+      setInterval(() => {
+        try { console.clear(); } catch (clearErr) {}
+        detectDevToolsByViewport();
+        detectDevToolsByDebugger();
+      }, 1000);
     })();
   </script>
 </body>
