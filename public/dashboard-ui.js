@@ -451,15 +451,19 @@ function buildPairingBoxesHtml(rawCode) {
   return `${firstHalf}<span class="font-mono-code text-slate-500 font-bold text-center select-none">-</span>${secondHalf}`;
 }
 
-// menampilkan kode pairing di panel status koneksi maupun wizard layar penuh tanpa menumpuk kartu lain
+// menampilkan kode pairing besar berjarak lebar di wizard tanpa 8 kotak terpisah
 export function renderPairingCodeInAllPanels(pairingCode) {
-  const cleanCode = String(pairingCode || '').trim();
-  if (!cleanCode) return;
+  const cleanRaw = String(pairingCode || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 8);
+  const formattedCode = cleanRaw.length === 8
+    ? `${cleanRaw.slice(0, 4)}-${cleanRaw.slice(4, 8)}`
+    : String(pairingCode || '').trim().toUpperCase();
+  if (!formattedCode) return;
 
-  if (getEl('pairingCodeValue')) getEl('pairingCodeValue').textContent = cleanCode;
-  const boxesHtml = buildPairingBoxesHtml(cleanCode);
-  if (getEl('connPairingBoxes')) getEl('connPairingBoxes').innerHTML = boxesHtml;
-  if (getEl('wizPairingBoxes')) getEl('wizPairingBoxes').innerHTML = boxesHtml;
+  if (getEl('pairingCodeValue')) getEl('pairingCodeValue').textContent = formattedCode;
+  if (getEl('connPairingBoxes')) getEl('connPairingBoxes').innerHTML = buildPairingBoxesHtml(formattedCode);
+  if (getEl('wizPairingBoxes')) {
+    getEl('wizPairingBoxes').innerHTML = `<span class="xu-wiz-pairing-code-text text-2xl sm:text-3xl font-extrabold tracking-[0.22em] text-white text-center select-all">${escapeHtmlString(formattedCode)}</span>`;
+  }
   getEl('copyPairingCodeBtn')?.classList.remove('hidden');
 
   showConnectionPanelState('pairing');
@@ -728,7 +732,7 @@ export function selectWizardConnectMethod(method) {
   getEl('wizMethodQrBtn')?.setAttribute('data-selected', isQr ? 'true' : 'false');
 }
 
-// membuka langkah 5 dengan hanya menampilkan kartu klik untuk verifikasi (tanpa kartu lain di bawahnya)
+// membuka langkah 5 dengan menampilkan hanya state awal kartu verifikasi
 export function startCreateBotWizardConnection() {
   const ownerName = String(getEl('wizOwnerNameInput')?.value || '').trim();
   const ownerNumber = normalizeIndoPhoneInput(getEl('wizOwnerNumberInput')?.value || '');
@@ -765,22 +769,23 @@ export function startCreateBotWizardConnection() {
   }
   if (getEl('wizVerifyTitle')) getEl('wizVerifyTitle').textContent = 'Klik untuk verifikasi';
   if (getEl('wizVerifySub')) getEl('wizVerifySub').textContent = 'Pemeriksaan keamanan sederhana oleh Xu Core';
-  if (getEl('wizVerifyIcon')) {
-    getEl('wizVerifyIcon').className = 'relative z-10 w-8 h-8 rounded-lg bg-[#16161c] border border-white/15 flex items-center justify-center shrink-0';
-    getEl('wizVerifyIcon').innerHTML = '';
-  }
+  if (getEl('wizVerifyIcon')) getEl('wizVerifyIcon').innerHTML = '';
 
   getEl('wizLoadingBox')?.classList.add('hidden');
   getEl('wizResultPairingBox')?.classList.add('hidden');
   getEl('wizResultQrBox')?.classList.add('hidden');
 }
 
-// menjalankan transisi berurutan: spinner -> terverifikasi hijau -> fade-out hilang -> loader koneksi
+// menjalankan 3 state verifikasi (idle -> memverifikasi + spinner -> terverifikasi + centang hitam) lalu ganti ke loader
 export function triggerWizardHumanVerification() {
   if (uiState.wizardVerifyState !== 'idle' || !uiState.pendingWizardPayload) return;
 
   const verifyBtn = getEl('wizVerifyTriggerBtn');
+  const titleEl = getEl('wizVerifyTitle');
+  const subEl = getEl('wizVerifySub');
+  const iconEl = getEl('wizVerifyIcon');
   const payload = uiState.pendingWizardPayload;
+
   uiState.wizardVerifyState = 'verifying';
   clearWizardVerifyTimers();
 
@@ -788,21 +793,17 @@ export function triggerWizardHumanVerification() {
     verifyBtn.disabled = true;
     verifyBtn.setAttribute('data-verify-state', 'verifying');
   }
-  if (getEl('wizVerifyTitle')) getEl('wizVerifyTitle').textContent = 'Memverifikasi...';
-  if (getEl('wizVerifySub')) getEl('wizVerifySub').textContent = 'Memeriksa sesi dan keamanan perangkat';
-  if (getEl('wizVerifyIcon')) {
-    getEl('wizVerifyIcon').className = 'relative z-10 w-8 h-8 rounded-lg bg-[#16161c] border border-white/20 flex items-center justify-center shrink-0';
-    getEl('wizVerifyIcon').innerHTML = '<span class="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin"></span>';
-  }
+  if (titleEl) titleEl.textContent = 'Memverifikasi...';
+  if (subEl) subEl.textContent = 'Memeriksa sesi dan keamanan perangkat';
+  if (iconEl) iconEl.innerHTML = '<span class="xu-wiz-verify-spinner"></span>';
 
   const t1 = setTimeout(() => {
     uiState.wizardVerifyState = 'verified';
     if (verifyBtn) verifyBtn.setAttribute('data-verify-state', 'verified');
-    if (getEl('wizVerifyTitle')) getEl('wizVerifyTitle').textContent = 'Terverifikasi';
-    if (getEl('wizVerifySub')) getEl('wizVerifySub').textContent = 'Pemeriksaan keamanan sederhana oleh Xu Core';
-    if (getEl('wizVerifyIcon')) {
-      getEl('wizVerifyIcon').className = 'relative z-10 w-8 h-8 rounded-lg bg-white text-[#070709] flex items-center justify-center shrink-0 shadow';
-      getEl('wizVerifyIcon').innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>';
+    if (titleEl) titleEl.textContent = 'Terverifikasi';
+    if (subEl) subEl.textContent = 'Pemeriksaan keamanan sederhana oleh Xu Core';
+    if (iconEl) {
+      iconEl.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#070709" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;color:#070709;"><path d="M5 13l4 4L19 7"/></svg>';
     }
 
     const t2 = setTimeout(() => {
@@ -831,10 +832,10 @@ export function triggerWizardHumanVerification() {
       }, 280);
 
       uiState.wizardVerifyTimers.push(t3);
-    }, 620);
+    }, 650);
 
     uiState.wizardVerifyTimers.push(t2);
-  }, 680);
+  }, 700);
 
   uiState.wizardVerifyTimers.push(t1);
 }
