@@ -407,8 +407,14 @@ export function setupBroadcastTemplatePreviewListener() {
   updateBroadcastLivePreview();
 }
 
-// meminta ekspor database konfigurasi khusus milik akun user yang sedang login
+// meminta ekspor database konfigurasi khusus akun yang pernah terhubung bot
 export function exportBotConfigJson() {
+  const db = appState.lastKnownDatabaseSnapshot || {};
+  const isSetupDone = Boolean(db.hasEverConnected || appState.currentConnectionStatus === 'CONNECTED');
+  if (!isSetupDone) {
+    showCyberToast('Fitur Terkunci', 'Hubungkan bot WhatsApp minimal sekali sebelum membuat backup.', 'danger');
+    return;
+  }
   getSocketClient()?.emit('config:export');
 }
 
@@ -819,8 +825,14 @@ export function exportManagedUsersToCsv() {
   showCyberToast('Export CSV Berhasil', `${targetList.length} data user berhasil diunduh.`, 'success');
 }
 
-// memvalidasi dan memuat pratinjau foto profil whatsapp bot
+// memvalidasi dan memuat pratinjau foto profil whatsapp bot hanya saat bot online
 export function handleBrandingAvatarSelect(event) {
+  if (appState.currentConnectionStatus !== 'CONNECTED') {
+    showCyberToast('Bot Offline', 'Hubungkan bot WhatsApp terlebih dahulu untuk memilih foto profil.', 'danger');
+    clearBrandingAvatarFile();
+    return;
+  }
+
   const file = event?.target?.files?.[0];
   const infoEl = getEl('brandingAvatarFileInfo');
   const previewImg = getEl('brandingAvatarPreviewImg');
@@ -862,8 +874,13 @@ export function clearBrandingAvatarFile() {
   if (previewImg && botAvatar?.src) previewImg.src = botAvatar.src;
 }
 
-// mengirim foto profil baru ke akun whatsapp bot aktif
+// mengirim foto profil baru ke akun whatsapp bot hanya saat status bot online
 export function submitBotWhatsappBranding() {
+  if (appState.currentConnectionStatus !== 'CONNECTED') {
+    showCyberToast('Bot Offline', 'Hubungkan bot WhatsApp terlebih dahulu sebelum menerapkan foto profil.', 'danger');
+    return;
+  }
+
   if (!appState.brandingAvatarBase64Payload) {
     showCyberToast('Foto Belum Dipilih', 'Pilih gambar foto profil terlebih dahulu.', 'danger');
     return;

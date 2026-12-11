@@ -2044,6 +2044,115 @@
     ::-webkit-scrollbar-thumb { background: #52525b; border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--accent-main); }
   </style>
+  <style id="xuUiPolishStyles">
+    /* samakan jarak atas tab kelola, cmd, api, ide, dan profil dengan tab home */
+    #liveApplicationContainer > section {
+      margin-top: 0 !important;
+    }
+
+    /* kurangi whitespace bawah footer agar rapat proporsional di atas bottom nav */
+    #dashboardHomeFooter {
+      margin-top: 0.75rem !important;
+      padding-bottom: calc(4.15rem + env(safe-area-inset-bottom)) !important;
+    }
+    #dashboardHomeFooter > div {
+      padding-top: 1rem !important;
+      padding-bottom: 0.65rem !important;
+    }
+
+    /* tampilan tombol terkunci pada foto profil bot dan backup/restore */
+    #backupCreateBtn:disabled,
+    #backupRestoreBtn:disabled,
+    #brandingPickAvatarBtn:disabled,
+    #brandingSubmitBtn:disabled {
+      opacity: 0.45 !important;
+      cursor: not-allowed !important;
+      transform: none !important;
+    }
+    #backupCreateBtn:disabled:hover,
+    #backupRestoreBtn:disabled:hover {
+      border-color: var(--border-subtle) !important;
+    }
+
+    /* batasan tinggi seragam semua textarea form agar terkontrol dan tidak bisa ditarik memanjang */
+    main textarea:not(#pluginCodeEditorTextarea),
+    [id$="Modal"] textarea:not(#sugPluginCodeInput) {
+      resize: none !important;
+      overflow-y: auto !important;
+      overscroll-behavior: contain;
+      min-height: 76px;
+      max-height: 150px;
+    }
+    #broadcastGroupMessageInput,
+    #directMessageTextarea,
+    #privAiPromptInput,
+    #cfgAiSystemPromptInput,
+    #cfgAutoReplyInput,
+    #sugDescriptionInput {
+      height: 116px;
+      min-height: 96px;
+      max-height: 160px;
+    }
+    #arResponseInput,
+    #schedMessageTextarea,
+    #groupCfgWelcomeText,
+    #groupCfgGoodbyeText {
+      height: 80px;
+      min-height: 68px;
+      max-height: 120px;
+    }
+
+    /* carousel kartu paket geser ke samping dengan indikator titik di bawah */
+    .xu-pricing-carousel-shell {
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+    .xu-pricing-track {
+      position: relative;
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      gap: 0.75rem;
+      padding: 2px 4% 6px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .xu-pricing-track::-webkit-scrollbar {
+      display: none;
+    }
+    .xu-pricing-slide {
+      flex: 0 0 92%;
+      width: 92%;
+      scroll-snap-align: center;
+      scroll-snap-stop: always;
+    }
+    .xu-pricing-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding-top: 0.35rem;
+    }
+    .xu-pricing-dot {
+      width: 7px;
+      height: 7px;
+      padding: 0;
+      border: 0;
+      border-radius: 9999px;
+      background-color: var(--border-strong);
+      opacity: 0.55;
+      cursor: pointer;
+      transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease, opacity 220ms ease;
+    }
+    .xu-pricing-dot[data-active="true"] {
+      width: 24px;
+      background-color: var(--accent-main);
+      opacity: 1;
+    }
+  </style>
 </head>
 
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
@@ -2964,127 +3073,135 @@
               <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">Mulai gratis, lalu upgrade kapan saja sesuai kebutuhan bot WhatsApp Anda.</p>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3">
-                <div class="space-y-2.5">
-                  <div>
-                    <h3 class="text-base font-extrabold text-white">Free</h3>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Gratis selamanya untuk mulai mencoba panel Xu Core.</p>
+            <div class="xu-pricing-carousel-shell space-y-2.5">
+              <div id="homePricingTrack" class="xu-pricing-track" aria-label="Daftar Paket Langganan">
+                <div class="xu-pricing-slide xu-showcase-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                  <div class="space-y-2.5">
+                    <div>
+                      <h3 class="text-base font-extrabold text-white">Free</h3>
+                      <p class="text-[11px] text-slate-400 mt-0.5">Gratis selamanya untuk mulai mencoba panel Xu Core.</p>
+                    </div>
+                    <div class="pb-2.5 border-b border-slate-800/80">
+                      <span class="text-2xl font-extrabold text-white tracking-tight">Gratis</span>
+                    </div>
+                    <ul class="space-y-1.5 text-[11px] text-slate-300">
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">Selamanya</strong> Aktif</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">1 Slot</strong> Sesi Bot</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Akses Xu Bot &amp; Private Bot</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Visual Auto-Reply &amp; Kustomisasi</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Integrasi AI Persona</span></li>
+                    </ul>
                   </div>
-                  <div class="pb-2.5 border-b border-slate-800/80">
-                    <span class="text-2xl font-extrabold text-white tracking-tight">Gratis</span>
-                  </div>
-                  <ul class="space-y-1.5 text-[11px] text-slate-300">
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">Selamanya</strong> Aktif</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">1 Slot</strong> Sesi Bot</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Akses Xu Bot &amp; Private Bot</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Visual Auto-Reply &amp; Kustomisasi</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Integrasi AI Persona</span></li>
-                  </ul>
+                  <button type="button" onclick="handleHomeCtaPrimaryAction()" class="w-full py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white transition-all active:scale-95">
+                    Mulai Gratis
+                  </button>
                 </div>
-                <button type="button" onclick="handleHomeCtaPrimaryAction()" class="w-full py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white transition-all active:scale-95">
-                  Mulai Gratis
-                </button>
-              </div>
 
-              <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3">
-                <div class="space-y-2.5">
-                  <div>
-                    <h3 class="text-base font-extrabold text-white">Plus</h3>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Aktif 7 hari, pas untuk kebutuhan bot personal mingguan.</p>
+                <div class="xu-pricing-slide xu-showcase-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                  <div class="space-y-2.5">
+                    <div>
+                      <h3 class="text-base font-extrabold text-white">Plus</h3>
+                      <p class="text-[11px] text-slate-400 mt-0.5">Aktif 7 hari, pas untuk kebutuhan bot personal mingguan.</p>
+                    </div>
+                    <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
+                      <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
+                      <span class="text-2xl font-extrabold text-white tracking-tight">10.000</span>
+                      <span class="text-[11px] text-slate-400">/ 7 hari</span>
+                    </div>
+                    <ul class="space-y-1.5 text-[11px] text-slate-300">
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">7 Hari</strong> Masa Aktif</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Kustomisasi Penuh &amp; Auto-Reply</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>AI Persona &amp; Broadcast Anti-Spam</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>API Gateway &amp; Webhook Forwarder</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Aktivasi Otomatis via QRIS</span></li>
+                    </ul>
                   </div>
-                  <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
-                    <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
-                    <span class="text-2xl font-extrabold text-white tracking-tight">10.000</span>
-                    <span class="text-[11px] text-slate-400">/ 7 hari</span>
-                  </div>
-                  <ul class="space-y-1.5 text-[11px] text-slate-300">
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">7 Hari</strong> Masa Aktif</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Kustomisasi Penuh &amp; Auto-Reply</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>AI Persona &amp; Broadcast Anti-Spam</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>API Gateway &amp; Webhook Forwarder</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Aktivasi Otomatis via QRIS</span></li>
-                  </ul>
+                  <a href="/sewabot" class="w-full py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white text-center transition-all active:scale-95">
+                    Pilih Paket
+                  </a>
                 </div>
-                <a href="/sewabot" class="w-full py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white text-center transition-all active:scale-95">
-                  Pilih Paket
-                </a>
-              </div>
 
-              <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3">
-                <div class="space-y-2.5">
-                  <div>
-                    <h3 class="text-base font-extrabold text-white">Pro</h3>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Aktif 30 hari penuh untuk operasional grup &amp; bisnis harian.</p>
+                <div class="xu-pricing-slide xu-showcase-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                  <div class="space-y-2.5">
+                    <div>
+                      <h3 class="text-base font-extrabold text-white">Pro</h3>
+                      <p class="text-[11px] text-slate-400 mt-0.5">Aktif 30 hari penuh untuk operasional grup &amp; bisnis harian.</p>
+                    </div>
+                    <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
+                      <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
+                      <span class="text-2xl font-extrabold text-white tracking-tight">30.000</span>
+                      <span class="text-[11px] text-slate-400">/ 30 hari</span>
+                    </div>
+                    <ul class="space-y-1.5 text-[11px] text-slate-300">
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">30 Hari</strong> Masa Aktif</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Multi-Engine Xu Bot &amp; Private Bot</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Pesan Terjadwal &amp; Kontrol Grup</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>API Gateway Multi-Media + Webhook</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Backup &amp; Restore Database Akun</span></li>
+                    </ul>
                   </div>
-                  <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
-                    <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
-                    <span class="text-2xl font-extrabold text-white tracking-tight">30.000</span>
-                    <span class="text-[11px] text-slate-400">/ 30 hari</span>
-                  </div>
-                  <ul class="space-y-1.5 text-[11px] text-slate-300">
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">30 Hari</strong> Masa Aktif</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Multi-Engine Xu Bot &amp; Private Bot</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Pesan Terjadwal &amp; Kontrol Grup</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>API Gateway Multi-Media + Webhook</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Backup &amp; Restore Database Akun</span></li>
-                  </ul>
+                  <a href="/sewabot" class="w-full py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white text-center transition-all active:scale-95">
+                    Pilih Paket
+                  </a>
                 </div>
-                <a href="/sewabot" class="w-full py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white text-center transition-all active:scale-95">
-                  Pilih Paket
-                </a>
-              </div>
 
-              <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3 border-t-2 border-t-white">
-                <div class="space-y-2.5">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="px-2.5 py-0.5 rounded-full bg-slate-950 border border-slate-700 font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-white">Paling Populer</span>
+                <div class="xu-pricing-slide xu-showcase-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 border-t-2 border-t-white">
+                  <div class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <div>
+                        <h3 class="text-base font-extrabold text-white">Elite</h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Aktif 90 hari lebih hemat untuk pemakaian stabil jangka menengah.</p>
+                      </div>
+                      <span class="px-2.5 py-0.5 rounded-full bg-slate-950 border border-slate-700 font-mono-code text-[9px] font-extrabold uppercase tracking-wider text-white shrink-0 self-start">Populer</span>
+                    </div>
+                    <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
+                      <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
+                      <span class="text-2xl font-extrabold text-white tracking-tight">80.000</span>
+                      <span class="text-[11px] text-slate-400">/ 90 hari</span>
+                    </div>
+                    <ul class="space-y-1.5 text-[11px] text-slate-300">
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">90 Hari</strong> Masa Aktif</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Semua Fitur Pro &amp; Prioritas Koneksi</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Integrasi AI Persona &amp; Vision</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Kontrol Moderasi Grup Lengkap</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Hemat Lebih dari 10% per Bulan</span></li>
+                    </ul>
                   </div>
-                  <div>
-                    <h3 class="text-base font-extrabold text-white">Elite</h3>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Aktif 90 hari lebih hemat untuk pemakaian stabil jangka menengah.</p>
-                  </div>
-                  <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
-                    <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
-                    <span class="text-2xl font-extrabold text-white tracking-tight">80.000</span>
-                    <span class="text-[11px] text-slate-400">/ 90 hari</span>
-                  </div>
-                  <ul class="space-y-1.5 text-[11px] text-slate-300">
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">90 Hari</strong> Masa Aktif</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Semua Fitur Pro &amp; Prioritas Koneksi</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Integrasi AI Persona &amp; Vision</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Kontrol Moderasi Grup Lengkap</span></li>
-                    <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Hemat Lebih dari 10% per Bulan</span></li>
-                  </ul>
+                  <a href="/sewabot" class="w-full py-2.5 px-3 rounded-xl accent-bg text-xs font-extrabold text-center transition-all active:scale-95">
+                    Pilih Paket
+                  </a>
                 </div>
-                <a href="/sewabot" class="w-full py-2 px-3 rounded-xl accent-bg text-xs font-extrabold text-center transition-all active:scale-95">
-                  Pilih Paket
-                </a>
-              </div>
 
-              <div class="xu-showcase-card rounded-2xl p-4 flex flex-col justify-between gap-3 sm:col-span-2 lg:col-span-2">
-                <div class="space-y-2.5">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="xu-pricing-slide xu-showcase-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                  <div class="space-y-2.5">
                     <div>
                       <h3 class="text-base font-extrabold text-white">Core</h3>
                       <p class="text-[11px] text-slate-400 mt-0.5">Aktif 180 hari (6 bulan penuh) dengan harga paling ekonomis.</p>
                     </div>
-                    <div class="flex items-baseline gap-1">
+                    <div class="pb-2.5 border-b border-slate-800/80 flex items-baseline gap-1">
                       <span class="text-[11px] font-mono-code text-slate-400">Rp</span>
                       <span class="text-2xl font-extrabold text-white tracking-tight">145.000</span>
                       <span class="text-[11px] text-slate-400">/ 180 hari</span>
                     </div>
+                    <ul class="space-y-1.5 text-[11px] text-slate-300">
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">180 Hari</strong> Masa Aktif Penuh</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Akses Penuh Xu Bot &amp; Private Bot</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>API Gateway Multi-Media &amp; Webhook</span></li>
+                      <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Pemulihan Sesi &amp; Backup Akun</span></li>
+                    </ul>
                   </div>
-                  <div class="border-t border-slate-800/80 pt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-300">
-                    <div class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span><strong class="text-white">180 Hari</strong> Masa Aktif Penuh</span></div>
-                    <div class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Akses Penuh Xu Bot &amp; Private Bot</span></div>
-                    <div class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>API Gateway Multi-Media &amp; Webhook</span></div>
-                    <div class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span><span>Pemulihan Sesi &amp; Backup Akun</span></div>
-                  </div>
+                  <a href="/sewabot" class="w-full py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white text-center transition-all active:scale-95">
+                    Pilih Paket
+                  </a>
                 </div>
-                <a href="/sewabot" class="w-full sm:w-auto sm:self-end py-2 px-5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white text-center transition-all active:scale-95">
-                  Pilih Paket
-                </a>
+              </div>
+
+              <div id="homePricingDots" class="xu-pricing-dots" role="tablist" aria-label="Pilih Kartu Paket">
+                <button type="button" data-pricing-dot="0" data-active="true" aria-label="Paket Free" aria-selected="true" onclick="scrollPricingCarouselTo(0)" class="xu-pricing-dot"></button>
+                <button type="button" data-pricing-dot="1" data-active="false" aria-label="Paket Plus" aria-selected="false" onclick="scrollPricingCarouselTo(1)" class="xu-pricing-dot"></button>
+                <button type="button" data-pricing-dot="2" data-active="false" aria-label="Paket Pro" aria-selected="false" onclick="scrollPricingCarouselTo(2)" class="xu-pricing-dot"></button>
+                <button type="button" data-pricing-dot="3" data-active="false" aria-label="Paket Elite" aria-selected="false" onclick="scrollPricingCarouselTo(3)" class="xu-pricing-dot"></button>
+                <button type="button" data-pricing-dot="4" data-active="false" aria-label="Paket Core" aria-selected="false" onclick="scrollPricingCarouselTo(4)" class="xu-pricing-dot"></button>
               </div>
             </div>
           </section>
@@ -3595,7 +3712,7 @@
           <!-- kolom kanan: foto profil whatsapp bot & prefix/menu/limit -->
           <div class="lg:col-span-5 space-y-5">
             <!-- foto profil whatsapp bot -->
-            <div data-manage-shared="true" class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 space-y-3.5">
+            <div id="brandingAvatarCard" data-manage-shared="true" class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 space-y-3.5">
               <div class="flex items-start justify-between gap-2 border-b border-slate-800/80 pb-3">
                 <div>
                   <h3 class="text-sm font-bold text-white flex items-center gap-2">
@@ -3604,15 +3721,15 @@
                   </h3>
                   <p class="text-[11px] text-slate-400 mt-0.5">ubah foto profil akun WhatsApp bot langsung dari web</p>
                 </div>
-                <span class="px-2 py-0.5 rounded-full bg-slate-950 border border-slate-800 font-mono-code text-[9px] text-slate-400 shrink-0">WA Avatar</span>
+                <span id="brandingStatusBadge" class="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/35 font-mono-code text-[9px] font-bold text-rose-300 shrink-0">BOT OFFLINE</span>
               </div>
 
               <div class="flex items-center gap-3">
                 <img id="brandingAvatarPreviewImg" src="https://ui-avatars.com/api/?name=Bot&background=0f172a&color=94a3b8" alt="Preview Avatar Bot" class="w-14 h-14 rounded-full object-cover border-2 border-slate-700 shrink-0" />
                 <div class="flex-1 min-w-0 space-y-1.5">
-                  <input id="brandingAvatarFileInput" onchange="handleBrandingAvatarSelect(event)" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+                  <input id="brandingAvatarFileInput" disabled onchange="handleBrandingAvatarSelect(event)" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
                   <div class="flex items-center gap-1.5">
-                    <button type="button" onclick="getEl('brandingAvatarFileInput')?.click()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-200 transition-all active:scale-95">
+                    <button id="brandingPickAvatarBtn" type="button" disabled onclick="getEl('brandingAvatarFileInput')?.click()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-200 transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed">
                       <span>Pilih Foto Profil</span>
                     </button>
                     <button id="brandingClearAvatarBtn" type="button" onclick="clearBrandingAvatarFile()" title="Batal Foto" class="hidden p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors">
@@ -3623,7 +3740,7 @@
                 </div>
               </div>
 
-              <button id="brandingSubmitBtn" type="button" onclick="submitBotWhatsappBranding()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border accent-border accent-text font-bold text-xs transition-all active:scale-95 disabled:opacity-60">
+              <button id="brandingSubmitBtn" type="button" disabled onclick="submitBotWhatsappBranding()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border accent-border accent-text font-bold text-xs transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed">
                 Terapkan Foto Profil Bot
               </button>
             </div>
@@ -4136,8 +4253,14 @@
 
         <!-- sub-tab 6: backup & restore database khusus milik akun user yang sedang login -->
         <div id="manageSubPanelBackup" data-manage-panel="backup" class="hidden grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- pemberitahuan kunci saat bot belum pernah terhubung di database -->
+          <div id="backupLockNotice" class="md:col-span-2 rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3.5 text-xs text-amber-200 leading-relaxed flex items-center justify-between gap-3">
+            <span><strong class="text-white">Fitur Terkunci:</strong> Buat dan hubungkan bot WhatsApp minimal sekali agar Backup &amp; Restore aktif untuk akun Anda.</span>
+            <button type="button" onclick="handleHomePrimaryBotAction()" class="px-3 py-1.5 rounded-lg accent-bg font-bold text-[11px] shrink-0 active:scale-95 transition-transform">Buat Bot</button>
+          </div>
+
           <!-- kartu buat backup database akun -->
-          <button type="button" onclick="exportBotConfigJson()" class="xu-showcase-card text-left rounded-2xl p-5 flex items-center gap-4 group active:scale-[0.99] transition-all">
+          <button id="backupCreateBtn" type="button" disabled onclick="exportBotConfigJson()" class="xu-showcase-card text-left rounded-2xl p-5 flex items-center gap-4 group active:scale-[0.99] transition-all disabled:opacity-45 disabled:cursor-not-allowed">
             <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
             <span class="relative z-10 w-12 h-12 rounded-2xl bg-slate-950 border border-slate-800 group-hover:border-slate-600 text-white flex items-center justify-center shrink-0">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
@@ -4149,8 +4272,8 @@
           </button>
 
           <!-- kartu pulihkan dari backup database akun -->
-          <button type="button" onclick="openRestoreBackupModal()" class="xu-showcase-card text-left rounded-2xl p-5 flex items-center gap-4 group active:scale-[0.99] transition-all">
-            <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+          <button id="backupRestoreBtn" type="button" disabled onclick="openRestoreBackupModal()" class="xu-showcase-card text-left rounded-2xl p-5 flex items-center gap-4 group active:scale-[0.99] transition-all disabled:opacity-45 disabled:cursor-not-allowed">
+            <svg class="xu-showcase-watermark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
             <span class="relative z-10 w-12 h-12 rounded-2xl bg-slate-950 border border-slate-800 group-hover:border-slate-600 text-white flex items-center justify-center shrink-0">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
             </span>
@@ -5209,11 +5332,17 @@
 
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <label for="sugPluginCodeInput" class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400 font-semibold">Editor Kode Kontribusi</label>
+                <label for="sugPluginCodeInput" class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400 font-semibold truncate">Editor Kode Kontribusi</label>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <button type="button" onclick="copySuggestionPluginCode()" title="Salin Kode" class="p-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300">Salin</button>
-                  <button type="button" onclick="pasteSuggestionPluginCode()" title="Tempel Kode" class="p-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-emerald-400">Tempel</button>
-                  <button type="button" onclick="clearSuggestionPluginCode()" title="Hapus Kode" class="p-1.5 rounded-lg bg-slate-950 hover:bg-rose-500/15 border border-slate-800 text-rose-400">Hapus</button>
+                  <button type="button" onclick="copySuggestionPluginCode()" title="Salin Kode" aria-label="Salin Kode" class="p-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white active:scale-95 transition-all">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                  </button>
+                  <button type="button" onclick="pasteSuggestionPluginCode()" title="Tempel Kode" aria-label="Tempel Kode" class="p-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-emerald-400 active:scale-95 transition-all">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                  </button>
+                  <button type="button" onclick="clearSuggestionPluginCode()" title="Hapus Kode" aria-label="Hapus Kode" class="p-2 rounded-lg bg-slate-950 hover:bg-rose-500/15 border border-slate-800 text-slate-300 hover:text-rose-400 active:scale-95 transition-all">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                  </button>
                 </div>
               </div>
               <textarea id="sugPluginCodeInput" rows="7" spellcheck="false" placeholder="Tempelkan kode plugin Anda di sini..." class="w-full h-[185px] max-h-[240px] resize-none overflow-y-auto px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-mono-code text-emerald-300 focus:outline-none"></textarea>

@@ -301,13 +301,14 @@ export function updateInstanceUptimeDisplay(formattedTime) {
   if (el) el.textContent = formattedTime || '00:00:00';
 }
 
-// menyinkronkan status aktif tombol start, stop, dan keluar di konsol
+// menyinkronkan status aktif tombol konsol, foto profil bot, serta akses backup/restore
 export function syncConnectionControlsUI() {
   const db = appState.lastKnownDatabaseSnapshot || {};
   const status = appState.currentConnectionStatus;
   const isOnline = status === 'CONNECTED';
   const isConnecting = status === 'CONNECTING';
   const hasStoredSession = Boolean(db.hasEverConnected || db.sessionName);
+  const isSetupDone = isBotSetupCompleted(db);
 
   const startBtn = getEl('consoleStartBtn');
   const stopBtn = getEl('consoleStopBtn');
@@ -324,6 +325,34 @@ export function syncConnectionControlsUI() {
       el.disabled = !isOnline;
     });
   }
+
+  // kunci kontrol foto profil whatsapp bot selama bot tidak terhubung
+  const pickAvatarBtn = getEl('brandingPickAvatarBtn');
+  const avatarInput = getEl('brandingAvatarFileInput');
+  const submitAvatarBtn = getEl('brandingSubmitBtn');
+  const brandingBadge = getEl('brandingStatusBadge');
+
+  if (pickAvatarBtn) pickAvatarBtn.disabled = !isOnline;
+  if (avatarInput) avatarInput.disabled = !isOnline;
+  if (submitAvatarBtn) submitAvatarBtn.disabled = !isOnline;
+  if (brandingBadge) {
+    if (isOnline) {
+      brandingBadge.textContent = 'WA Avatar';
+      brandingBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 font-mono-code text-[9px] font-bold text-emerald-300 shrink-0';
+    } else {
+      brandingBadge.textContent = 'BOT OFFLINE';
+      brandingBadge.className = 'px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/35 font-mono-code text-[9px] font-bold text-rose-300 shrink-0';
+    }
+  }
+
+  // kunci backup & restore jika akun belum pernah terhubung bot di database
+  const backupCreateBtn = getEl('backupCreateBtn');
+  const backupRestoreBtn = getEl('backupRestoreBtn');
+  const backupLockNotice = getEl('backupLockNotice');
+
+  if (backupCreateBtn) backupCreateBtn.disabled = !isSetupDone;
+  if (backupRestoreBtn) backupRestoreBtn.disabled = !isSetupDone;
+  if (backupLockNotice) backupLockNotice.classList.toggle('hidden', isSetupDone);
 }
 
 // mengatur state panel status koneksi dan menampilkan avatar serta nama bot di header instans bot saat online
@@ -1141,8 +1170,12 @@ export function triggerPendingUserBackupDownload() {
   showCyberToast('Backup Diunduh', `${uiState.pendingBackupExport.fileName} berhasil disimpan.`, 'success');
 }
 
-// membuka modal restore backup database akun user dengan dropzone bersih
+// membuka modal restore backup database akun user jika akun pernah memiliki bot
 export function openRestoreBackupModal() {
+  if (!isBotSetupCompleted()) {
+    showCyberToast('Fitur Terkunci', 'Hubungkan bot WhatsApp minimal sekali sebelum memulihkan backup.', 'danger');
+    return;
+  }
   uiState.pendingRestoreJson = null;
   if (getEl('configImportJsonInput')) getEl('configImportJsonInput').value = '';
   getEl('restoreBackupPreviewBox')?.classList.add('hidden');
@@ -1295,10 +1328,65 @@ export function bindDashboardUiSocketListeners() {
   });
 }
 
-// inisialisasi pengaya ui dashboard
+// inisialisasi pengaya ui dashboard termasuk sinkronisasi titik indikator carousel paket
 export function initDashboardUiEnhancements() {
   setupRestoreDropzoneHandlers();
   bindDashboardUiSocketListeners();
+
+  const track = getEl('homePricingTrack');
+  const dotsWrap = getEl('homePricingDots');
+  if (!track || !dotsWrap || track.dataset.carouselBound === '1') return;
+  track.dataset.carouselBound = '1';
+
+  const slides = Array.from(track.querySelectorAll('.xu-pricing-slide'));
+  const dots = Array.from(dotsWrap.querySelectorAll('[data-pricing-dot]'));
+  let rafId = null;
+
+  // memperbarui titik aktif sesuai indeks paket yang sedang dipilih
+  const setActivePricingDot = (activeIndex) => {
+    dots.forEach((dotEl, idx) => {
+      const isSelected = idx === activeIndex;
+      dotEl.setAttribute('data-active', isSelected ? 'true' : 'false');
+      dotEl.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+    });
+  };
+
+  // mendeteksi kartu paket terdekat dengan titik tengah track saat digeser
+  const syncPricingDotFromScroll = () => {
+    rafId = null;
+    if (!slides.length) return;
+    const trackCenter = track.scrollLeft + track.clientWidth / 2;
+    let nearestIdx = 0;
+    let minDistance = Infinity;
+
+    slides.forEach((slideEl, idx) => {
+      const slideCenter = slideEl.offsetLeft + slideEl.offsetWidth / 2;
+      const dist = Math.abs(slideCenter - trackCenter);
+      if (dist < minDistance) {
+        minDistance = dist;
+        nearestIdx = idx;
+      }
+    });
+
+    setActivePricingDot(nearestIdx);
+  };
+
+  track.addEventListener('scroll', () => {
+    if (rafId !== null) return;
+    rafId = requestAnimationFrame(syncPricingDotFromScroll);
+  }, { passive: true });
+
+  // menggeser carousel ke kartu paket tertentu saat titik indikator diklik
+  window.scrollPricingCarouselTo = (targetIndex) => {
+    const safeIdx = Math.max(0, Math.min(slides.length - 1, Number(targetIndex) || 0));
+    const targetSlide = slides[safeIdx];
+    if (!targetSlide) return;
+    const targetLeft = targetSlide.offsetLeft - (track.clientWidth - targetSlide.offsetWidth) / 2;
+    track.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    setActivePricingDot(safeIdx);
+  };
+
+  setActivePricingDot(0);
 }
 
 exposeToWindow({
