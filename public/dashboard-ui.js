@@ -646,9 +646,28 @@ function clearWizardVerifyTimers() {
   }
 }
 
-// menutup overlay wizard layar penuh dan membersihkan timer tertunda
+// menutup overlay wizard layar penuh serta membatalkan koneksi aktif bila proses tautan belum selesai
 export function closeCreateBotWizardModal() {
+  const modalEl = getEl('createBotWizardModal');
+  const isWizardVisible = Boolean(modalEl && !modalEl.classList.contains('hidden'));
+  const isBotNotConnected = appState.currentConnectionStatus !== 'CONNECTED';
+  const hasActiveSetupFlow =
+    uiState.wizardStep === 5 ||
+    appState.currentConnectionStatus === 'CONNECTING' ||
+    Boolean(uiState.activeAuthKind);
+
   clearWizardVerifyTimers();
+
+  if (isWizardVisible && isBotNotConnected && hasActiveSetupFlow) {
+    stopAuthCountdownTimer();
+    getSocketClient()?.emit('session:stop');
+    showConnectionPanelState('idle');
+    showCyberToast('Koneksi Dibatalkan', 'Proses menghubungkan bot WhatsApp dihentikan.', 'info');
+  }
+
+  uiState.wizardVerifyState = 'idle';
+  uiState.pendingWizardPayload = null;
+  uiState.wizardStep = 1;
   toggleModalVisibility('createBotWizardModal', false);
 }
 
@@ -787,9 +806,74 @@ export function startCreateBotWizardConnection() {
   getEl('wizResultQrBox')?.classList.add('hidden');
 }
 
-// menjalankan transisi persis video 3: spinner -> terverifikasi -> loader muncul di bawah -> slot verifikasi menyusut mulus
+// membuka dan mengaktifkan AudioContext pada interaksi klik agar suara tetap aktif di mobile
+function unlockWizardAudioContext() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+
+    if (!window._xuWizardAudioCtx) {
+      window._xuWizardAudioCtx = new AudioCtx();
+    }
+    const ctx = window._xuWizardAudioCtx;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
+    const silentBuffer = ctx.createBuffer(1, 1, 22050);
+    const silentSource = ctx.createBufferSource();
+    silentSource.buffer = silentBuffer;
+    silentSource.connect(ctx.destination);
+    silentSource.start(0);
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
+// memutar efek suara chime halus via Web Audio API saat verifikasi human berhasil
+function playWizardVerifySuccessSound() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    const ctx = window._xuWizardAudioCtx || new AudioCtx();
+    window._xuWizardAudioCtx = ctx;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
+    const now = ctx.currentTime;
+    const notes = [
+      { freq: 880, start: 0, duration: 0.14, peak: 0.11 },
+      { freq: 1318.51, start: 0.085, duration: 0.24, peak: 0.13 }
+    ];
+
+    notes.forEach(({ freq, start, duration, peak }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + start);
+
+      gain.gain.setValueAtTime(0.0001, now + start);
+      gain.gain.linearRampToValueAtTime(peak, now + start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + start + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + start);
+      osc.stop(now + start + duration + 0.02);
+    });
+  } catch {
+    // abaikan jika perangkat membisukan atau menolak web audio
+  }
+}
+
+// menjalankan transisi verifikasi dengan efek suara sukses lalu menyusutkan kartu verifikasi di atas loader
 export function triggerWizardHumanVerification() {
   if (uiState.wizardVerifyState !== 'idle' || !uiState.pendingWizardPayload) return;
+
+  unlockWizardAudioContext();
 
   const verifySlot = getEl('wizVerifySlot');
   const verifyBtn = getEl('wizVerifyTriggerBtn');
@@ -809,7 +893,6 @@ export function triggerWizardHumanVerification() {
   if (subEl) subEl.textContent = 'Pemeriksaan keamanan sederhana oleh Xu Core';
   if (iconEl) iconEl.innerHTML = '<span class="xu-wiz-verify-spinner"></span>';
 
-  // tahap 1: verifikasi selesai (~650ms) -> kartu hijau + centang hitam + loader slide-up tepat di bawahnya
   const t1 = setTimeout(() => {
     uiState.wizardVerifyState = 'verified';
     if (verifyBtn) verifyBtn.setAttribute('data-verify-state', 'verified');
@@ -818,6 +901,8 @@ export function triggerWizardHumanVerification() {
     if (iconEl) {
       iconEl.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#070709" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;color:#070709;"><path d="M5 13l4 4L19 7"/></svg>';
     }
+
+    playWizardVerifySuccessSound();
 
     const loadingBox = getEl('wizLoadingBox');
     if (loadingBox) {
@@ -834,7 +919,6 @@ export function triggerWizardHumanVerification() {
     showConnectionPanelState('loading');
     getSocketClient()?.emit('bot:setup:save', payload);
 
-    // tahap 2: setelah ~450ms, kartu terverifikasi di atas memudar & menyusut tingginya secara mulus
     const t2 = setTimeout(() => {
       if (verifySlot) verifySlot.classList.add('is-collapsing');
 
