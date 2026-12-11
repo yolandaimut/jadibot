@@ -1,15 +1,16 @@
-// modul frontend statistik gateway global real-time dengan animasi gulir digit dan glow pulse
+// modul frontend statistik gateway global real-time dengan animasi count-up mulus, text glow, dan border glow
 const GATEWAY_STATS_ENDPOINT = '/api/gateway/stats';
-const ROLL_DIGIT_HEIGHT_EM = 1.15;
+const COUNT_ANIMATION_DURATION_MS = 680;
 
 const widgetState = {
   isInitialized: false,
   pollTimer: null,
   boundSocket: null,
   lastPayload: null,
-  renderedValues: new Map(),
-  numericValues: new Map(),
-  glowTimers: new Map()
+  currentValues: new Map(),
+  activeFrames: new Map(),
+  glowTimers: new Map(),
+  cardGlowTimer: null
 };
 
 // memformat angka bulat ke format pemisah ribuan titik indonesia
@@ -18,72 +19,65 @@ function formatIdNumber(rawValue, suffix = '') {
   return `${safeNum.toLocaleString('id-ID')}${suffix}`;
 }
 
-// membentuk satu kolom reel digit 0 sampai 9 untuk animasi gulir vertikal halus
-function createDigitReelElement(initialDigit) {
-  const slotEl = document.createElement('span');
-  slotEl.className = 'xu-gw-roll-slot';
-  slotEl.setAttribute('aria-hidden', 'true');
-
-  const trackEl = document.createElement('span');
-  trackEl.className = 'xu-gw-roll-track';
-  for (let d = 0; d <= 9; d += 1) {
-    const cellEl = document.createElement('span');
-    cellEl.className = 'xu-gw-roll-digit';
-    cellEl.textContent = String(d);
-    trackEl.appendChild(cellEl);
-  }
-
-  trackEl.style.transform = `translate3d(0, -${initialDigit * ROLL_DIGIT_HEIGHT_EM}em, 0)`;
-  slotEl.appendChild(trackEl);
-  return slotEl;
+// kurva easing halus untuk pergerakan lonjakan angka real-time
+function easeOutQuart(progress) {
+  return 1 - Math.pow(1 - progress, 4);
 }
 
-// membentuk elemen karakter statis seperti tanda titik ribuan atau simbol plus
-function createStaticCharElement(charText) {
-  const charEl = document.createElement('span');
-  charEl.className = 'xu-gw-roll-static';
-  charEl.textContent = charText;
-  return charEl;
-}
-
-// memicu efek cahaya glow menyala dan kilau shimmer pada angka dan kotak induknya
-function triggerCounterGlowEffect(elementId, counterEl) {
-  if (!counterEl) return;
-  const parentBox = counterEl.closest('.xu-gw-hero-box, .xu-gw-stat-cell');
+// memicu efek pendar cahaya text-shadow murni tanpa kotak pembungkus pada angka berubah
+function triggerNumberTextGlow(elementId, targetEl) {
+  if (!targetEl) return;
 
   const prevTimer = widgetState.glowTimers.get(elementId);
   if (prevTimer) clearTimeout(prevTimer);
 
-  counterEl.classList.remove('xu-gw-glow-burst');
-  if (parentBox) parentBox.classList.remove('xu-gw-cell-shimmer');
-
-  // paksa reflow singkat agar animasi selalu berulang penuh saat angka naik berturut-turut
-  void counterEl.offsetWidth;
-
-  counterEl.classList.add('xu-gw-glow-burst');
-  if (parentBox) parentBox.classList.add('xu-gw-cell-shimmer');
+  targetEl.classList.remove('xu-gw-glow-active');
+  void targetEl.offsetWidth;
+  targetEl.classList.add('xu-gw-glow-active');
 
   const cleanupTimer = setTimeout(() => {
-    counterEl.classList.remove('xu-gw-glow-burst');
-    if (parentBox) parentBox.classList.remove('xu-gw-cell-shimmer');
+    targetEl.classList.remove('xu-gw-glow-active');
     widgetState.glowTimers.delete(elementId);
-  }, 980);
+  }, 1150);
 
   widgetState.glowTimers.set(elementId, cleanupTimer);
 }
 
-// menggerakkan digit yang berubah secara halus dengan transisi gulir vertikal dan glow pulse
+// memicu efek cahaya menyala halus pada bingkai kartu utama selaras dengan lonjakan angka
+function triggerCardBorderGlow() {
+  const cardEl = document.getElementById('gwStatBentoCard');
+  if (!cardEl) return;
+
+  if (widgetState.cardGlowTimer) clearTimeout(widgetState.cardGlowTimer);
+
+  cardEl.classList.remove('xu-gw-card-glow-active');
+  void cardEl.offsetWidth;
+  cardEl.classList.add('xu-gw-card-glow-active');
+
+  widgetState.cardGlowTimer = setTimeout(() => {
+    cardEl.classList.remove('xu-gw-card-glow-active');
+    widgetState.cardGlowTimer = null;
+  }, 1200);
+}
+
+// menggerakkan angka naik atau turun secara halus dengan format ribuan titik tanpa kliping kotak
 export function animateGatewayCounter(elementId, nextRawValue, { suffix = '' } = {}) {
   const containerEl = document.getElementById(elementId);
-  if (!containerEl) return;
+  if (!containerEl) return false;
 
   const nextValue = Math.max(0, Math.round(Number(nextRawValue) || 0));
-  const formattedText = formatIdNumber(nextValue, suffix);
-  const prevFormatted = widgetState.renderedValues.get(elementId);
-  const prevNumeric = widgetState.numericValues.get(elementId);
-  const hasNumericChanged = prevNumeric === undefined ? nextValue > 0 : nextValue !== prevNumeric;
+  const hasPrev = widgetState.currentValues.has(elementId);
+  const prevValue = hasPrev ? widgetState.currentValues.get(elementId) : null;
 
-  containerEl.setAttribute('aria-label', formattedText);
+  if (hasPrev && prevValue === nextValue) {
+    return false;
+  }
+
+  const runningFrame = widgetState.activeFrames.get(elementId);
+  if (runningFrame) {
+    cancelAnimationFrame(runningFrame);
+    widgetState.activeFrames.delete(elementId);
+  }
 
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
@@ -91,89 +85,72 @@ export function animateGatewayCounter(elementId, nextRawValue, { suffix = '' } =
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   if (prefersReducedMotion) {
-    containerEl.textContent = formattedText;
-    widgetState.renderedValues.set(elementId, formattedText);
-    widgetState.numericValues.set(elementId, nextValue);
-    return;
+    const finalText = formatIdNumber(nextValue, suffix);
+    containerEl.textContent = finalText;
+    containerEl.setAttribute('aria-label', finalText);
+    widgetState.currentValues.set(elementId, nextValue);
+    return true;
   }
 
-  if (prevFormatted === formattedText && containerEl.dataset.rollerReady === '1') {
-    return;
+  // tentukan nilai awal transisi agar animasi saat initial load tetap terasa halus dan natural
+  const startValue = hasPrev
+    ? prevValue
+    : Math.max(0, nextValue - Math.min(35, Math.max(1, Math.round(nextValue * 0.04))));
+
+  widgetState.currentValues.set(elementId, nextValue);
+
+  if (startValue === nextValue) {
+    const exactText = formatIdNumber(nextValue, suffix);
+    containerEl.textContent = exactText;
+    containerEl.setAttribute('aria-label', exactText);
+    return false;
   }
 
-  const nextChars = Array.from(formattedText);
-  const canReuseSlots =
-    containerEl.dataset.rollerReady === '1' &&
-    containerEl.children.length === nextChars.length &&
-    nextChars.every((ch, idx) => {
-      const child = containerEl.children[idx];
-      const isDigit = ch >= '0' && ch <= '9';
-      return isDigit
-        ? child.classList.contains('xu-gw-roll-slot')
-        : child.classList.contains('xu-gw-roll-static') && child.textContent === ch;
-    });
+  triggerNumberTextGlow(elementId, containerEl);
 
-  if (canReuseSlots) {
-    nextChars.forEach((ch, idx) => {
-      if (ch < '0' || ch > '9') return;
-      const trackEl = containerEl.children[idx]?.firstElementChild;
-      if (!trackEl) return;
-      const digitNum = Number(ch);
-      trackEl.style.transform = `translate3d(0, -${digitNum * ROLL_DIGIT_HEIGHT_EM}em, 0)`;
-    });
-    widgetState.renderedValues.set(elementId, formattedText);
-    widgetState.numericValues.set(elementId, nextValue);
-    if (hasNumericChanged) triggerCounterGlowEffect(elementId, containerEl);
-    return;
-  }
+  const startedAt = performance.now();
+  const delta = nextValue - startValue;
 
-  // bangun ulang reel digit jika panjang digit berubah atau saat render awal
-  const fragment = document.createDocumentFragment();
-  const pendingTargets = [];
+  const stepFrame = (nowMs) => {
+    const elapsed = nowMs - startedAt;
+    const rawProgress = Math.min(1, elapsed / COUNT_ANIMATION_DURATION_MS);
+    const easedProgress = easeOutQuart(rawProgress);
+    const currentDisplayNum = rawProgress >= 1
+      ? nextValue
+      : Math.round(startValue + delta * easedProgress);
 
-  nextChars.forEach((ch) => {
-    if (ch >= '0' && ch <= '9') {
-      const targetDigit = Number(ch);
-      const startDigit = prevFormatted ? targetDigit : 0;
-      const reelEl = createDigitReelElement(startDigit);
-      fragment.appendChild(reelEl);
-      pendingTargets.push({ trackEl: reelEl.firstElementChild, targetDigit });
-    } else {
-      fragment.appendChild(createStaticCharElement(ch));
+    const formattedNow = formatIdNumber(currentDisplayNum, suffix);
+    if (containerEl.textContent !== formattedNow) {
+      containerEl.textContent = formattedNow;
     }
-  });
 
-  containerEl.innerHTML = '';
-  containerEl.appendChild(fragment);
-  containerEl.dataset.rollerReady = '1';
-  widgetState.renderedValues.set(elementId, formattedText);
-  widgetState.numericValues.set(elementId, nextValue);
+    if (rawProgress < 1) {
+      const nextFrameId = requestAnimationFrame(stepFrame);
+      widgetState.activeFrames.set(elementId, nextFrameId);
+    } else {
+      containerEl.setAttribute('aria-label', formattedNow);
+      widgetState.activeFrames.delete(elementId);
+    }
+  };
 
-  if (!prevFormatted && pendingTargets.length > 0) {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        pendingTargets.forEach(({ trackEl, targetDigit }) => {
-          if (trackEl) {
-            trackEl.style.transform = `translate3d(0, -${targetDigit * ROLL_DIGIT_HEIGHT_EM}em, 0)`;
-          }
-        });
-        if (hasNumericChanged) triggerCounterGlowEffect(elementId, containerEl);
-      });
-    });
-  } else if (hasNumericChanged) {
-    triggerCounterGlowEffect(elementId, containerEl);
-  }
+  const frameId = requestAnimationFrame(stepFrame);
+  widgetState.activeFrames.set(elementId, frameId);
+  return true;
 }
 
-// menerapkan payload statistik gateway global ke seluruh angka kartu bento
+// menerapkan payload statistik gateway global ke seluruh angka dan memicu border glow kartu bila ada perubahan
 export function applyGlobalGatewayStatsPayload(payload) {
   if (!payload || typeof payload !== 'object') return;
   widgetState.lastPayload = payload;
 
-  animateGatewayCounter('gwStatMessagesReceived', payload.totalMessagesReceived);
-  animateGatewayCounter('gwStatMessagesSent', payload.totalMessagesSent);
-  animateGatewayCounter('gwStatTotalUsers', payload.totalUsers);
-  animateGatewayCounter('gwStatTotalFeatures', payload.totalFeatures, { suffix: '+' });
+  const changedReceived = animateGatewayCounter('gwStatMessagesReceived', payload.totalMessagesReceived);
+  const changedSent = animateGatewayCounter('gwStatMessagesSent', payload.totalMessagesSent);
+  const changedUsers = animateGatewayCounter('gwStatTotalUsers', payload.totalUsers);
+  const changedFeatures = animateGatewayCounter('gwStatTotalFeatures', payload.totalFeatures, { suffix: '+' });
+
+  if (changedReceived || changedSent || changedUsers || changedFeatures) {
+    triggerCardBorderGlow();
+  }
 }
 
 // mengambil data awal atau polling statistik gateway global dari endpoint http

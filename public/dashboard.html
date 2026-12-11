@@ -1614,7 +1614,7 @@
     }
   </style>
   <style id="xuGatewayStatsStyles">
-    /* tata letak kartu bento statistik gateway global */
+    /* tata letak utama bagian statistik gateway global */
     .xu-gw-section {
       width: 100%;
       padding-top: 0.35rem;
@@ -1643,20 +1643,113 @@
       color: var(--ink-secondary);
     }
 
+    /* kartu bento utama dengan efek border glow dan radial highlight halus di bagian atas */
     .xu-gw-bento-card {
       position: relative;
       overflow: hidden;
       border-radius: 22px;
       background-color: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      box-shadow: var(--card-shadow);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 0 24px -10px rgba(255, 255, 255, 0.1),
+        0 14px 36px -18px rgba(0, 0, 0, 0.85);
+      transition: border-color 420ms ease, box-shadow 420ms ease;
+      animation: xuGwCardBorderAmbient 4.8s ease-in-out infinite;
     }
 
-    /* baris utama pesan diterima dengan padding vertikal lega */
+    /* garis kilau tipis menyala lembut di tepi bingkai atas kartu */
+    .xu-gw-bento-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 8%;
+      right: 8%;
+      height: 1px;
+      pointer-events: none;
+      z-index: 3;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.22) 25%,
+        rgba(255, 255, 255, 0.58) 50%,
+        rgba(255, 255, 255, 0.22) 75%,
+        transparent 100%
+      );
+      opacity: 0.72;
+      transition: opacity 420ms ease;
+    }
+
+    /* pendaran radial halus dari tepi atas ke dalam bagian atas kartu */
+    .xu-gw-bento-card::after {
+      content: '';
+      position: absolute;
+      top: -48px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 78%;
+      height: 96px;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(255, 255, 255, 0.095) 0%,
+        rgba(255, 255, 255, 0.03) 45%,
+        transparent 72%
+      );
+      opacity: 0.65;
+      transition: opacity 420ms ease;
+    }
+
+    .xu-gw-bento-card.xu-gw-card-glow-active {
+      animation: xuGwCardBorderSurge 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .xu-gw-bento-card.xu-gw-card-glow-active::before {
+      opacity: 1;
+    }
+
+    .xu-gw-bento-card.xu-gw-card-glow-active::after {
+      opacity: 1;
+    }
+
+    /* penyesuaian warna border glow untuk tema terang monokrom */
+    :root[data-theme="light"] .xu-gw-bento-card {
+      border-color: rgba(9, 9, 11, 0.12);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 10px 28px -14px rgba(9, 9, 11, 0.12);
+      animation: none;
+    }
+
+    :root[data-theme="light"] .xu-gw-bento-card::before {
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(9, 9, 11, 0.12) 25%,
+        rgba(9, 9, 11, 0.28) 50%,
+        rgba(9, 9, 11, 0.12) 75%,
+        transparent 100%
+      );
+    }
+
+    :root[data-theme="light"] .xu-gw-bento-card::after {
+      background: radial-gradient(
+        ellipse at center,
+        rgba(9, 9, 11, 0.045) 0%,
+        transparent 72%
+      );
+    }
+
+    :root[data-theme="light"] .xu-gw-bento-card.xu-gw-card-glow-active {
+      animation: xuGwCardBorderSurgeLight 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* baris atas pesan diterima dengan ruang vertikal lega dan pemotongan ikon bawah */
     .xu-gw-hero-box {
       position: relative;
       overflow: hidden;
-      padding: 2.65rem 1.5rem 2.35rem;
+      padding: 2.75rem 1.5rem 2.4rem;
       text-align: center;
       isolation: isolate;
     }
@@ -1666,22 +1759,36 @@
         font-size: 1.85rem;
       }
       .xu-gw-hero-box {
-        padding: 3.1rem 2rem 2.75rem;
+        padding: 3.15rem 2rem 2.8rem;
       }
     }
 
+    /* angka utama tanpa background dan tanpa overflow hidden agar text-shadow berpendar bebas */
+    .xu-gw-counter {
+      position: relative;
+      z-index: 2;
+      display: inline-block;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      overflow: visible;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.12;
+      will-change: text-shadow, opacity;
+    }
+
     .xu-gw-hero-number {
-      font-size: clamp(2.55rem, 10.5vw, 3.45rem);
+      font-size: clamp(2.65rem, 11vw, 3.55rem);
       font-weight: 800;
       letter-spacing: -0.03em;
       color: var(--ink-primary);
-      animation: xuGwAmbientGlow 3.2s ease-in-out infinite;
+      text-shadow: 0 0 0 rgba(255, 255, 255, 0);
     }
 
     .xu-gw-hero-label {
       position: relative;
       z-index: 2;
-      margin-top: 0.7rem;
+      margin: 0.65rem 0 0;
       font-size: 0.88rem;
       font-weight: 500;
       color: var(--ink-secondary);
@@ -1689,6 +1796,8 @@
 
     /* baris tengah 3 kolom sejajar dengan garis pemisah vertikal tipis */
     .xu-gw-grid-3 {
+      position: relative;
+      z-index: 2;
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       border-top: 1px solid var(--border-subtle);
@@ -1697,7 +1806,7 @@
     .xu-gw-stat-cell {
       position: relative;
       overflow: hidden;
-      padding: 1.5rem 0.5rem 1.4rem;
+      padding: 1.45rem 0.5rem 1.35rem;
       text-align: center;
       isolation: isolate;
     }
@@ -1707,16 +1816,17 @@
     }
 
     .xu-gw-sub-number {
-      font-size: clamp(1.15rem, 4.4vw, 1.5rem);
+      font-size: clamp(1.18rem, 4.5vw, 1.5rem);
       font-weight: 800;
       letter-spacing: -0.02em;
       color: var(--ink-primary);
+      text-shadow: 0 0 0 rgba(255, 255, 255, 0);
     }
 
     .xu-gw-sub-label {
       position: relative;
       z-index: 2;
-      margin-top: 0.35rem;
+      margin: 0.35rem 0 0;
       font-size: 0.76rem;
       font-weight: 500;
       color: var(--ink-secondary);
@@ -1725,142 +1835,69 @@
       text-overflow: ellipsis;
     }
 
-    /* siluet ikon latar samar menempel di sisi kanan */
+    /* siluet ikon pesan kanan yang tenggelam dan terpotong rapi di garis pembatas bawah */
     .xu-gw-watermark-hero {
       position: absolute;
-      right: -12px;
-      bottom: -14px;
-      width: 112px;
-      height: 112px;
+      right: -10px;
+      bottom: -34px;
+      width: 118px;
+      height: 118px;
       pointer-events: none;
       user-select: none;
-      color: var(--ink-primary);
-      opacity: 0.065;
+      color: #a1a1aa;
+      opacity: 0.1;
       z-index: 0;
     }
 
+    /* siluet ikon samar 3 kolom bawah yang ikut tenggelam rapi di tepi kanan bawah */
     .xu-gw-watermark-sub {
       position: absolute;
       right: -6px;
-      bottom: -8px;
-      width: 56px;
-      height: 56px;
+      bottom: -14px;
+      width: 58px;
+      height: 58px;
       pointer-events: none;
       user-select: none;
-      color: var(--ink-primary);
-      opacity: 0.06;
+      color: #a1a1aa;
+      opacity: 0.095;
       z-index: 0;
     }
 
-    /* lapisan kilau cahaya melintas halus saat angka diperbarui */
-    .xu-gw-hero-box::after,
-    .xu-gw-stat-cell::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      pointer-events: none;
-      opacity: 0;
-      background: linear-gradient(
-        110deg,
-        transparent 15%,
-        rgba(255, 255, 255, 0.09) 48%,
-        rgba(255, 255, 255, 0.16) 52%,
-        rgba(255, 255, 255, 0.06) 58%,
-        transparent 85%
-      );
-      transform: translateX(-120%);
+    :root[data-theme="light"] .xu-gw-watermark-hero,
+    :root[data-theme="light"] .xu-gw-watermark-sub {
+      color: #52525b;
+      opacity: 0.08;
     }
 
-    :root[data-theme="light"] .xu-gw-hero-box::after,
-    :root[data-theme="light"] .xu-gw-stat-cell::after {
-      background: linear-gradient(
-        110deg,
-        transparent 15%,
-        rgba(9, 9, 11, 0.04) 48%,
-        rgba(9, 9, 11, 0.08) 52%,
-        rgba(9, 9, 11, 0.03) 58%,
-        transparent 85%
-      );
+    /* pendaran cahaya murni text-shadow putih lembut saat angka bertambah */
+    .xu-gw-hero-number.xu-gw-glow-active {
+      animation: xuGwHeroTextGlow 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    .xu-gw-cell-shimmer::after {
-      animation: xuGwCellShimmer 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    .xu-gw-sub-number.xu-gw-glow-active {
+      animation: xuGwSubTextGlow 1000ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    /* komponen angka odometer bergulir vertikal */
-    .xu-gw-counter {
+    :root[data-theme="light"] .xu-gw-hero-number.xu-gw-glow-active,
+    :root[data-theme="light"] .xu-gw-sub-number.xu-gw-glow-active {
+      animation: xuGwTextGlowLight 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* baris bawah footer status langsung di atas latar kartu utama tanpa kotak pembungkus */
+    .xu-gw-footer-row {
       position: relative;
       z-index: 2;
-      display: inline-flex;
-      align-items: baseline;
-      justify-content: center;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.15;
-      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), text-shadow 320ms ease;
-    }
-
-    .xu-gw-roll-slot {
-      display: inline-block;
-      height: 1.15em;
-      overflow: hidden;
-      vertical-align: bottom;
-    }
-
-    .xu-gw-roll-track {
-      display: flex;
-      flex-direction: column;
-      will-change: transform;
-      transition: transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .xu-gw-roll-digit {
-      display: block;
-      height: 1.15em;
-      line-height: 1.15em;
-      text-align: center;
-    }
-
-    .xu-gw-roll-static {
-      display: inline-block;
-      height: 1.15em;
-      line-height: 1.15em;
-      vertical-align: bottom;
-    }
-
-    /* efek lonjakan cahaya menyala-nyala saat angka naik secara real-time */
-    .xu-gw-glow-burst {
-      animation: xuGwNumberSurge 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
-    }
-
-    :root[data-theme="light"] .xu-gw-hero-number {
-      animation: none;
-      text-shadow: 0 2px 14px rgba(9, 9, 11, 0.1);
-    }
-
-    :root[data-theme="light"] .xu-gw-glow-burst {
-      animation: xuGwNumberSurgeLight 850ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
-    }
-
-    /* baris bawah kotak status live */
-    .xu-gw-footer-wrap {
-      border-top: 1px solid var(--border-subtle);
-      padding: 0.9rem 1rem;
-    }
-
-    .xu-gw-status-box {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
-      padding: 0.75rem 0.95rem;
-      border-radius: 13px;
-      background-color: var(--bg-input);
-      border: 1px solid var(--border-subtle);
+      gap: 0.85rem;
+      padding: 1.05rem 1.25rem 1.15rem;
+      border-top: 1px solid var(--border-subtle);
+      background: transparent;
     }
 
     .xu-gw-status-text {
       margin: 0;
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       line-height: 1.45;
       color: var(--ink-secondary);
       text-align: left;
@@ -1868,77 +1905,114 @@
 
     .xu-gw-live-dot {
       position: relative;
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       flex: none;
       border-radius: 9999px;
       background-color: var(--accent-main);
-      animation: xuGwLivePulse 2s ease-in-out infinite;
+      animation: xuGwLivePulse 2.1s ease-in-out infinite;
     }
 
-    @keyframes xuGwAmbientGlow {
+    :root[data-theme="light"] .xu-gw-live-dot {
+      animation: xuGwLivePulseLight 2.1s ease-in-out infinite;
+    }
+
+    @keyframes xuGwCardBorderAmbient {
       0%, 100% {
-        text-shadow:
-          0 0 12px rgba(255, 255, 255, 0.28),
-          0 0 28px rgba(255, 255, 255, 0.14);
+        border-color: rgba(255, 255, 255, 0.09);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.13),
+          0 0 22px -12px rgba(255, 255, 255, 0.08),
+          0 14px 36px -18px rgba(0, 0, 0, 0.85);
       }
       50% {
-        text-shadow:
-          0 0 18px rgba(255, 255, 255, 0.52),
-          0 0 38px rgba(255, 255, 255, 0.24);
+        border-color: rgba(255, 255, 255, 0.17);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.24),
+          0 0 28px -10px rgba(255, 255, 255, 0.16),
+          0 14px 36px -18px rgba(0, 0, 0, 0.85);
       }
     }
 
-    @keyframes xuGwNumberSurge {
+    @keyframes xuGwCardBorderSurge {
       0% {
-        transform: scale(1);
-        text-shadow:
-          0 0 14px rgba(255, 255, 255, 0.35),
-          0 0 28px rgba(255, 255, 255, 0.16);
+        border-color: rgba(255, 255, 255, 0.12);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.16),
+          0 0 22px -10px rgba(255, 255, 255, 0.1),
+          0 14px 36px -18px rgba(0, 0, 0, 0.85);
       }
-      30% {
-        transform: scale(1.045);
-        text-shadow:
-          0 0 16px rgba(255, 255, 255, 0.95),
-          0 0 34px rgba(255, 255, 255, 0.65),
-          0 0 56px rgba(255, 255, 255, 0.32);
+      28% {
+        border-color: rgba(255, 255, 255, 0.34);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.42),
+          0 0 36px -8px rgba(255, 255, 255, 0.26),
+          0 14px 36px -18px rgba(0, 0, 0, 0.85);
       }
       100% {
-        transform: scale(1);
-        text-shadow:
-          0 0 12px rgba(255, 255, 255, 0.28),
-          0 0 28px rgba(255, 255, 255, 0.14);
+        border-color: rgba(255, 255, 255, 0.1);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.14),
+          0 0 22px -12px rgba(255, 255, 255, 0.09),
+          0 14px 36px -18px rgba(0, 0, 0, 0.85);
       }
     }
 
-    @keyframes xuGwNumberSurgeLight {
+    @keyframes xuGwCardBorderSurgeLight {
       0% {
-        transform: scale(1);
-        text-shadow: 0 2px 10px rgba(9, 9, 11, 0.1);
+        border-color: rgba(9, 9, 11, 0.12);
+        box-shadow: 0 10px 28px -14px rgba(9, 9, 11, 0.12);
       }
-      30% {
-        transform: scale(1.045);
-        text-shadow:
-          0 0 16px rgba(9, 9, 11, 0.35),
-          0 0 28px rgba(9, 9, 11, 0.18);
+      28% {
+        border-color: rgba(9, 9, 11, 0.3);
+        box-shadow: 0 12px 32px -12px rgba(9, 9, 11, 0.22);
       }
       100% {
-        transform: scale(1);
-        text-shadow: 0 2px 10px rgba(9, 9, 11, 0.1);
+        border-color: rgba(9, 9, 11, 0.12);
+        box-shadow: 0 10px 28px -14px rgba(9, 9, 11, 0.12);
       }
     }
 
-    @keyframes xuGwCellShimmer {
+    @keyframes xuGwHeroTextGlow {
       0% {
-        opacity: 0;
-        transform: translateX(-115%);
+        text-shadow: 0 0 0 rgba(255, 255, 255, 0);
       }
-      25% {
-        opacity: 1;
+      26% {
+        text-shadow:
+          0 0 14px rgba(255, 255, 255, 0.72),
+          0 0 30px rgba(255, 255, 255, 0.38),
+          0 0 52px rgba(255, 255, 255, 0.18);
       }
       100% {
-        opacity: 0;
-        transform: translateX(115%);
+        text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+      }
+    }
+
+    @keyframes xuGwSubTextGlow {
+      0% {
+        text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+      }
+      26% {
+        text-shadow:
+          0 0 10px rgba(255, 255, 255, 0.65),
+          0 0 22px rgba(255, 255, 255, 0.3);
+      }
+      100% {
+        text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+      }
+    }
+
+    @keyframes xuGwTextGlowLight {
+      0% {
+        text-shadow: 0 0 0 rgba(9, 9, 11, 0);
+      }
+      26% {
+        text-shadow:
+          0 0 12px rgba(9, 9, 11, 0.28),
+          0 0 24px rgba(9, 9, 11, 0.12);
+      }
+      100% {
+        text-shadow: 0 0 0 rgba(9, 9, 11, 0);
       }
     }
 
@@ -1946,28 +2020,24 @@
       0%, 100% {
         opacity: 1;
         transform: scale(1);
-        box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55);
+        box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.52);
       }
       50% {
-        opacity: 0.45;
-        transform: scale(0.92);
+        opacity: 0.42;
+        transform: scale(0.9);
         box-shadow: 0 0 0 6px rgba(255, 255, 255, 0);
       }
-    }
-
-    :root[data-theme="light"] .xu-gw-live-dot {
-      animation: xuGwLivePulseLight 2s ease-in-out infinite;
     }
 
     @keyframes xuGwLivePulseLight {
       0%, 100% {
         opacity: 1;
         transform: scale(1);
-        box-shadow: 0 0 0 0 rgba(9, 9, 11, 0.35);
+        box-shadow: 0 0 0 0 rgba(9, 9, 11, 0.32);
       }
       50% {
-        opacity: 0.45;
-        transform: scale(0.92);
+        opacity: 0.42;
+        transform: scale(0.9);
         box-shadow: 0 0 0 6px rgba(9, 9, 11, 0);
       }
     }
@@ -2295,8 +2365,8 @@
             </p>
           </div>
 
-          <div class="xu-gw-bento-card">
-            <!-- baris atas: total pesan diterima global dengan siluet ikon chat di sisi kanan -->
+          <div id="gwStatBentoCard" class="xu-gw-bento-card">
+            <!-- baris atas: total pesan diterima global dengan siluet ikon pesan tenggelam di kanan bawah -->
             <div class="xu-gw-hero-box">
               <svg class="xu-gw-watermark-hero" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
@@ -2353,14 +2423,12 @@
               </div>
             </div>
 
-            <!-- baris bawah: kotak status pembaruan live real-time -->
-            <div class="xu-gw-footer-wrap">
-              <div class="xu-gw-status-box">
-                <span id="gwStatLiveDot" class="xu-gw-live-dot" aria-hidden="true"></span>
-                <p class="xu-gw-status-text">
-                  Statistik live diperbarui secara realtime setiap beberapa detik.
-                </p>
-              </div>
+            <!-- baris bawah: status pembaruan live langsung di atas latar kartu utama -->
+            <div class="xu-gw-footer-row">
+              <span id="gwStatLiveDot" class="xu-gw-live-dot" aria-hidden="true"></span>
+              <p class="xu-gw-status-text">
+                Statistik live diperbarui secara realtime setiap beberapa detik.
+              </p>
             </div>
           </div>
         </section>
