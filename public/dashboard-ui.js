@@ -18,11 +18,14 @@ const uiState = {
   isConsoleWrapEnabled: true,
   wizardStep: 1,
   wizardConnectMethod: 'pairing',
+  wizardVerifyState: 'idle',
+  pendingWizardPayload: null,
   quickNumberMethod: 'pairing',
   quickOnlyMethod: 'pairing',
   activeAuthKind: '',
   authCountdownLeft: AUTH_COUNTDOWN_TOTAL_SEC,
   authCountdownTimer: null,
+  authCountdownRafId: null,
   pendingBackupExport: null,
   pendingRestoreJson: null
 };
@@ -49,20 +52,13 @@ export function formatDisplayPhone(rawPhone) {
 export function isFreeSubscriptionPlan(planName) {
   const clean = String(planName || '').split('•')[0].trim().toLowerCase();
   if (!clean) return true;
-  return /^(free|gratis|starter trial|trial)$/i.test(clean);
+  return /^(free|gratis|starter\s*trial|trial)(\b|$)/i.test(clean);
 }
 
-// memeriksa apakah pengguna sudah pernah melakukan setup awal atau connect bot
+// memeriksa apakah akun sudah pernah berhasil terhubung whatsapp secara permanen
 export function isBotSetupCompleted(databaseObj = appState.lastKnownDatabaseSnapshot) {
   const db = databaseObj || {};
-  return Boolean(
-    db.setupMeta?.completed ||
-    db.phoneNumber ||
-    db.sessionName ||
-    appState.currentConnectionStatus === 'CONNECTED' ||
-    Number(db.totalMessagesReceived || 0) > 0 ||
-    Number(db.totalMessagesSent || 0) > 0
-  );
+  return Boolean(db.hasEverConnected || appState.currentConnectionStatus === 'CONNECTED');
 }
 
 // membuka atau menutup drawer hamburger menu samping kiri
@@ -179,7 +175,7 @@ export function syncManagePanelsForBotType(botType = 'xu_bot') {
   }
 }
 
-// menyinkronkan kartu profil user, paket aktif, instans bot 2x2, dan tombol buat/kelola bot
+// menyinkronkan kartu profil user, paket aktif, instans bot 2x2, dot status, dan tombol buat/kelola bot
 export function syncHomeProfileAndInstanceUI(databaseObj = appState.lastKnownDatabaseSnapshot) {
   const db = databaseObj || {};
   const setup = db.setupMeta || {};
@@ -208,14 +204,13 @@ export function syncHomeProfileAndInstanceUI(databaseObj = appState.lastKnownDat
     homeRoleEl.className = appState.isCurrentUserAdmin ? 'role-hex-badge role-hex-developer' : 'role-hex-badge role-hex-member';
   }
 
-  const dotColorClass = isOnline ? 'bg-emerald-400' : (isConnecting ? 'bg-amber-400 animate-pulse' : 'bg-rose-500');
+  const dotStatusAttr = isOnline ? 'online' : (isConnecting ? 'connecting' : 'offline');
   const statusTextShort = isOnline ? 'Online' : (isConnecting ? 'Connecting' : 'Offline');
-  if (getEl('navAvatarStatusDot')) getEl('navAvatarStatusDot').className = `absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ${dotColorClass} ring-2 ring-[#09090b]`;
-  if (getEl('homeProfileStatusDot')) getEl('homeProfileStatusDot').className = `absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full ${dotColorClass} ring-2 ring-[#111114]`;
-  if (getEl('dropdownConnDot')) getEl('dropdownConnDot').className = `w-1.5 h-1.5 rounded-full ${dotColorClass}`;
+  if (getEl('navAvatarStatusDot')) getEl('navAvatarStatusDot').setAttribute('data-conn-status', dotStatusAttr);
+  if (getEl('homeProfileStatusDot')) getEl('homeProfileStatusDot').setAttribute('data-conn-status', dotStatusAttr);
+  if (getEl('dropdownConnDot')) getEl('dropdownConnDot').setAttribute('data-conn-status', dotStatusAttr);
   if (getEl('dropdownConnText')) getEl('dropdownConnText').textContent = statusTextShort;
 
-  // tombol buat bot vs kelola bot berdasarkan riwayat setup akun
   const primaryLabelEl = getEl('homePrimaryBotActionLabel');
   const primaryIconEl = getEl('homePrimaryBotActionIcon');
   const ctaLabelEl = getEl('homeCtaPrimaryLabel');
@@ -228,7 +223,6 @@ export function syncHomeProfileAndInstanceUI(databaseObj = appState.lastKnownDat
   }
   if (ctaLabelEl) ctaLabelEl.textContent = isSetupDone ? 'Kelola Instans Bot' : 'Buat Bot Sekarang';
 
-  // kartu instans bot 2x2
   const botPhoneRaw = db.phoneNumber || setup.botNumber || '';
   if (getEl('instanceBotPhone')) getEl('instanceBotPhone').textContent = formatDisplayPhone(botPhoneRaw);
   if (getEl('instanceMessagesReceived')) {
@@ -245,7 +239,6 @@ export function syncHomeProfileAndInstanceUI(databaseObj = appState.lastKnownDat
     getEl('botEngineActivePill').textContent = activeType === 'private_bot' ? 'PRIVATE BOT' : 'XU BOT';
   }
 
-  // paket aktif: free selamanya tanpa perpanjang, atau paket berbayar dengan tombol perpanjang <= 3 hari
   const sub = db.subscription || appState.lastSubscriptionMeta || {};
   const rawPlan = String(sub.plan || 'Free').split('•')[0].trim() || 'Free';
   const isFree = isFreeSubscriptionPlan(rawPlan);
@@ -309,9 +302,11 @@ export function updateInstanceUptimeDisplay(formattedTime) {
 
 // menyinkronkan status aktif tombol start, stop, dan keluar di konsol
 export function syncConnectionControlsUI() {
+  const db = appState.lastKnownDatabaseSnapshot || {};
   const status = appState.currentConnectionStatus;
   const isOnline = status === 'CONNECTED';
   const isConnecting = status === 'CONNECTING';
+  const hasStoredSession = Boolean(db.hasEverConnected || db.sessionName);
 
   const startBtn = getEl('consoleStartBtn');
   const stopBtn = getEl('consoleStopBtn');
@@ -320,7 +315,7 @@ export function syncConnectionControlsUI() {
 
   if (startBtn) startBtn.disabled = isOnline || isConnecting;
   if (stopBtn) stopBtn.disabled = !isOnline && !isConnecting;
-  if (logoutBtn) logoutBtn.disabled = !isBotSetupCompleted() && !isOnline && !isConnecting;
+  if (logoutBtn) logoutBtn.disabled = !hasStoredSession && !isOnline && !isConnecting;
 
   if (controlsWrap) {
     controlsWrap.classList.toggle('hidden', !isOnline);
@@ -352,74 +347,96 @@ export function showConnectionPanelState(stateName, { showTimeoutAlert = false }
   }
 }
 
-// menghentikan hitung mundur 60 detik kode pairing / qr
+// menghentikan hitung mundur 60 detik kode pairing / qr beserta animasi frame
 export function stopAuthCountdownTimer() {
   if (uiState.authCountdownTimer) {
     clearInterval(uiState.authCountdownTimer);
     uiState.authCountdownTimer = null;
   }
+  if (uiState.authCountdownRafId) {
+    cancelAnimationFrame(uiState.authCountdownRafId);
+    uiState.authCountdownRafId = null;
+  }
   uiState.activeAuthKind = '';
 }
 
-// memulai hitung mundur 60 detik dengan progress bar dan tombol coba lagi saat 0s
+// memulai hitung mundur 60 detik dengan garis menyusut mulus 60fps berbasis requestAnimationFrame
 function startAuthCountdownTimer(authKind) {
   stopAuthCountdownTimer();
   uiState.activeAuthKind = authKind;
   uiState.authCountdownLeft = AUTH_COUNTDOWN_TOTAL_SEC;
 
   const isPairing = authKind === 'pairing';
+  const durationMs = AUTH_COUNTDOWN_TOTAL_SEC * 1000;
+  const startedAtMs = performance.now();
+  let lastDisplayedSec = AUTH_COUNTDOWN_TOTAL_SEC;
+
   const expiredOverlays = isPairing
     ? ['connPairingExpiredOverlay', 'wizPairingExpiredOverlay']
     : ['connQrExpiredOverlay', 'wizQrExpiredOverlay'];
   const dimTargets = isPairing
     ? ['connPairingBoxes', 'wizPairingBoxes']
     : ['qrCodeImageElement', 'wizQrImage'];
+  const barIds = isPairing
+    ? ['connPairingProgressBar', 'wizPairingProgressBar']
+    : ['connQrProgressBar', 'wizQrProgressBar'];
+  const secIds = isPairing
+    ? ['connPairingCountdownSec', 'wizPairingCountdownSec']
+    : ['connQrCountdownSec', 'wizQrCountdownSec'];
 
   expiredOverlays.forEach((id) => getEl(id)?.classList.add('hidden'));
   dimTargets.forEach((id) => getEl(id)?.classList.remove('opacity-25'));
+  secIds.forEach((id) => {
+    const el = getEl(id);
+    if (el) el.textContent = `${AUTH_COUNTDOWN_TOTAL_SEC}s`;
+  });
+  barIds.forEach((id) => {
+    const bar = getEl(id);
+    if (bar) bar.style.transform = 'scaleX(1)';
+  });
 
-  const paintProgress = () => {
-    const secText = `${uiState.authCountdownLeft}s`;
-    const pct = `${Math.max(0, Math.round((uiState.authCountdownLeft / AUTH_COUNTDOWN_TOTAL_SEC) * 100))}%`;
+  const tickSmoothFrame = (nowMs) => {
+    const elapsedMs = Math.max(0, nowMs - startedAtMs);
+    const remainingMs = Math.max(0, durationMs - elapsedMs);
+    const ratio = remainingMs / durationMs;
+    const nextSec = Math.max(0, Math.ceil(remainingMs / 1000));
 
-    if (isPairing) {
-      if (getEl('connPairingCountdownSec')) getEl('connPairingCountdownSec').textContent = secText;
-      if (getEl('wizPairingCountdownSec')) getEl('wizPairingCountdownSec').textContent = secText;
-      if (getEl('connPairingProgressBar')) getEl('connPairingProgressBar').style.width = pct;
-      if (getEl('wizPairingProgressBar')) getEl('wizPairingProgressBar').style.width = pct;
-    } else {
-      if (getEl('connQrCountdownSec')) getEl('connQrCountdownSec').textContent = secText;
-      if (getEl('wizQrCountdownSec')) getEl('wizQrCountdownSec').textContent = secText;
-      if (getEl('connQrProgressBar')) getEl('connQrProgressBar').style.width = pct;
-      if (getEl('wizQrProgressBar')) getEl('wizQrProgressBar').style.width = pct;
+    barIds.forEach((id) => {
+      const bar = getEl(id);
+      if (bar) bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    });
+
+    if (nextSec !== lastDisplayedSec) {
+      lastDisplayedSec = nextSec;
+      uiState.authCountdownLeft = nextSec;
+      const secText = `${nextSec}s`;
+      secIds.forEach((id) => {
+        const el = getEl(id);
+        if (el) el.textContent = secText;
+      });
     }
-  };
 
-  paintProgress();
-
-  uiState.authCountdownTimer = setInterval(() => {
-    uiState.authCountdownLeft -= 1;
-    if (uiState.authCountdownLeft <= 0) {
+    if (remainingMs <= 0) {
+      uiState.authCountdownRafId = null;
       uiState.authCountdownLeft = 0;
-      paintProgress();
-      clearInterval(uiState.authCountdownTimer);
-      uiState.authCountdownTimer = null;
-
       expiredOverlays.forEach((id) => getEl(id)?.classList.remove('hidden'));
       dimTargets.forEach((id) => getEl(id)?.classList.add('opacity-25'));
       return;
     }
-    paintProgress();
-  }, 1000);
+
+    uiState.authCountdownRafId = requestAnimationFrame(tickSmoothFrame);
+  };
+
+  uiState.authCountdownRafId = requestAnimationFrame(tickSmoothFrame);
 }
 
-// membangun deretan 8 kotak karakter kode pairing seperti desain referensi
+// membangun deretan 8 kotak karakter kode pairing sejajar dalam 1 baris grid
 function buildPairingBoxesHtml(rawCode) {
   const clean = String(rawCode || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
   const padded = (clean || '--------').slice(0, 8).padEnd(8, '-');
   const firstHalf = padded.slice(0, 4).split('').map((ch) => `<span class="xu-pairing-char-box">${escapeHtmlString(ch)}</span>`).join('');
   const secondHalf = padded.slice(4, 8).split('').map((ch) => `<span class="xu-pairing-char-box">${escapeHtmlString(ch)}</span>`).join('');
-  return `${firstHalf}<span class="px-1 font-mono-code text-slate-500 font-bold">-</span>${secondHalf}`;
+  return `${firstHalf}<span class="font-mono-code text-slate-500 font-bold text-center select-none">-</span>${secondHalf}`;
 }
 
 // menampilkan kode pairing di kartu status koneksi maupun modal wizard aktif
@@ -520,18 +537,20 @@ export function handleHomeCtaPrimaryAction() {
   }
 }
 
-// aksi tombol start pada konsol: buka wizard jika belum setup, atau mulai sesi langsung
+// aksi tombol start pada konsol: sambungkan sesi tersimpan, atau buka wizard jika belum setup
 export function handleConsoleStartBot() {
-  if (!isBotSetupCompleted()) {
+  const db = appState.lastKnownDatabaseSnapshot || {};
+  const hasSavedAuthConfig = Boolean(db.hasEverConnected || db.sessionName || db.setupMeta?.completed || db.phoneNumber);
+
+  if (!hasSavedAuthConfig) {
     openCreateBotWizardModal();
     return;
   }
 
-  const db = appState.lastKnownDatabaseSnapshot || {};
   const method = db.setupMeta?.connectMethod === 'qr' ? 'qr' : 'pairing';
   const phoneNumber = normalizeIndoPhoneInput(db.setupMeta?.botNumber || db.phoneNumber || '');
 
-  if (method === 'pairing' && phoneNumber.length < 8) {
+  if (method === 'pairing' && phoneNumber.length < 8 && !db.sessionName) {
     openBotNumberQuickModal();
     showCyberToast('Nomor Bot Diperlukan', 'Masukkan nomor WhatsApp bot terlebih dahulu.', 'info');
     return;
@@ -656,7 +675,7 @@ export function selectWizardConnectMethod(method) {
   if (getEl('wizMethodQrBtn')) getEl('wizMethodQrBtn').className = isQr ? activeCls : inactiveCls;
 }
 
-// mengeksekusi simpan konfigurasi wizard, verifikasi singkat, dan memulai koneksi bot
+// membuka kartu interaktif klik untuk verifikasi pada langkah 5 wizard setup
 export function startCreateBotWizardConnection() {
   const ownerName = String(getEl('wizOwnerNameInput')?.value || '').trim();
   const ownerNumber = normalizeIndoPhoneInput(getEl('wizOwnerNumberInput')?.value || '');
@@ -673,41 +692,74 @@ export function startCreateBotWizardConnection() {
     return;
   }
 
+  uiState.wizardVerifyState = 'idle';
+  uiState.pendingWizardPayload = {
+    ownerName,
+    ownerNumber,
+    botNumber,
+    connectMethod,
+    botType,
+    startConnection: true
+  };
+
   goCreateBotWizardStep(5);
-  getEl('wizVerifyBox')?.classList.remove('hidden');
+
+  const verifyBtn = getEl('wizVerifyTriggerBtn');
+  if (verifyBtn) {
+    verifyBtn.disabled = false;
+    verifyBtn.setAttribute('data-verify-state', 'idle');
+  }
+  if (getEl('wizVerifyTitle')) getEl('wizVerifyTitle').textContent = 'Klik untuk verifikasi';
+  if (getEl('wizVerifySub')) getEl('wizVerifySub').textContent = 'Pemeriksaan keamanan sederhana oleh Xu Core';
+  if (getEl('wizVerifyIcon')) {
+    getEl('wizVerifyIcon').className = 'w-8 h-8 rounded-lg bg-slate-900 border-2 border-slate-600 flex items-center justify-center shrink-0';
+    getEl('wizVerifyIcon').innerHTML = '';
+  }
+
   getEl('wizLoadingBox')?.classList.add('hidden');
   getEl('wizResultPairingBox')?.classList.add('hidden');
   getEl('wizResultQrBox')?.classList.add('hidden');
+}
 
+// mengeksekusi verifikasi klik interaktif -> spinner -> terverifikasi hijau -> mulai koneksi whatsapp
+export function triggerWizardHumanVerification() {
+  if (uiState.wizardVerifyState !== 'idle' || !uiState.pendingWizardPayload) return;
+
+  const verifyBtn = getEl('wizVerifyTriggerBtn');
+  const payload = uiState.pendingWizardPayload;
+  uiState.wizardVerifyState = 'verifying';
+
+  if (verifyBtn) {
+    verifyBtn.disabled = true;
+    verifyBtn.setAttribute('data-verify-state', 'verifying');
+  }
   if (getEl('wizVerifyTitle')) getEl('wizVerifyTitle').textContent = 'Memverifikasi...';
-  if (getEl('wizVerifySub')) getEl('wizVerifySub').textContent = 'Pemeriksaan keamanan oleh Xu Core';
+  if (getEl('wizVerifySub')) getEl('wizVerifySub').textContent = 'Memeriksa sesi dan keamanan perangkat';
   if (getEl('wizVerifyIcon')) {
+    getEl('wizVerifyIcon').className = 'w-8 h-8 rounded-lg bg-slate-900 border-2 border-slate-700 flex items-center justify-center shrink-0';
     getEl('wizVerifyIcon').innerHTML = '<span class="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin"></span>';
   }
 
   setTimeout(() => {
-    if (getEl('wizVerifyTitle')) getEl('wizVerifyTitle').textContent = 'Berhasil diverifikasi';
-    if (getEl('wizVerifySub')) getEl('wizVerifySub').textContent = 'Menyimpan konfigurasi & menyiapkan sesi WhatsApp';
+    uiState.wizardVerifyState = 'verified';
+    if (verifyBtn) verifyBtn.setAttribute('data-verify-state', 'verified');
+    if (getEl('wizVerifyTitle')) getEl('wizVerifyTitle').textContent = 'Terverifikasi';
+    if (getEl('wizVerifySub')) getEl('wizVerifySub').textContent = 'Pemeriksaan keamanan selesai';
     if (getEl('wizVerifyIcon')) {
+      getEl('wizVerifyIcon').className = 'w-8 h-8 rounded-lg bg-emerald-500/15 border-2 border-emerald-500/45 flex items-center justify-center shrink-0';
       getEl('wizVerifyIcon').innerHTML = '<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="M5 13l4 4L19 7"/></svg>';
     }
+
     getEl('wizLoadingBox')?.classList.remove('hidden');
     if (getEl('wizLoadingSub')) {
-      getEl('wizLoadingSub').textContent = connectMethod === 'qr'
+      getEl('wizLoadingSub').textContent = payload.connectMethod === 'qr'
         ? 'Mohon tunggu sebentar, sedang mengambil QR Code dari server...'
         : 'Mohon tunggu sebentar, sedang menerbitkan Kode Pairing 8 digit...';
     }
 
     showConnectionPanelState('loading');
-    getSocketClient()?.emit('bot:setup:save', {
-      ownerName,
-      ownerNumber,
-      botNumber,
-      connectMethod,
-      botType,
-      startConnection: true
-    });
-  }, 650);
+    getSocketClient()?.emit('bot:setup:save', payload);
+  }, 750);
 }
 
 // modal pengaturan cepat 1: pemilik bot
@@ -1088,6 +1140,7 @@ exposeToWindow({
   goCreateBotWizardStep,
   selectWizardConnectMethod,
   startCreateBotWizardConnection,
+  triggerWizardHumanVerification,
   retryActiveConnectionAuth,
   handleHomePrimaryBotAction,
   handleHomeCtaPrimaryAction,

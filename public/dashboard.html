@@ -1207,13 +1207,200 @@
     ::-webkit-scrollbar-thumb { background: #52525b; border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--accent-main); }
   </style>
+  <style id="xuDashboardFixV2Style">
+    /* brand statis xu core di header tanpa canvas animasi */
+    .xu-brand-static-title {
+      font-family: 'Outfit', 'Poppins', sans-serif;
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      color: var(--ink-primary);
+      white-space: nowrap;
+    }
+
+    /* side drawer sebagian layar dengan backdrop transparan buram di sisi kanan */
+    #xuHamburgerBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background-color: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    #xuHamburgerBackdrop.hidden {
+      display: none !important;
+    }
+    #xuHamburgerDrawer {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 55;
+      width: 78vw;
+      max-width: 300px;
+      background-color: var(--bg-page);
+      border-right: 1px solid var(--border-subtle);
+      transform: translateX(-100%);
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #xuHamburgerDrawer.xu-drawer-open {
+      transform: translateX(0);
+    }
+    .xu-drawer-tree {
+      margin-left: 1.15rem;
+      padding-left: 0.75rem;
+      border-left: 1px solid var(--border-subtle);
+    }
+
+    /* posisi presisi status dot pada avatar beranda dan header */
+    .xu-avatar-stage {
+      position: relative;
+      display: inline-block;
+      width: 80px;
+      height: 80px;
+      flex: none;
+    }
+    .xu-avatar-edit-btn {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--bg-card);
+      z-index: 3;
+    }
+    .xu-avatar-status-dot {
+      position: absolute;
+      right: 2px;
+      bottom: 2px;
+      width: 15px;
+      height: 15px;
+      border-radius: 9999px;
+      border: 2.5px solid var(--bg-card);
+      z-index: 3;
+      transition: background-color 0.2s ease;
+    }
+    .xu-header-status-dot {
+      position: absolute;
+      right: -1px;
+      bottom: -1px;
+      width: 11px;
+      height: 11px;
+      border-radius: 9999px;
+      border: 2px solid var(--bg-page);
+      z-index: 3;
+      transition: background-color 0.2s ease;
+    }
+
+    @keyframes xuDotConnPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.88); }
+    }
+    [data-conn-status="online"] {
+      background-color: #34d399 !important;
+      animation: none !important;
+    }
+    [data-conn-status="connecting"] {
+      background-color: #fbbf24 !important;
+      animation: xuDotConnPulse 1.1s ease-in-out infinite !important;
+    }
+    [data-conn-status="offline"] {
+      background-color: #f43f5e !important;
+      animation: none !important;
+    }
+
+    /* tombol konsol start, stop, keluar ber kontras tinggi */
+    #consoleStartBtn {
+      background-color: var(--accent-main) !important;
+      color: var(--accent-ink) !important;
+    }
+    #consoleStopBtn {
+      background-color: #d99b16 !important;
+      color: #09090b !important;
+    }
+    #consoleStopBtn:hover:not(:disabled) {
+      background-color: #eab308 !important;
+    }
+    #logoutSessionBtn {
+      background-color: #b91c1c !important;
+      color: #ffffff !important;
+    }
+    #logoutSessionBtn:hover:not(:disabled) {
+      background-color: #dc2626 !important;
+    }
+    #consoleStartBtn:disabled,
+    #consoleStopBtn:disabled,
+    #logoutSessionBtn:disabled {
+      opacity: 0.38 !important;
+      cursor: not-allowed !important;
+    }
+
+    /* kode pairing 8 digit selalu sejajar 1 baris rapi di layar mobile maupun desktop */
+    #connPairingBoxes,
+    #wizPairingBoxes {
+      display: grid !important;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) 14px repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      width: 100%;
+      max-width: 340px;
+      margin: 0 auto;
+      align-items: center;
+      justify-items: center;
+    }
+    #connPairingBoxes .xu-pairing-char-box,
+    #wizPairingBoxes .xu-pairing-char-box {
+      width: 100% !important;
+      min-width: 0 !important;
+      height: 40px;
+      font-size: clamp(0.85rem, 3.8vw, 1.05rem);
+      padding: 0;
+    }
+
+    /* garis progress hitung mundur 60 detik mulus berbasis transform scaleX 60fps */
+    #connPairingProgressBar,
+    #wizPairingProgressBar,
+    #connQrProgressBar,
+    #wizQrProgressBar {
+      width: 100% !important;
+      transform-origin: left center;
+      will-change: transform;
+      transition: none !important;
+    }
+
+    /* kotak verifikasi klik interaktif pada wizard setup */
+    #wizVerifyTriggerBtn {
+      width: 100%;
+      text-align: left;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+    #wizVerifyTriggerBtn[data-verify-state="verified"] {
+      border-color: rgba(16, 185, 129, 0.45) !important;
+      background-color: rgba(16, 185, 129, 0.08) !important;
+    }
+
+    /* bottom nav 6 menu rapi beserta indikator equalizer musik latar belakang */
+    #bottomWorkspaceNav {
+      max-width: 480px !important;
+    }
+    #bottomWorkspaceNav .bnav-icon-pill {
+      width: 34px !important;
+    }
+    #bottomWorkspaceNav .bnav-label {
+      font-size: 9px !important;
+    }
+  </style>
 </head>
 
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
 
-  <!-- navbar utama sticky dengan logo xu core, canvas animasi, fullscreen, tema, lonceng, avatar status, dan hamburger -->
+  <!-- navbar utama sticky dengan teks brand statis xu core, fullscreen, tema, lonceng, avatar status, dan hamburger -->
   <header class="header-shell sticky top-0 z-40 flex items-center justify-between gap-2 w-full overflow-visible py-2 backdrop-blur-xl">
-    <!-- grup kiri: logo monogram xu dan teks animasi canvas xu core -->
+    <!-- grup kiri: logo monogram xu dan brand statis xu core -->
     <div class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
       <a href="/dashboard" class="flex items-center gap-2 shrink-0 select-none group" aria-label="Xu Core">
         <svg class="w-8 h-8 shrink-0 transition-transform duration-200 group-hover:scale-105" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" aria-hidden="true">
@@ -1222,27 +1409,12 @@
             <path d="M 12.5 41.2 C 14.5 38.2, 19.2 32.2, 24.6 25.8 C 28.5 21.2, 32.2 17.8, 33.2 18.5 C 34.2 19.2, 31.2 24.2, 26.5 30.5 C 21.5 37.2, 15.8 43.5, 14.2 43.8 C 13.2 44.0, 11.8 42.2, 12.5 41.2 Z" />
           </g>
         </svg>
-        <span class="sr-only">XU CORE</span>
-        <canvas id="headerBrandTextCanvas" class="brand-canvas" aria-hidden="true"></canvas>
+        <span class="xu-brand-static-title">Xu Core</span>
       </a>
     </div>
 
-    <!-- grup kanan: musik indikator, fullscreen, tema, lonceng, avatar status, dan hamburger -->
+    <!-- grup kanan: fullscreen, tema, lonceng, avatar status, dan hamburger -->
     <div class="relative z-20 flex items-center justify-end gap-1.5 shrink-0 flex-none">
-      <!-- tombol pintasan musik header dengan indikator aktif -->
-      <button id="headerMusicTriggerBtn" type="button" onclick="window.XuCoreMusic?.open()" title="Xu Core Music" aria-label="Xu Core Music" class="header-action-icon relative cursor-pointer">
-        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
-        </svg>
-        <span data-xu-music-indicator class="hidden absolute -top-1 -right-1 px-1 h-3.5 rounded-full bg-emerald-500 items-center justify-center shadow">
-          <span class="xu-nav-music-eq">
-            <span class="xu-eq-b1 !bg-slate-950 !h-2"></span>
-            <span class="xu-eq-b2 !bg-slate-950 !h-2.5"></span>
-            <span class="xu-eq-b3 !bg-slate-950 !h-1.5"></span>
-          </span>
-        </span>
-      </button>
-
       <!-- tombol layar penuh -->
       <button id="fullscreenToggleBtn" type="button" data-fullscreen="false" onclick="window.toggleDashboardFullscreen && window.toggleDashboardFullscreen(event)" title="Layar Penuh" aria-label="Layar Penuh" class="header-action-icon cursor-pointer">
         <svg class="fullscreen-icon-enter w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1280,7 +1452,7 @@
       <div class="relative flex items-center shrink-0 flex-none">
         <button type="button" onclick="toggleUserDropdownMenu(event)" aria-label="Menu Profil" class="header-avatar-btn">
           <img id="navGoogleAvatar" src="https://ui-avatars.com/api/?name=U&background=18181b&color=fff" alt="U" class="w-full h-full rounded-full object-cover" />
-          <span id="navAvatarStatusDot" class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-[#09090b]"></span>
+          <span id="navAvatarStatusDot" data-conn-status="offline" class="xu-header-status-dot"></span>
         </button>
 
         <!-- dropdown profil kompatibel injeksi server-side navAdminPanelLink -->
@@ -1291,8 +1463,8 @@
               <p id="navGoogleGivenName" class="font-bold text-white truncate">Memuat...</p>
               <p id="dropdownProfileSub" class="text-[10px] font-mono-code text-slate-400 truncate mt-0.5">-</p>
               <div class="flex items-center justify-between gap-2 mt-1">
-                <span class="inline-flex items-center gap-1 text-[10px] font-mono-code text-slate-400">
-                  <span id="dropdownConnDot" class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                <span class="inline-flex items-center gap-1.5 text-[10px] font-mono-code text-slate-400">
+                  <span id="dropdownConnDot" data-conn-status="offline" class="w-2 h-2 rounded-full"></span>
                   <span id="dropdownConnText">Offline</span>
                 </span>
                 <span id="navRoleBadge" class="role-hex-badge role-hex-member shrink-0">MEMBER</span>
@@ -1361,98 +1533,94 @@
     </div>
   </header>
 
-  <!-- drawer hamburger menu kiri bergaya accordion khusus fitur xu core -->
-  <div id="xuHamburgerBackdrop" onclick="toggleHamburgerDrawer(false)" class="fixed inset-0 z-50 hidden bg-black/75"></div>
-  <aside id="xuHamburgerDrawer" aria-label="Menu Samping Xu Core" class="xu-drawer-panel fixed top-0 bottom-0 left-0 z-[55] w-[82vw] max-w-[300px] flex flex-col overflow-hidden shadow-2xl">
+  <!-- backdrop kanan semi-transparan buram untuk menutup side drawer -->
+  <div id="xuHamburgerBackdrop" onclick="toggleHamburgerDrawer(false)" class="hidden"></div>
+
+  <!-- side drawer kiri sebagian layar bergaya pohon navigasi bersih -->
+  <aside id="xuHamburgerDrawer" aria-label="Menu Samping Xu Core" class="flex flex-col overflow-hidden shadow-2xl">
     <div class="px-4 py-3.5 border-b border-slate-800/80 flex items-center justify-between gap-2 shrink-0">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="xu-display-italic text-lg text-white truncate">Xu Core</span>
-      </div>
+      <span class="xu-display-italic text-lg text-white truncate">Xu Core</span>
       <button type="button" onclick="toggleHamburgerDrawer(false)" aria-label="Tutup Menu" class="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 text-slate-300 hover:text-white flex items-center justify-center shrink-0">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
     </div>
 
-    <div class="flex-1 overflow-y-auto px-3 py-3 space-y-1.5 text-xs">
-      <!-- beranda -->
-      <button type="button" onclick="switchWorkspaceTab('dashboard'); toggleHamburgerDrawer(false);" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-900 text-slate-200 font-semibold flex items-center gap-2.5 transition-colors">
-        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-        <span>Beranda</span>
-      </button>
+    <div class="flex-1 overflow-y-auto px-3 py-3 space-y-2 text-xs">
+      <!-- grup utama -->
+      <div>
+        <button type="button" onclick="toggleDrawerGroup('drawerGrpMain', this)" aria-expanded="true" class="w-full px-2.5 py-2 rounded-lg hover:bg-slate-900 text-white font-bold flex items-center justify-between gap-2 transition-colors">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+            <span>Utama</span>
+          </span>
+          <svg class="w-3.5 h-3.5 text-slate-400 transition-transform rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+        <div id="drawerGrpMain" class="xu-drawer-tree mt-1 space-y-0.5">
+          <button type="button" onclick="switchWorkspaceTab('dashboard'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-200 font-semibold transition-colors">Beranda</button>
+          <button type="button" onclick="switchWorkspaceTab('commands'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Direktori Commands</button>
+          <button type="button" onclick="switchWorkspaceTab('gateway'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">API Gateway &amp; Webhook</button>
+        </div>
+      </div>
 
-      <!-- grup accordion kelola bot & config -->
-      <div class="rounded-xl border border-slate-800/80 overflow-hidden">
-        <button type="button" onclick="toggleDrawerGroup('drawerGrpManage', this)" aria-expanded="true" class="w-full px-3 py-2.5 bg-slate-900/70 hover:bg-slate-900 text-white font-bold flex items-center justify-between gap-2 transition-colors">
+      <!-- grup kelola bot & config -->
+      <div>
+        <button type="button" onclick="toggleDrawerGroup('drawerGrpManage', this)" aria-expanded="true" class="w-full px-2.5 py-2 rounded-lg hover:bg-slate-900 text-white font-bold flex items-center justify-between gap-2 transition-colors">
           <span class="flex items-center gap-2.5">
             <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
             <span>Kelola Bot &amp; Config</span>
           </span>
           <svg class="w-3.5 h-3.5 text-slate-400 transition-transform rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
         </button>
-        <div id="drawerGrpManage" class="pl-4 pr-2 py-1.5 space-y-1 border-t border-slate-800/70 bg-slate-950/40">
-          <button type="button" onclick="openManageSubTab('basic'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Pengaturan Dasar &amp; Pesan Sistem</button>
-          <button type="button" onclick="openManageSubTab('ai'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Auto-Reply &amp; AI Persona</button>
-          <button type="button" onclick="openManageSubTab('entities'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Manajemen User &amp; Grup</button>
-          <button type="button" onclick="openManageSubTab('broadcast'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Broadcast &amp; Pesan Terjadwal</button>
-          <button type="button" onclick="openManageSubTab('catalog'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Katalog Fitur Bot</button>
-          <button type="button" onclick="openManageSubTab('backup'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Backup &amp; Restore Database</button>
+        <div id="drawerGrpManage" class="xu-drawer-tree mt-1 space-y-0.5">
+          <button type="button" onclick="openManageSubTab('basic'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Pengaturan Dasar</button>
+          <button type="button" onclick="openManageSubTab('ai'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Auto-Reply &amp; AI Persona</button>
+          <button type="button" onclick="openManageSubTab('entities'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Manajemen User &amp; Grup</button>
+          <button type="button" onclick="openManageSubTab('broadcast'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Broadcast &amp; Jadwal</button>
+          <button type="button" onclick="openManageSubTab('catalog'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Katalog Fitur Bot</button>
+          <button type="button" onclick="openManageSubTab('backup'); toggleHamburgerDrawer(false);" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Backup &amp; Restore</button>
         </div>
       </div>
 
-      <!-- direktori commands -->
-      <button type="button" onclick="switchWorkspaceTab('commands'); toggleHamburgerDrawer(false);" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-900 text-slate-200 font-semibold flex items-center gap-2.5 transition-colors">
-        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h16"/></svg>
-        <span>Direktori Commands</span>
-      </button>
-
-      <!-- api gateway & webhook -->
-      <button type="button" onclick="switchWorkspaceTab('gateway'); toggleHamburgerDrawer(false);" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-900 text-slate-200 font-semibold flex items-center gap-2.5 transition-colors">
-        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-        <span>API Gateway &amp; Webhook</span>
-      </button>
-
-      <!-- grup accordion komunitas & media -->
-      <div class="rounded-xl border border-slate-800/80 overflow-hidden">
-        <button type="button" onclick="toggleDrawerGroup('drawerGrpComm', this)" aria-expanded="true" class="w-full px-3 py-2.5 bg-slate-900/70 hover:bg-slate-900 text-white font-bold flex items-center justify-between gap-2 transition-colors">
+      <!-- grup komunitas & media -->
+      <div>
+        <button type="button" onclick="toggleDrawerGroup('drawerGrpComm', this)" aria-expanded="true" class="w-full px-2.5 py-2 rounded-lg hover:bg-slate-900 text-white font-bold flex items-center justify-between gap-2 transition-colors">
           <span class="flex items-center gap-2.5">
             <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
             <span>Komunitas &amp; Media</span>
           </span>
           <svg class="w-3.5 h-3.5 text-slate-400 transition-transform rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
         </button>
-        <div id="drawerGrpComm" class="pl-4 pr-2 py-1.5 space-y-1 border-t border-slate-800/70 bg-slate-950/40">
-          <a href="/chat" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white flex items-center justify-between transition-colors">
-            <span>Xu Core Community / Chat</span>
-          </a>
-          <button type="button" onclick="toggleHamburgerDrawer(false); window.XuCoreMusic?.open();" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white flex items-center justify-between gap-2 transition-colors">
+        <div id="drawerGrpComm" class="xu-drawer-tree mt-1 space-y-0.5">
+          <a href="/chat" class="block px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Xu Core Community / Chat</a>
+          <button type="button" onclick="toggleHamburgerDrawer(false); window.XuCoreMusic?.open();" class="w-full px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white flex items-center justify-between gap-2 transition-colors">
             <span>Xu Core Music</span>
             <span data-xu-music-track-badge class="hidden px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-mono-code text-[9px] font-bold">Memutar</span>
           </button>
         </div>
       </div>
 
-      <!-- grup accordion layanan & bantuan -->
-      <div class="rounded-xl border border-slate-800/80 overflow-hidden">
-        <button type="button" onclick="toggleDrawerGroup('drawerGrpHelp', this)" aria-expanded="true" class="w-full px-3 py-2.5 bg-slate-900/70 hover:bg-slate-900 text-white font-bold flex items-center justify-between gap-2 transition-colors">
+      <!-- grup layanan & bantuan -->
+      <div>
+        <button type="button" onclick="toggleDrawerGroup('drawerGrpHelp', this)" aria-expanded="true" class="w-full px-2.5 py-2 rounded-lg hover:bg-slate-900 text-white font-bold flex items-center justify-between gap-2 transition-colors">
           <span class="flex items-center gap-2.5">
             <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
             <span>Layanan &amp; Bantuan</span>
           </span>
           <svg class="w-3.5 h-3.5 text-slate-400 transition-transform rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
         </button>
-        <div id="drawerGrpHelp" class="pl-4 pr-2 py-1.5 space-y-1 border-t border-slate-800/70 bg-slate-950/40">
-          <a href="/sewabot" class="block px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Sewa Bot (QRIS)</a>
-          <button type="button" onclick="toggleHamburgerDrawer(false); openVoucherRedeemModal();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-emerald-400 transition-colors">Redeem Voucher</button>
-          <a href="/dokumentasi" class="block px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Dokumentasi</a>
-          <a href="/tutorial" class="block px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Tutorial</a>
-          <button type="button" onclick="toggleHamburgerDrawer(false); openFeatureSuggestionModal();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Saran Fitur / Plugin</button>
-          <button type="button" onclick="toggleHamburgerDrawer(false); openXuCsAiDialog();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">CS AI Xu Core</button>
+        <div id="drawerGrpHelp" class="xu-drawer-tree mt-1 space-y-0.5">
+          <a href="/sewabot" class="block px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Sewa Bot (QRIS)</a>
+          <button type="button" onclick="toggleHamburgerDrawer(false); openVoucherRedeemModal();" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-900 text-emerald-400 transition-colors">Redeem Voucher</button>
+          <a href="/dokumentasi" class="block px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Dokumentasi</a>
+          <a href="/tutorial" class="block px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Tutorial</a>
+          <button type="button" onclick="toggleHamburgerDrawer(false); openFeatureSuggestionModal();" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">Saran Fitur / Plugin</button>
+          <button type="button" onclick="toggleHamburgerDrawer(false); openXuCsAiDialog();" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white transition-colors">CS AI Xu Core</button>
         </div>
       </div>
 
       <!-- menu khusus admin developer (tanpa backup zip) -->
-      <div id="drawerAdminSection" class="hidden pt-1 space-y-1">
-        <button id="drawerNavDeveloper" type="button" onclick="switchWorkspaceTab('developer'); toggleHamburgerDrawer(false);" class="w-full px-3 py-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-900 border border-slate-800 text-slate-200 font-semibold flex items-center justify-between gap-2 transition-colors">
+      <div id="drawerAdminSection" class="hidden pt-2 border-t border-slate-800/70 space-y-1">
+        <button id="drawerNavDeveloper" type="button" onclick="switchWorkspaceTab('developer'); toggleHamburgerDrawer(false);" class="w-full px-2.5 py-2 rounded-lg hover:bg-slate-900 text-slate-200 font-semibold flex items-center justify-between gap-2 transition-colors">
           <span class="flex items-center gap-2.5">
             <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
             <span>Plugin IDE</span>
@@ -1460,7 +1628,7 @@
           <span id="drawerIdeErrorBadge" class="hidden min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono-code font-bold flex items-center justify-center">!</span>
         </button>
 
-        <a id="drawerNavAdminPanel" href="/developer" class="w-full px-3 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold flex items-center justify-between gap-2 transition-colors">
+        <a id="drawerNavAdminPanel" href="/developer" class="w-full px-2.5 py-2 rounded-lg hover:bg-rose-500/10 text-rose-300 font-bold flex items-center justify-between gap-2 transition-colors">
           <span class="flex items-center gap-2.5">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
             <span>Panel Developer</span>
@@ -1470,19 +1638,21 @@
       </div>
     </div>
 
-    <!-- kartu bawah drawer: tampilan gelap/terang & layar penuh -->
-    <div class="p-3 border-t border-slate-800/80 bg-slate-950/70 space-y-2 text-xs shrink-0">
-      <div class="flex items-center justify-between px-2 py-1">
-        <span class="text-slate-300 font-semibold">Tampilan</span>
-        <button type="button" onclick="window.toggleMonochromeTheme && window.toggleMonochromeTheme(event)" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-semibold text-white">
-          <span id="drawerThemeModeLabel">Gelap</span>
-        </button>
-      </div>
-      <div class="flex items-center justify-between px-2 py-1 border-t border-slate-800/70 pt-2">
-        <span class="text-slate-300 font-semibold">Layar Penuh</span>
-        <button type="button" data-xu-fullscreen-btn="1" data-fullscreen="false" onclick="window.toggleDashboardFullscreen && window.toggleDashboardFullscreen(event)" class="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-semibold text-white">
-          <span data-xu-fullscreen-label>Aktifkan</span>
-        </button>
+    <!-- kartu bawah drawer ringkas -->
+    <div class="p-3 shrink-0">
+      <div class="rounded-2xl bg-slate-950/90 border border-slate-800/90 px-3 py-2.5 space-y-2 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-300 font-semibold">Tampilan</span>
+          <button type="button" onclick="window.toggleMonochromeTheme && window.toggleMonochromeTheme(event)" class="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-semibold text-white">
+            <span id="drawerThemeModeLabel">Gelap</span>
+          </button>
+        </div>
+        <div class="flex items-center justify-between border-t border-slate-800/70 pt-2">
+          <span class="text-slate-300 font-semibold">Layar Penuh</span>
+          <button type="button" data-xu-fullscreen-btn="1" data-fullscreen="false" onclick="window.toggleDashboardFullscreen && window.toggleDashboardFullscreen(event)" class="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-semibold text-white">
+            <span data-xu-fullscreen-label>Aktifkan</span>
+          </button>
+        </div>
       </div>
     </div>
   </aside>
@@ -1545,18 +1715,16 @@
       <!-- tampilan tab home / beranda utama -->
       <section id="workspaceDashboardView" class="grid grid-cols-1 gap-5">
 
-        <!-- kartu profil user terpusat dengan detail paket aktif & tombol buat bot / kelola bot -->
+        <!-- kartu profil user terpusat dengan posisi status dot presisi & detail paket aktif -->
         <div id="homeUserProfileCard" class="saas-glass-card rounded-2xl border border-slate-800/90 p-5 sm:p-6 flex flex-col items-center text-center space-y-3.5 relative overflow-hidden">
-          <!-- avatar bulat dengan badge edit cepat dan dot status bot -->
-          <div class="relative">
-            <img id="homeProfileAvatar" src="https://ui-avatars.com/api/?name=U&background=18181b&color=fff" alt="Avatar Profil" class="w-20 h-20 rounded-full object-cover border-2 border-slate-700 bg-slate-950 shadow-lg" />
-            <button type="button" onclick="openProfileSettingsModal()" title="Ubah Foto Profil" aria-label="Ubah Foto Profil" class="absolute -top-0.5 -right-0.5 w-6 h-6 rounded-full accent-bg flex items-center justify-center shadow border border-slate-950 transition-transform active:scale-90">
+          <div class="xu-avatar-stage">
+            <img id="homeProfileAvatar" src="https://ui-avatars.com/api/?name=U&background=18181b&color=fff" alt="Avatar Profil" class="w-20 h-20 rounded-full object-cover border-2 border-slate-700 bg-slate-950 shadow-lg block" />
+            <button type="button" onclick="openProfileSettingsModal()" title="Ubah Foto Profil" aria-label="Ubah Foto Profil" class="xu-avatar-edit-btn accent-bg shadow transition-transform active:scale-90">
               <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
             </button>
-            <span id="homeProfileStatusDot" class="absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full bg-rose-500 ring-2 ring-[#111114]"></span>
+            <span id="homeProfileStatusDot" data-conn-status="offline" class="xu-avatar-status-dot"></span>
           </div>
 
-          <!-- ucapan selamat datang, status paket aktif, dan nama user -->
           <div class="space-y-1.5 max-w-md w-full">
             <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-slate-400">
               <span>Selamat datang,</span>
@@ -1570,7 +1738,6 @@
             </div>
           </div>
 
-          <!-- info email, user id dengan salin, dan badge vault khusus admin -->
           <div class="flex flex-wrap items-center justify-center gap-2 text-[11px] font-mono-code">
             <span id="homeProfileEmail" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-950/90 border border-slate-800 text-slate-300 max-w-full truncate">
               <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
@@ -1589,7 +1756,6 @@
             </div>
           </div>
 
-          <!-- dua tombol aksi berdampingan: buat bot / kelola bot dan edit profile -->
           <div class="grid grid-cols-2 gap-2.5 w-full max-w-sm pt-1">
             <button id="homePrimaryBotActionBtn" type="button" onclick="handleHomePrimaryBotAction()" class="py-2.5 px-4 rounded-xl accent-bg font-bold text-xs inline-flex items-center justify-center gap-2 transition-all active:scale-95 accent-shadow">
               <svg id="homePrimaryBotActionIcon" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -1602,7 +1768,6 @@
             </button>
           </div>
 
-          <!-- elemen tersembunyi untuk kompatibilitas referensi statistik internal -->
           <div class="hidden" aria-hidden="true">
             <span id="sessionIdentifierDisplay">User ID: -</span>
             <span id="volumeStoragePathText">Session: -</span>
@@ -3789,9 +3954,9 @@
     </div>
   </footer>
 
-  <!-- bottom navigation bar ringkas 5 menu harian utama -->
+  <!-- bottom navigation bar 6 menu utama: home, kelola, cmd, api, musik, chat -->
   <div class="bottom-nav-wrap">
-    <nav id="bottomWorkspaceNav" aria-label="Navigasi Utama" class="bottom-nav-dock pointer-events-auto w-full max-w-[440px] rounded-xl px-2 py-1 flex items-center justify-between gap-1">
+    <nav id="bottomWorkspaceNav" aria-label="Navigasi Utama" class="bottom-nav-dock pointer-events-auto w-full rounded-xl px-1.5 py-1 flex items-center justify-between gap-0.5">
       <button id="navTabDashboard" type="button" onclick="switchWorkspaceTab('dashboard')" title="Home" data-active="true" class="accent-bg min-h-[44px]">
         <span class="bnav-icon-pill">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
@@ -3820,16 +3985,31 @@
         <span class="bnav-label">API</span>
       </button>
 
+      <button id="navTabMusic" type="button" onclick="window.XuCoreMusic?.open()" title="Xu Core Music" class="min-h-[44px]">
+        <span class="bnav-icon-pill">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
+          <span data-xu-music-indicator class="hidden absolute -top-0.5 right-0 px-1 h-3.5 rounded-full bg-emerald-500 items-center justify-center shadow">
+            <span class="xu-nav-music-eq">
+              <span class="xu-eq-b1 !bg-slate-950 !h-1.5"></span>
+              <span class="xu-eq-b2 !bg-slate-950 !h-2"></span>
+              <span class="xu-eq-b3 !bg-slate-950 !h-1.5"></span>
+            </span>
+          </span>
+        </span>
+        <span class="bnav-label">Musik</span>
+      </button>
+
       <a id="navTabChat" href="/chat" title="Xu Core Community" class="min-h-[44px]">
         <span class="bnav-icon-pill">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-          <span id="floatingChatUnreadBadge" class="hidden absolute -top-0.5 right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-500 text-white text-[8px] font-mono-code font-bold flex items-center justify-center">0</span>
+          <span id="floatingChatUnreadBadge" class="hidden absolute -top-0.5 right-0 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-500 text-white text-[8px] font-mono-code font-bold flex items-center justify-center">0</span>
         </span>
         <span class="bnav-label">Chat</span>
       </a>
     </nav>
   </div>
-  <!-- modal wizard 4 langkah buat & hubungkan bot whatsapp -->
+
+  <!-- modal wizard 4 langkah buat & hubungkan bot whatsapp dengan kartu klik untuk verifikasi -->
   <div id="createBotWizardModal" onclick="if (event.target === this) closeCreateBotWizardModal()" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/85 p-3 sm:p-4">
     <div class="modal-panel-enter w-full max-w-md rounded-2xl bg-[#0c111d] border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
       <div class="px-5 py-3.5 border-b border-slate-800/90 flex items-center justify-between gap-2 bg-slate-950/80 shrink-0">
@@ -3945,7 +4125,7 @@
 
           <div class="rounded-xl bg-slate-950/90 border border-dashed border-slate-700 p-4 text-center space-y-1">
             <p class="text-xs text-slate-300 leading-relaxed">
-              Semua data sudah lengkap. Tekan <strong class="text-white">Let's Start Connection</strong> untuk mulai menghubungkan bot.
+              Semua data sudah lengkap. Tekan <strong class="text-white">Let's Start Connection</strong> untuk melanjutkan ke verifikasi keamanan.
             </p>
           </div>
 
@@ -3957,18 +4137,16 @@
           </div>
         </div>
 
-        <!-- langkah 5: verifikasi singkat, loading progress, dan kartu pairing/qr 60s -->
+        <!-- langkah 5: kartu klik untuk verifikasi, animasi koneksi, dan kode pairing/qr 60s -->
         <div id="wizStep5Connect" class="hidden space-y-4 py-1">
-          <!-- kartu verifikasi -->
-          <div id="wizVerifyBox" class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 flex items-center gap-3.5">
-            <span id="wizVerifyIcon" class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0">
-              <span class="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
-            </span>
-            <div class="min-w-0">
-              <p id="wizVerifyTitle" class="text-xs font-bold text-white">Memverifikasi...</p>
+          <!-- kartu interaktif klik untuk verifikasi -->
+          <button id="wizVerifyTriggerBtn" type="button" data-verify-state="idle" onclick="triggerWizardHumanVerification()" class="rounded-2xl bg-slate-950/95 hover:bg-slate-900 border border-slate-700/90 p-4 flex items-center gap-3.5 cursor-pointer">
+            <span id="wizVerifyIcon" class="w-8 h-8 rounded-lg bg-slate-900 border-2 border-slate-600 flex items-center justify-center shrink-0"></span>
+            <div class="min-w-0 flex-1">
+              <p id="wizVerifyTitle" class="text-xs font-bold text-white">Klik untuk verifikasi</p>
               <p id="wizVerifySub" class="text-[11px] text-slate-400">Pemeriksaan keamanan sederhana oleh Xu Core</p>
             </div>
-          </div>
+          </button>
 
           <!-- kartu loading koneksi -->
           <div id="wizLoadingBox" class="hidden rounded-2xl bg-slate-950/90 border border-slate-800 p-5 text-center space-y-3">
@@ -3990,11 +4168,11 @@
             </div>
 
             <div class="w-full h-1 rounded-full bg-slate-900 overflow-hidden">
-              <div id="wizPairingProgressBar" class="h-full accent-bg transition-all duration-1000 linear" style="width: 100%"></div>
+              <div id="wizPairingProgressBar" class="h-full accent-bg"></div>
             </div>
 
             <div class="relative py-2">
-              <div id="wizPairingBoxes" class="flex items-center justify-center gap-1 flex-wrap transition-opacity duration-300"></div>
+              <div id="wizPairingBoxes" class="transition-opacity duration-300"></div>
               <div id="wizPairingExpiredOverlay" class="hidden absolute inset-0 rounded-xl bg-black/75 flex items-center justify-center">
                 <button type="button" onclick="retryActiveConnectionAuth()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl accent-bg font-bold text-xs shadow-xl active:scale-95">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -4024,7 +4202,7 @@
             </div>
 
             <div class="w-full h-1 rounded-full bg-slate-900 overflow-hidden">
-              <div id="wizQrProgressBar" class="h-full accent-bg transition-all duration-1000 linear" style="width: 100%"></div>
+              <div id="wizQrProgressBar" class="h-full accent-bg"></div>
             </div>
 
             <div class="relative inline-flex items-center justify-center mx-auto">

@@ -749,6 +749,22 @@
         box-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
       }
 
+      /* overlay full music drawer solid penuh agar dashboard tidak tembus */
+      #xuMusicDrawerOverlay {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 90 !important;
+        background-color: #070b14 !important;
+      }
+      #xuMusicDrawerOverlay.hidden {
+        display: none !important;
+      }
+      #xuMusicDrawerOverlay > div {
+        background-color: #0b0f19 !important;
+        position: relative;
+        z-index: 91;
+      }
+
       /* mini player menempel rapi di bawah layar tepat di atas bottom nav */
       .xu-music-dock-wrap {
         position: fixed;
@@ -762,6 +778,9 @@
         padding: 0 0.75rem;
         transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
       }
+      .xu-music-dock-wrap.hidden {
+        display: none !important;
+      }
       .xu-music-dock-wrap.xu-music-dock-chat {
         bottom: calc(4.6rem + env(safe-area-inset-bottom));
       }
@@ -769,11 +788,9 @@
         pointer-events: auto;
         width: 100%;
         max-width: 448px;
-        background-color: rgba(18, 18, 22, 0.96);
-        border: 1px solid rgba(255, 255, 255, 0.11);
+        background-color: #111318;
+        border: 1px solid rgba(255, 255, 255, 0.12);
         box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
       }
 
       /* tombol melayang cs ai otomatis bergeser naik saat mini player tampil */
@@ -785,16 +802,16 @@
         transform: translate3d(0, calc(-1 * var(--xu-mini-player-offset, 0px)), 0) scale(0.96);
       }
 
-      /* indikator equalizer mini pada tombol musik di header/drawer saat lagu aktif */
+      /* indikator equalizer mini pada menu musik bottom nav & drawer saat lagu aktif */
       .xu-nav-music-eq {
         display: inline-flex;
         align-items: flex-end;
         gap: 1.5px;
-        height: 11px;
+        height: 10px;
       }
       .xu-nav-music-eq span {
         width: 2px;
-        height: 10px;
+        height: 9px;
         border-radius: 9999px;
         background-color: #10b981;
         transform-origin: bottom center;
@@ -803,13 +820,14 @@
     document.head.appendChild(styleEl);
   }
 
-  // menyinkronkan posisi tombol cs ai dan indikator musik aktif di header serta drawer
+  // menyinkronkan posisi tombol cs ai dan indikator musik aktif di bottom nav serta drawer
   function syncMusicExternalIndicators() {
     const dockWrap = document.getElementById('xuMusicFloatingMiniBar');
-    const isMiniVisible = Boolean(dockWrap && !dockWrap.classList.contains('hidden'));
+    const isMiniVisible = Boolean(dockWrap && !dockWrap.classList.contains('hidden') && dockWrap.style.display !== 'none');
     const hasTrack = Boolean(musicState.currentTrack);
     const isActivelyPlaying = Boolean(hasTrack && musicState.isPlaying);
-    const isPlayingWhileHidden = Boolean(hasTrack && musicState.isMiniDismissed && !isDrawerOpen);
+    const isHiddenFlag = Boolean(musicState.isMiniHidden || musicState.isMiniDismissed);
+    const isPlayingWhileHidden = Boolean(hasTrack && isHiddenFlag && !isDrawerOpen);
 
     let offsetPx = 0;
     if (isMiniVisible) {
@@ -821,7 +839,6 @@
     document.documentElement.setAttribute('data-xu-music-mini', isMiniVisible ? (musicState.isMiniCollapsed ? 'compact' : 'expanded') : 'hidden');
     document.documentElement.setAttribute('data-xu-music-playing', isActivelyPlaying ? 'true' : 'false');
 
-    // perbarui indikator equalizer atau titik aktif pada tombol menu musik header & hamburger drawer
     document.querySelectorAll('[data-xu-music-indicator]').forEach((el) => {
       const shouldShow = isActivelyPlaying || isPlayingWhileHidden;
       el.classList.toggle('hidden', !shouldShow);
@@ -1911,17 +1928,19 @@
     });
   }
 
-  // menyinkronkan tampilan full drawer, docked mini player (expanded/compact), dan indikator luar
+  // menyinkronkan tampilan full drawer, docked mini player, dan indikator musik bottom nav
   function syncPlayerVisualState() {
     const track = musicState.currentTrack;
     const hasAnyVisualTrack = Boolean(track || pendingTrackTarget);
+    const isHiddenFlag = Boolean(musicState.isMiniHidden || musicState.isMiniDismissed);
     const miniWrap = document.getElementById('xuMusicFloatingMiniBar');
     const miniExp = document.getElementById('xuMusicMiniExpanded');
     const miniCompact = document.getElementById('xuMusicMiniCompactBar');
 
-    const shouldShowMini = hasAnyVisualTrack && !isDrawerOpen && !musicState.isMiniDismissed;
+    const shouldShowMini = hasAnyVisualTrack && !isDrawerOpen && !isHiddenFlag;
     if (miniWrap) {
       miniWrap.classList.toggle('hidden', !shouldShowMini);
+      miniWrap.style.display = shouldShowMini ? 'flex' : 'none';
     }
     if (miniExp && miniCompact) {
       miniExp.classList.toggle('hidden', Boolean(musicState.isMiniCollapsed));
@@ -2058,8 +2077,10 @@
     if (!trackObj?.videoId) return;
     initAudioEngine();
 
+    // di dalam playTrackObject(), ganti if (!keepDismissed) dengan:
     if (!keepDismissed) {
       musicState.isMiniDismissed = false;
+      musicState.isMiniHidden = false;
     }
 
     const isSameActiveTrack =
@@ -3041,13 +3062,16 @@
 
   // api publik global window.XuCoreMusic
   window.XuCoreMusic = {
+    // di dalam window.XuCoreMusic = { ... }, ganti method open, close, dismissMini, restoreMini dengan:
     open(defaultTab = '') {
       isDrawerOpen = true;
       musicState.isMiniDismissed = false;
+      musicState.isMiniHidden = false;
       const overlay = document.getElementById('xuMusicDrawerOverlay');
       if (overlay) {
         overlay.classList.remove('hidden');
         overlay.classList.add('flex');
+        overlay.style.display = 'flex';
       }
       const nextTab = defaultTab || (musicState.currentTrack ? 'playing' : 'search');
       switchDrawerTab(nextTab);
@@ -3066,20 +3090,28 @@
       if (overlay) {
         overlay.classList.add('hidden');
         overlay.classList.remove('flex');
+        overlay.style.display = 'none';
       }
       document.getElementById('xuMusicSuggestDropdown')?.classList.add('hidden');
       syncPlayerVisualState();
     },
 
-    // menyembunyikan ui mini player tanpa menjeda atau menghentikan pemutaran audio
+    // menyembunyikan bar mini player tanpa menjeda atau menghentikan pemutaran audio
     dismissMini() {
       musicState.isMiniDismissed = true;
+      musicState.isMiniHidden = true;
+      const miniWrap = document.getElementById('xuMusicFloatingMiniBar');
+      if (miniWrap) {
+        miniWrap.classList.add('hidden');
+        miniWrap.style.display = 'none';
+      }
       syncPlayerVisualState();
       saveMusicStateToStorage(true);
     },
 
     restoreMini() {
       musicState.isMiniDismissed = false;
+      musicState.isMiniHidden = false;
       syncPlayerVisualState();
       saveMusicStateToStorage(true);
     },
@@ -3469,7 +3501,7 @@
         startAtSec: Number(musicState.currentTime || 0),
         shouldAutoPlay: shouldResume,
         forceReload: true,
-        keepDismissed: Boolean(musicState.isMiniDismissed)
+        keepDismissed: Boolean(musicState.isMiniDismissed || musicState.isMiniHidden)
       });
     }
   }
