@@ -612,7 +612,7 @@ export function handleConsoleStopBot() {
   showCyberToast('Bot Dihentikan', 'Koneksi bot dihentikan sementara.', 'info');
 }
 
-// membuka modal wizard 4 langkah buat bot dan mengisi nilai default tersimpan
+// membuka overlay wizard layar penuh dari langkah 1 dengan posisi scroll di atas
 export function openCreateBotWizardModal() {
   const db = appState.lastKnownDatabaseSnapshot || {};
   const setup = db.setupMeta || {};
@@ -630,9 +630,13 @@ export function openCreateBotWizardModal() {
     getEl('wizBotTypeSelect').value = db.botType === 'private_bot' ? 'private_bot' : 'xu_bot';
   }
 
+  uiState.wizardStep = 1;
   selectWizardConnectMethod(setup.connectMethod === 'qr' ? 'qr' : 'pairing');
   goCreateBotWizardStep(1);
   toggleModalVisibility('createBotWizardModal', true);
+
+  const overlay = getEl('createBotWizardModal');
+  if (overlay) overlay.scrollTop = 0;
 }
 
 // membersihkan seluruh timer transisi verifikasi wizard agar tidak bentrok

@@ -1912,6 +1912,208 @@
     }
   </style>
   <style id="xuWizardExactAnimStyles">
+    /* overlay wizard layar penuh hitam pekat solid menutup 100% viewport */
+    #createBotWizardModal.xu-wiz-fullscreen-overlay {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 80 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      padding: 0 !important;
+      background-color: #070709 !important;
+      overflow-y: auto !important;
+      touch-action: pan-y !important;
+      -webkit-tap-highlight-color: transparent !important;
+    }
+    #createBotWizardModal.xu-wiz-fullscreen-overlay.hidden {
+      display: none !important;
+    }
+    #createBotWizardModal.xu-wiz-fullscreen-overlay:not(.hidden) {
+      display: block !important;
+    }
+    #createBotWizardModal.xu-wiz-fullscreen-overlay > .xu-wiz-stage {
+      width: 100%;
+      min-height: 100dvh;
+      max-width: 410px;
+      margin: 0 auto;
+      padding: max(2.25rem, env(safe-area-inset-top)) 1.35rem max(2rem, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      contain: none !important;
+    }
+
+    /* tombol x tutup bersih di pojok kanan atas layar */
+    #createBotWizardModal .xu-wiz-close-btn {
+      position: fixed;
+      top: max(1rem, env(safe-area-inset-top));
+      right: max(1rem, env(safe-area-inset-right));
+      z-index: 85;
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      background-color: #141418 !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      color: #a1a1aa !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+    }
+    #createBotWizardModal .xu-wiz-close-btn:hover {
+      background-color: #202026 !important;
+      color: #ffffff !important;
+    }
+    #createBotWizardModal .xu-wiz-close-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* isolasi warna gelap murni di dalam wizard */
+    #createBotWizardModal .xu-wiz-text-main {
+      color: #fafafa !important;
+    }
+    #createBotWizardModal .xu-wiz-text-sub {
+      color: #a1a1aa !important;
+    }
+    #createBotWizardModal .xu-wiz-text-muted {
+      color: #71717a !important;
+    }
+    #createBotWizardModal .xu-wiz-surface {
+      background-color: #101014 !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+    }
+    #createBotWizardModal .xu-wiz-surface-dashed {
+      background-color: #101014 !important;
+      border: 1px dashed rgba(255, 255, 255, 0.14) !important;
+    }
+    #createBotWizardModal .xu-wiz-input {
+      background-color: #101014 !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      color: #fafafa !important;
+    }
+    #createBotWizardModal .xu-wiz-input:focus {
+      border-color: rgba(255, 255, 255, 0.45) !important;
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08) !important;
+    }
+
+    /* tombol pil putih penuh anti-terpotong dan tanpa tap highlight warna aneh */
+    #createBotWizardModal .xu-wiz-btn-pill {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      min-width: 120px !important;
+      width: auto !important;
+      height: auto !important;
+      padding: 0.75rem 2rem !important;
+      border-radius: 9999px !important;
+      border: 0 !important;
+      background-color: #ffffff !important;
+      color: #070709 !important;
+      font-size: 0.875rem !important;
+      font-weight: 700 !important;
+      line-height: 1.25 !important;
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+      -webkit-tap-highlight-color: transparent !important;
+      user-select: none;
+      outline: none !important;
+      transition: background-color 0.18s ease, transform 0.14s ease !important;
+    }
+    #createBotWizardModal .xu-wiz-btn-pill:hover {
+      background-color: #e4e4e7 !important;
+    }
+    #createBotWizardModal .xu-wiz-btn-pill:active {
+      transform: scale(0.95) !important;
+      background-color: #d4d4d8 !important;
+    }
+    #createBotWizardModal .xu-wiz-btn-back {
+      background: transparent !important;
+      color: #a1a1aa !important;
+      font-weight: 600;
+      -webkit-tap-highlight-color: transparent !important;
+      user-select: none;
+      outline: none !important;
+      transition: color 0.18s ease;
+    }
+    #createBotWizardModal .xu-wiz-btn-back:hover {
+      color: #ffffff !important;
+    }
+
+    /* indikator 4 langkah gaya bullseye putih */
+    #createBotWizardModal .xu-wiz-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
+      background-color: #18181d !important;
+      color: #71717a !important;
+      transition: all 260ms cubic-bezier(0.22, 1, 0.36, 1);
+      flex: none;
+    }
+    #createBotWizardModal .xu-wiz-dot[data-state="active"] {
+      background-color: #ffffff !important;
+      border-color: #ffffff !important;
+      color: #070709 !important;
+      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.12);
+    }
+    #createBotWizardModal .xu-wiz-dot[data-state="done"] {
+      background-color: #ffffff !important;
+      border-color: #ffffff !important;
+      color: #070709 !important;
+      box-shadow: none;
+    }
+    #createBotWizardModal .xu-wiz-dot-core {
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      background-color: #070709;
+      display: block;
+    }
+    #createBotWizardModal .xu-wiz-line {
+      flex: 1 1 0%;
+      height: 1.5px;
+      background-color: rgba(255, 255, 255, 0.12) !important;
+      overflow: hidden;
+      border-radius: 9999px;
+    }
+    #createBotWizardModal .xu-wiz-line > span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background-color: #ffffff !important;
+      transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #createBotWizardModal .xu-wiz-line[data-filled="true"] > span {
+      width: 100%;
+    }
+
+    /* kartu pilihan metode hubungkan langkah 3 */
+    #createBotWizardModal .xu-wiz-method-card {
+      background-color: #101014 !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
+      color: #a1a1aa !important;
+      -webkit-tap-highlight-color: transparent !important;
+      transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+    }
+    #createBotWizardModal .xu-wiz-method-card[data-selected="true"] {
+      background-color: #16161c !important;
+      border-color: #ffffff !important;
+      color: #ffffff !important;
+    }
+
+    /* keyframe animasi shimmer judul, geser step, spinner, dan ping-pong loader */
     @keyframes xuWizardTextShimmerLoop {
       0% { background-position: 160% 50%; }
       100% { background-position: -60% 50%; }
@@ -1933,6 +2135,10 @@
       0% { opacity: 0; transform: translateX(-26px); }
       100% { opacity: 1; transform: translateX(0); }
     }
+    @keyframes xuWizVerifySpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
 
     /* efek kilau cahaya menyapu huruf secara terus-menerus pada judul wizard */
     .xu-wizard-shimmer-title {
@@ -1950,7 +2156,7 @@
       animation: xuWizardTextShimmerLoop 2.6s linear infinite !important;
     }
 
-    /* transisi geser horizontal mulus antar step 1 -> 2 -> 3 -> 4 */
+    /* transisi geser horizontal mulus antar step */
     .xu-wizard-step-next {
       animation: xuWizardStepSlideFromRight 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
@@ -1958,7 +2164,7 @@
       animation: xuWizardStepSlideFromLeft 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    /* slot kartu verifikasi yang memudar dan menyusut mulus saat digantikan loader di bawahnya */
+    /* kartu verifikasi human 3 state dan slot menyusut mulus */
     .xu-wizard-verify-slot {
       overflow: hidden;
       max-height: 160px;
@@ -1976,11 +2182,71 @@
       transform: translateY(-8px) scale(0.97);
       pointer-events: none;
     }
+    #wizVerifyTriggerBtn {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      text-align: left;
+      background-color: #101014 !important;
+      border: 1px solid rgba(255, 255, 255, 0.1) !important;
+      -webkit-tap-highlight-color: transparent !important;
+      transition: border-color 0.25s ease, background-color 0.25s ease, opacity 0.25s ease;
+    }
+    #wizVerifyTriggerBtn[data-verify-state="verified"] {
+      background-color: rgba(2, 44, 34, 0.65) !important;
+      border-color: rgba(16, 185, 129, 0.45) !important;
+    }
+    #wizVerifyIcon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background-color: #16161c !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.22) !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    #wizVerifyTriggerBtn[data-verify-state="verified"] #wizVerifyIcon {
+      background-color: #ffffff !important;
+      border-color: #ffffff !important;
+      color: #070709 !important;
+    }
+    #wizVerifyTriggerBtn[data-verify-state="verified"] #wizVerifyIcon svg,
+    #wizVerifyTriggerBtn[data-verify-state="verified"] #wizVerifyIcon path {
+      stroke: #070709 !important;
+      color: #070709 !important;
+    }
+    .xu-wiz-verify-spinner {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.24);
+      border-top-color: #ffffff;
+      display: block;
+      animation: xuWizVerifySpin 0.72s linear infinite;
+    }
+    #wizVerifyTriggerBtn .xu-wiz-verify-watermark {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 78px;
+      height: 78px;
+      color: rgba(255, 255, 255, 0.11);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+    #wizVerifyTriggerBtn[data-verify-state="verified"] .xu-wiz-verify-watermark {
+      opacity: 1;
+    }
+
+    /* kartu loader & animasi garis ping-pong cepat */
     .xu-wizard-loader-enter {
       animation: xuWizardCardSlideUp 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
-
-    /* animasi garis putih bolak-balik cepat (ping-pong bounce) di kartu membuat koneksi */
     .xu-wizard-pingpong-track {
       position: relative;
       width: 100%;
@@ -1997,19 +2263,6 @@
       background: #ffffff;
       box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
       animation: xuWizardPingPongBar 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-    }
-
-    /* pastikan tombol lanjut & start connection selalu utuh tanpa terpotong di layar mobile */
-    #createBotWizardModal .xu-wiz-btn-pill {
-      min-width: 120px !important;
-      padding: 0.75rem 2rem !important;
-      border-radius: 9999px !important;
-      background-color: #ffffff !important;
-      color: #070709 !important;
-      font-weight: 700 !important;
-      white-space: nowrap !important;
-      flex-shrink: 0 !important;
-      -webkit-tap-highlight-color: transparent !important;
     }
 
     /* tampilan kode pairing besar berjarak lebar tanpa 8 kotak terpisah */
@@ -2033,6 +2286,32 @@
       text-align: center !important;
       white-space: nowrap !important;
       user-select: all !important;
+    }
+    #wizPairingProgressTrack,
+    #wizQrProgressTrack {
+      width: 100%;
+      height: 2px !important;
+      border-radius: 9999px;
+      background-color: rgba(255, 255, 255, 0.12) !important;
+      overflow: hidden;
+    }
+    #wizPairingProgressBar,
+    #wizQrProgressBar {
+      height: 100% !important;
+      width: 100% !important;
+      background-color: #ffffff !important;
+      transform-origin: left center;
+      will-change: transform;
+      transition: none !important;
+    }
+    #wizCopyPairingBtn {
+      background-color: rgba(255, 255, 255, 0.03) !important;
+      border: 1px solid rgba(255, 255, 255, 0.15) !important;
+      color: #fafafa !important;
+      -webkit-tap-highlight-color: transparent !important;
+    }
+    #wizCopyPairingBtn:hover {
+      background-color: rgba(255, 255, 255, 0.08) !important;
     }
   </style>
 </head>
