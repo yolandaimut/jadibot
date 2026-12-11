@@ -1595,8 +1595,8 @@
       letter-spacing: 0.015em;
     }
   </style>
-  <style id="xuCsAiFullscreenStyles">
-    /* kunci warna kanvas root dan backdrop fullscreen menjadi gelap agar tidak ada celah putih di atas keyboard */
+  <style id="xuCsAiLoaderRestoreStyles">
+    /* kunci warna kanvas root dan backdrop fullscreen menjadi gelap saat dialog cs ai terbuka */
     html.xu-csai-open,
     html.xu-csai-open body {
       background-color: #09090b !important;
@@ -1607,7 +1607,6 @@
       background-color: #09090b !important;
     }
 
-    /* perpanjang lapis gelap ke bawah viewport untuk menutup celah transisi keyboard di mode fullscreen */
     body.xu-csai-open::before {
       content: '';
       position: fixed;
@@ -1620,138 +1619,25 @@
       pointer-events: auto;
     }
 
-    /* dialog cs ai menempel penuh native ke seluruh tepi viewport mengikuti tinggi keyboard */
-    .xu-csai-chat {
-      position: fixed !important;
-      top: 0 !important;
-      right: 0 !important;
-      bottom: 0 !important;
-      left: 0 !important;
-      z-index: 48 !important;
-      width: 100% !important;
-      max-width: 100% !important;
-      height: auto !important;
-      max-height: none !important;
-      min-height: 0 !important;
-      margin: 0 !important;
-      border: 0 !important;
-      border-radius: 0 !important;
-      box-shadow: none !important;
-      background-color: #09090b !important;
-    }
-
-    .xu-csai-chat[hidden] {
-      display: none !important;
-    }
-
-    .xu-csai-chat:not([hidden]) {
-      display: flex !important;
-      flex-direction: column !important;
-    }
-
-    /* mode penyesuaian visualViewport untuk ios safari dan kompensasi celah keyboard fullscreen android */
-    .xu-csai-chat.xu-csai-vv-mode {
-      top: var(--csai-vp-top, 0px) !important;
-      bottom: auto !important;
-      height: var(--csai-vp-height, 100%) !important;
-      max-height: var(--csai-vp-height, 100%) !important;
-    }
-
-    /* pastikan area daftar pesan mengisi sisa ruang tengah secara fleksibel */
-    .xu-csai-msgs {
-      flex: 1 1 auto !important;
-      min-height: 0 !important;
-    }
-
-    /* perkecil ukuran header cs ai agar proporsional seperti header utama dashboard */
-    .xu-csai-chat > header {
-      min-height: 52px;
-      padding-top: max(8px, env(safe-area-inset-top));
-      padding-right: max(12px, env(safe-area-inset-right));
-      padding-bottom: 8px;
-      padding-left: max(14px, env(safe-area-inset-left));
-      flex-shrink: 0;
-    }
-
-    .xu-csai-chat > header b {
-      font-size: 14.5px;
-      line-height: 1.2;
-      gap: 8px;
-    }
-
-    .xu-csai-chat > header b .xu-csai-ico {
-      width: 20px;
-      height: 20px;
-    }
-
-    .xu-csai-close {
-      width: 34px;
-      height: 34px;
-    }
-
-    .xu-csai-close .xu-csai-ico {
-      width: 16px;
-      height: 16px;
-    }
-
-    /* rapatkan area input dan footer tombol bawah */
-    .xu-csai-comp {
-      padding: 8px 12px;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .xu-csai-comp textarea {
-      min-height: 42px;
-      padding: 9px 13px;
-    }
-
-    .xu-csai-send {
-      width: 42px;
-      height: 42px;
-    }
-
-    .xu-csai-chat > footer {
-      padding: 6px 12px max(10px, env(safe-area-inset-bottom));
-      gap: 6px;
-      flex-shrink: 0;
-      background-color: #09090b;
-    }
-
-    /* rapatkan posisi 2 tombol aksi tepat di atas keyboard saat keyboard mobile muncul */
+    /* rapatkan posisi tombol aksi cs ai saat keyboard mobile aktif */
     .xu-csai-chat.xu-csai-kbd-open .xu-csai-comp {
       padding: 6px 12px;
     }
-
     .xu-csai-chat.xu-csai-kbd-open > footer {
       padding: 5px 12px 6px;
       gap: 5px;
     }
-
     .xu-csai-chat.xu-csai-kbd-open > footer small {
       font-size: 10.5px;
       line-height: 1.25;
     }
-
     .xu-csai-chat.xu-csai-kbd-open .xu-csai-foot-btn {
       min-height: 32px;
       padding: 6px 12px;
       font-size: 11.5px;
     }
 
-    /* batasi lebar kolom baca di layar desktop agar tetap proporsional saat layar penuh */
-    @media (min-width: 768px) {
-      .xu-csai-chat > header,
-      .xu-csai-msgs,
-      .xu-csai-chips,
-      .xu-csai-comp,
-      .xu-csai-chat > footer {
-        padding-left: max(20px, calc((100% - 760px) / 2));
-        padding-right: max(20px, calc((100% - 760px) / 2));
-      }
-    }
-
-    /* ubah wadah indikator mengetik menjadi transparan bersih tanpa kotak gelembung */
+    /* wadah indikator mengetik cs ai transparan bersih tanpa kotak gelembung */
     .xu-csai-m.xu-csai-m-typing {
       background: transparent !important;
       border: 0 !important;
@@ -1762,7 +1648,7 @@
       align-items: center;
     }
 
-    /* baris utama ikon 3 titik dan teks status proses ai */
+    /* baris utama ikon 3 titik koreografi dan teks status sapuan */
     .xu-csai-loader-row {
       display: inline-flex;
       align-items: center;
@@ -1770,7 +1656,6 @@
       min-height: 22px;
     }
 
-    /* panggung berukuran 20x20 tempat 3 titik berayun dan membentuk segitiga */
     .xu-csai-dot-stage {
       position: relative;
       width: 20px;
@@ -1778,15 +1663,13 @@
       flex-shrink: 0;
     }
 
-    /* lapisan rotasi diam saat fase gelombang lalu berputar penuh saat fase segitiga */
     .xu-csai-orbit {
       position: absolute;
       inset: 0;
       will-change: transform;
-      animation: xuCsAiOrbit 6.6s linear infinite;
+      animation: xuCsAiOrbit 6.6s linear infinite !important;
     }
 
-    /* gaya dasar masing-masing titik putih monokrom */
     .xu-csai-gdot {
       position: absolute;
       top: 50%;
@@ -1799,19 +1682,23 @@
       will-change: transform;
     }
 
+    :root[data-theme="light"] .xu-csai-gdot {
+      background-color: #18181b;
+    }
+
     .xu-csai-gdot-1 {
-      animation: xuCsAiDot1 6.6s linear infinite;
+      animation: xuCsAiDot1 6.6s linear infinite !important;
     }
 
     .xu-csai-gdot-2 {
-      animation: xuCsAiDot2 6.6s linear infinite;
+      animation: xuCsAiDot2 6.6s linear infinite !important;
     }
 
     .xu-csai-gdot-3 {
-      animation: xuCsAiDot3 6.6s linear infinite;
+      animation: xuCsAiDot3 6.6s linear infinite !important;
     }
 
-    /* teks status dinamis di samping 3 titik dengan efek sapuan muncul kiri ke kanan */
+    /* teks status dinamis dengan efek sapuan muncul kiri ke kanan */
     .xu-csai-status-text {
       font-size: 13.5px;
       line-height: 1.35;
@@ -1824,7 +1711,11 @@
       mask-size: 260% 100%;
       -webkit-mask-repeat: no-repeat;
       mask-repeat: no-repeat;
-      animation: xuCsAiTextSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: xuCsAiTextSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    }
+
+    :root[data-theme="light"] .xu-csai-status-text {
+      color: #27272a;
     }
 
     @keyframes xuCsAiTextSweep {
@@ -1840,7 +1731,6 @@
       }
     }
 
-    /* rotasi orbit hanya aktif saat 3 titik memasuki fase segitiga */
     @keyframes xuCsAiOrbit {
       0%, 55% {
         transform: rotate(0deg);
@@ -1851,7 +1741,6 @@
       }
     }
 
-    /* titik 1: gelombang sinus vertikal kiri lalu berpindah ke sudut kiri-bawah segitiga */
     @keyframes xuCsAiDot1 {
       0% {
         transform: translate(-5.5px, 0px) scale(1);
@@ -1910,7 +1799,6 @@
       }
     }
 
-    /* titik 2: gelombang sinus vertikal tengah beda fase 90 derajat lalu naik ke puncak segitiga */
     @keyframes xuCsAiDot2 {
       0% {
         transform: translate(0px, -3.2px) scale(1);
@@ -1965,7 +1853,6 @@
       }
     }
 
-    /* titik 3: gelombang sinus vertikal kanan berlawanan titik 1 lalu berpindah ke sudut kanan-bawah segitiga */
     @keyframes xuCsAiDot3 {
       0% {
         transform: translate(5.5px, 0px) scale(1);
@@ -2024,6 +1911,294 @@
       }
     }
   </style>
+  <style id="xuWizardFullscreenStyles">
+    /* overlay wizard layar penuh hitam pekat solid menutup 100% viewport di tema gelap maupun terang */
+    #createBotWizardModal.xu-wiz-fullscreen-overlay {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 80 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      padding: 0 !important;
+      background-color: #070709 !important;
+      overflow-y: auto !important;
+      touch-action: pan-y !important;
+    }
+    #createBotWizardModal.xu-wiz-fullscreen-overlay.hidden {
+      display: none !important;
+    }
+    #createBotWizardModal.xu-wiz-fullscreen-overlay > .xu-wiz-stage {
+      width: 100%;
+      min-height: 100dvh;
+      max-width: 410px;
+      margin: 0 auto;
+      padding: max(2.25rem, env(safe-area-inset-top)) 1.35rem max(2rem, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+
+    /* tombol x tutup bersih di pojok kanan atas layar */
+    #createBotWizardModal .xu-wiz-close-btn {
+      position: fixed;
+      top: max(1rem, env(safe-area-inset-top));
+      right: max(1rem, env(safe-area-inset-right));
+      z-index: 85;
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      background-color: #141418 !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      color: #a1a1aa !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+    }
+    #createBotWizardModal .xu-wiz-close-btn:hover {
+      background-color: #202026 !important;
+      color: #ffffff !important;
+    }
+    #createBotWizardModal .xu-wiz-close-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* isolasi warna gelap murni di dalam wizard agar tidak berubah saat mode terang aktif */
+    #createBotWizardModal .xu-wiz-text-main {
+      color: #fafafa !important;
+    }
+    #createBotWizardModal .xu-wiz-text-sub {
+      color: #a1a1aa !important;
+    }
+    #createBotWizardModal .xu-wiz-text-muted {
+      color: #71717a !important;
+    }
+    #createBotWizardModal .xu-wiz-surface {
+      background-color: #101014 !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+    }
+    #createBotWizardModal .xu-wiz-surface-dashed {
+      background-color: #101014 !important;
+      border: 1px dashed rgba(255, 255, 255, 0.14) !important;
+    }
+    #createBotWizardModal .xu-wiz-input {
+      background-color: #101014 !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      color: #fafafa !important;
+    }
+    #createBotWizardModal .xu-wiz-input:focus {
+      border-color: rgba(255, 255, 255, 0.45) !important;
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08) !important;
+    }
+    #createBotWizardModal .xu-wiz-btn-pill {
+      background-color: #ffffff !important;
+      color: #070709 !important;
+      font-weight: 700;
+      border-radius: 9999px;
+      transition: background-color 0.18s ease, transform 0.15s ease;
+    }
+    #createBotWizardModal .xu-wiz-btn-pill:hover {
+      background-color: #e4e4e7 !important;
+    }
+    #createBotWizardModal .xu-wiz-btn-pill:active {
+      transform: scale(0.96);
+    }
+    #createBotWizardModal .xu-wiz-btn-back {
+      background: transparent !important;
+      color: #a1a1aa !important;
+      font-weight: 600;
+      transition: color 0.18s ease;
+    }
+    #createBotWizardModal .xu-wiz-btn-back:hover {
+      color: #ffffff !important;
+    }
+
+    /* indikator 4 langkah gaya bullseye putih sesuai video referensi */
+    #createBotWizardModal .xu-wiz-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
+      background-color: #18181d !important;
+      color: #71717a !important;
+      transition: all 260ms cubic-bezier(0.22, 1, 0.36, 1);
+      flex: none;
+    }
+    #createBotWizardModal .xu-wiz-dot[data-state="active"] {
+      background-color: #ffffff !important;
+      border-color: #ffffff !important;
+      color: #070709 !important;
+      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.12);
+    }
+    #createBotWizardModal .xu-wiz-dot[data-state="done"] {
+      background-color: #ffffff !important;
+      border-color: #ffffff !important;
+      color: #070709 !important;
+      box-shadow: none;
+    }
+    #createBotWizardModal .xu-wiz-dot-core {
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      background-color: #070709;
+      display: block;
+    }
+    #createBotWizardModal .xu-wiz-line {
+      flex: 1 1 0%;
+      height: 1.5px;
+      background-color: rgba(255, 255, 255, 0.12) !important;
+      overflow: hidden;
+      border-radius: 9999px;
+    }
+    #createBotWizardModal .xu-wiz-line > span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background-color: #ffffff !important;
+      transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #createBotWizardModal .xu-wiz-line[data-filled="true"] > span {
+      width: 100%;
+    }
+
+    /* kartu pilihan metode hubungkan langkah 3 */
+    #createBotWizardModal .xu-wiz-method-card {
+      background-color: #101014 !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
+      color: #a1a1aa !important;
+      transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+    }
+    #createBotWizardModal .xu-wiz-method-card[data-selected="true"] {
+      background-color: #16161c !important;
+      border-color: #ffffff !important;
+      color: #ffffff !important;
+    }
+
+    /* animasi kemunculan sekilas langkah & shimmer judul step 1 */
+    @keyframes xuWizStepFadeUp {
+      0% { opacity: 0; transform: translateY(12px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes xuWizTitleGlowReveal {
+      0% {
+        opacity: 0;
+        transform: translateY(8px);
+        background-position: 140% 0;
+        text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+      }
+      45% {
+        opacity: 1;
+        transform: translateY(0);
+        text-shadow: 0 0 22px rgba(255, 255, 255, 0.45);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+        background-position: -60% 0;
+        text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+      }
+    }
+    @keyframes xuWizCardFadeOut {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-8px) scale(0.98); }
+    }
+    @keyframes xuWizProgressSlide {
+      0% { transform: translateX(-115%); }
+      50% { transform: translateX(65%); }
+      100% { transform: translateX(235%); }
+    }
+
+    .xu-wiz-step-anim {
+      animation: xuWizStepFadeUp 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .xu-wiz-title-shimmer {
+      background: linear-gradient(110deg, #fafafa 0%, #fafafa 36%, #ffffff 50%, #a1a1aa 62%, #fafafa 100%);
+      background-size: 240% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: #fafafa !important;
+      -webkit-text-fill-color: transparent;
+      animation: xuWizTitleGlowReveal 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .xu-wiz-card-exit {
+      animation: xuWizCardFadeOut 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
+      pointer-events: none;
+    }
+    .xu-wiz-loader-bar-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 9999px;
+      background-color: rgba(255, 255, 255, 0.12) !important;
+      overflow: hidden;
+    }
+    .xu-wiz-loader-bar-fill {
+      width: 38%;
+      height: 100%;
+      border-radius: 9999px;
+      background-color: #ffffff !important;
+      animation: xuWizProgressSlide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    /* kartu verifikasi langkah 5 beserta watermark gembok/perisai di sisi kanan */
+    #wizVerifyTriggerBtn {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      text-align: left;
+      background-color: #101014 !important;
+      border: 1px solid rgba(255, 255, 255, 0.1) !important;
+      transition: border-color 0.25s ease, background-color 0.25s ease, opacity 0.25s ease;
+    }
+    #wizVerifyTriggerBtn[data-verify-state="verified"] {
+      background-color: #0b1e16 !important;
+      border-color: rgba(16, 185, 129, 0.48) !important;
+    }
+    #wizVerifyTriggerBtn .xu-wiz-verify-watermark {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 78px;
+      height: 78px;
+      color: rgba(255, 255, 255, 0.1);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+    #wizVerifyTriggerBtn[data-verify-state="verified"] .xu-wiz-verify-watermark {
+      opacity: 1;
+    }
+
+    /* tampilan kode pairing 1 baris bersih di dalam wizard fullscreen */
+    #wizPairingBoxes {
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      max-width: 100%;
+    }
+    #wizPairingBoxes .xu-pairing-char-box {
+      width: 30px !important;
+      height: 38px !important;
+      background-color: #16161c !important;
+      border: 1px solid rgba(255, 255, 255, 0.16) !important;
+      color: #ffffff !important;
+      font-size: 1rem !important;
+      flex: 0 1 32px;
+    }
+  </style>
+
 </head>
 
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
@@ -4663,22 +4838,16 @@
     </nav>
   </div>
 
-  <!-- modal wizard 4 langkah buat & hubungkan bot whatsapp dengan kartu klik untuk verifikasi -->
-  <div id="createBotWizardModal" onclick="if (event.target === this) closeCreateBotWizardModal()" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/85 p-3 sm:p-4">
-    <div class="modal-panel-enter w-full max-w-md rounded-2xl bg-[#0c111d] border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
-      <div class="px-5 py-3.5 border-b border-slate-800/90 flex items-center justify-between gap-2 bg-slate-950/80 shrink-0">
-        <div class="min-w-0">
-          <h3 class="text-sm font-extrabold text-white truncate">Setup Bot WhatsApp</h3>
-          <p class="text-[10px] font-mono-code text-slate-400">Xu Core Multi-Engine Wizard</p>
-        </div>
-        <button type="button" onclick="closeCreateBotWizardModal()" aria-label="Tutup Wizard" class="w-8 h-8 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white flex items-center justify-center shrink-0">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
+  <!-- overlay layar penuh hitam pekat wizard setup bot whatsapp sesuai video referensi -->
+  <div id="createBotWizardModal" class="xu-wiz-fullscreen-overlay hidden">
+    <button type="button" onclick="closeCreateBotWizardModal()" aria-label="Tutup Wizard" class="xu-wiz-close-btn">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
 
-      <!-- indikator 4 langkah dengan lingkaran & garis penghubung -->
-      <div class="px-6 pt-5 pb-2 flex items-center gap-2 shrink-0">
-        <span id="wizDot1" data-state="active" class="xu-wiz-dot">1</span>
+    <div class="xu-wiz-stage space-y-6">
+      <!-- indikator 4 langkah dengan lingkaran bullseye & garis penghubung -->
+      <div class="px-2 flex items-center gap-2.5 w-full">
+        <span id="wizDot1" data-state="active" class="xu-wiz-dot"><span class="xu-wiz-dot-core"></span></span>
         <div id="wizLine1" data-filled="false" class="xu-wiz-line"><span></span></div>
         <span id="wizDot2" data-state="idle" class="xu-wiz-dot">2</span>
         <div id="wizLine2" data-filled="false" class="xu-wiz-line"><span></span></div>
@@ -4687,192 +4856,215 @@
         <span id="wizDot4" data-state="idle" class="xu-wiz-dot">4</span>
       </div>
 
-      <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-        <!-- langkah 1: pembuka & checklist kesiapan -->
-        <div id="wizStep1" class="space-y-4 text-center py-2">
-          <div class="w-16 h-16 mx-auto rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center text-white shadow-lg">
-            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <rect x="4" y="8" width="16" height="12" rx="3" stroke-width="1.8"/>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8V5M9 13v1.5M15 13v1.5"/>
-              <circle cx="12" cy="4" r="1" fill="currentColor"/>
-            </svg>
-          </div>
-          <div class="space-y-1.5">
-            <h4 class="text-lg font-extrabold text-white">Buat &amp; Hubungkan Bot WhatsApp</h4>
-            <p class="text-xs text-slate-400 leading-relaxed max-w-xs mx-auto">
-              Siapkan nomor pengelola, nomor bot, metode tautan, dan mesin bot Anda untuk mengaktifkan terminal, dashboard, serta seluruh fitur Xu Core.
-            </p>
-          </div>
+      <!-- langkah 1: ikon robot bulat, judul shimmer, checklist persiapan & tombol pil lanjut -->
+      <div id="wizStep1" class="xu-wiz-step-anim space-y-5 text-center">
+        <div class="w-16 h-16 mx-auto rounded-full xu-wiz-surface flex items-center justify-center xu-wiz-text-main shadow-lg">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <rect x="4" y="8" width="16" height="12" rx="3" stroke-width="1.8"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8V5M9 13v1.5M15 13v1.5"/>
+            <circle cx="12" cy="4" r="1" fill="currentColor"/>
+          </svg>
+        </div>
 
-          <div class="rounded-xl bg-slate-950/85 border border-slate-800 p-3.5 text-left space-y-2 text-xs text-slate-300">
-            <div class="flex items-center gap-2.5"><span class="text-emerald-400 font-bold">&#10003;</span><span>Siapkan nomor WhatsApp aktif yang akan dijadikan bot</span></div>
-            <div class="flex items-center gap-2.5"><span class="text-emerald-400 font-bold">&#10003;</span><span>Bisa ditautkan lewat Kode Pairing 8 Digit atau Scan QR</span></div>
-            <div class="flex items-center gap-2.5"><span class="text-emerald-400 font-bold">&#10003;</span><span>Dukungan penuh Xu Bot ESM &amp; Private Bot</span></div>
-          </div>
+        <div class="space-y-2">
+          <h2 id="wizStep1Title" class="xu-wiz-title-shimmer text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">Buat &amp; Hubungkan Bot WhatsApp</h2>
+          <p class="text-xs xu-wiz-text-sub leading-relaxed max-w-xs mx-auto">
+            Siapkan bot WhatsApp untuk dashboard ini. Buat sekarang untuk mengaktifkan terminal, dashboard, dan seluruh fitur bot Anda.
+          </p>
+        </div>
 
-          <div class="pt-2 flex justify-end">
-            <button type="button" onclick="goCreateBotWizardStep(2)" class="px-6 py-2.5 rounded-full accent-bg font-bold text-xs transition-all active:scale-95 accent-shadow">
-              Lanjut
-            </button>
+        <div class="xu-wiz-surface rounded-2xl p-4 text-left space-y-3 text-xs">
+          <div class="flex items-start gap-2.5">
+            <span class="w-4 h-4 mt-0.5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+              <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+            </span>
+            <span class="xu-wiz-text-sub leading-snug">Siapkan nomor WhatsApp untuk bot</span>
+          </div>
+          <div class="flex items-start gap-2.5">
+            <span class="w-4 h-4 mt-0.5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+              <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+            </span>
+            <span class="xu-wiz-text-sub leading-snug">Siapkan nama &amp; nomor owner pengelola</span>
+          </div>
+          <div class="flex items-start gap-2.5">
+            <span class="w-4 h-4 mt-0.5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+              <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+            </span>
+            <span class="xu-wiz-text-sub leading-snug">Pilih metode pairing atau QR code</span>
           </div>
         </div>
 
-        <!-- langkah 2: nama & nomor whatsapp owner -->
-        <div id="wizStep2" class="hidden space-y-4 text-xs">
-          <div class="space-y-1.5">
-            <label for="wizOwnerNameInput" class="block font-semibold text-white">Nama Owner</label>
-            <input id="wizOwnerNameInput" type="text" maxlength="60" placeholder="Contoh: SuryaDev" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none" />
-            <p class="text-[10px] text-slate-500">Nama pengelola yang akan tampil pada profil owner bot.</p>
-          </div>
-
-          <div class="space-y-1.5">
-            <label for="wizOwnerNumberInput" class="block font-semibold text-white">Nomor WhatsApp Owner (Pengelola)</label>
-            <input id="wizOwnerNumberInput" type="text" inputmode="tel" placeholder="Contoh: 081234567890 atau 62812xxxx" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono-code text-white focus:outline-none" />
-            <p class="text-[10px] text-slate-500">Otomatis dinormalisasi ke format internasional 628xx untuk hak akses owner.</p>
-          </div>
-
-          <div class="pt-3 flex items-center justify-between gap-2">
-            <button type="button" onclick="goCreateBotWizardStep(1)" class="px-4 py-2 rounded-full text-slate-300 hover:text-white font-semibold">Kembali</button>
-            <button type="button" onclick="goCreateBotWizardStep(3)" class="px-6 py-2.5 rounded-full accent-bg font-bold transition-all active:scale-95">Lanjut</button>
-          </div>
-        </div>
-
-        <!-- langkah 3: nomor whatsapp bot & metode hubungkan -->
-        <div id="wizStep3" class="hidden space-y-4 text-xs">
-          <div class="space-y-1.5">
-            <label for="wizBotNumberInput" class="block font-semibold text-white">Nomor WhatsApp Bot</label>
-            <input id="wizBotNumberInput" type="text" inputmode="tel" placeholder="Contoh: 6281234567890" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono-code text-white focus:outline-none" />
-            <p class="text-[10px] text-slate-500">Nomor wajib lengkap dengan kode negara (otomatis mengubah 08xx ke 628xx).</p>
-          </div>
-
-          <div class="space-y-2">
-            <span class="block font-semibold text-white">Metode Hubungkan</span>
-            <div class="grid grid-cols-2 gap-2.5">
-              <button id="wizMethodPairingBtn" type="button" onclick="selectWizardConnectMethod('pairing')" class="p-3 rounded-xl bg-slate-900 border-2 border-white text-white font-bold flex flex-col items-center justify-center gap-1.5 text-center transition-all">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                <span class="text-[11px] leading-tight">Kode Pairing<br/>(8 Digit)</span>
-              </button>
-
-              <button id="wizMethodQrBtn" type="button" onclick="selectWizardConnectMethod('qr')" class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-400 hover:text-white font-semibold flex flex-col items-center justify-center gap-1.5 text-center transition-all">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
-                <span class="text-[11px] leading-tight">Scan QR<br/>Code</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="pt-3 flex items-center justify-between gap-2">
-            <button type="button" onclick="goCreateBotWizardStep(2)" class="px-4 py-2 rounded-full text-slate-300 hover:text-white font-semibold">Kembali</button>
-            <button type="button" onclick="goCreateBotWizardStep(4)" class="px-6 py-2.5 rounded-full accent-bg font-bold transition-all active:scale-95">Lanjut</button>
-          </div>
-        </div>
-
-        <!-- langkah 4: pilih tipe bot xu core & tombol mulai koneksi -->
-        <div id="wizStep4" class="hidden space-y-4 text-xs">
-          <div class="space-y-1.5">
-            <label for="wizBotTypeSelect" class="block font-semibold text-white">Tipe Bot</label>
-            <select id="wizBotTypeSelect" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-white focus:outline-none">
-              <option value="xu_bot">Xu Bot (Full Plugin Modular ESM)</option>
-              <option value="private_bot">Private Bot (Personal &amp; Store Case)</option>
-            </select>
-            <p class="text-[10px] text-slate-500">Pilih tipe engine bot yang akan dijalankan. Bisa diubah kapan saja tanpa pairing ulang.</p>
-          </div>
-
-          <div class="rounded-xl bg-slate-950/90 border border-dashed border-slate-700 p-4 text-center space-y-1">
-            <p class="text-xs text-slate-300 leading-relaxed">
-              Semua data sudah lengkap. Tekan <strong class="text-white">Let's Start Connection</strong> untuk melanjutkan ke verifikasi keamanan.
-            </p>
-          </div>
-
-          <div class="pt-3 flex items-center justify-between gap-2">
-            <button type="button" onclick="goCreateBotWizardStep(3)" class="px-4 py-2 rounded-full text-slate-300 hover:text-white font-semibold">Kembali</button>
-            <button id="wizStartConnectionBtn" type="button" onclick="startCreateBotWizardConnection()" class="px-5 py-2.5 rounded-full accent-bg font-extrabold transition-all active:scale-95 accent-shadow">
-              Let's Start Connection
-            </button>
-          </div>
-        </div>
-
-        <!-- langkah 5: kartu klik untuk verifikasi, animasi koneksi, dan kode pairing/qr 60s -->
-        <div id="wizStep5Connect" class="hidden space-y-4 py-1">
-          <!-- kartu interaktif klik untuk verifikasi -->
-          <button id="wizVerifyTriggerBtn" type="button" data-verify-state="idle" onclick="triggerWizardHumanVerification()" class="rounded-2xl bg-slate-950/95 hover:bg-slate-900 border border-slate-700/90 p-4 flex items-center gap-3.5 cursor-pointer">
-            <span id="wizVerifyIcon" class="w-8 h-8 rounded-lg bg-slate-900 border-2 border-slate-600 flex items-center justify-center shrink-0"></span>
-            <div class="min-w-0 flex-1">
-              <p id="wizVerifyTitle" class="text-xs font-bold text-white">Klik untuk verifikasi</p>
-              <p id="wizVerifySub" class="text-[11px] text-slate-400">Pemeriksaan keamanan sederhana oleh Xu Core</p>
-            </div>
+        <div class="pt-2 flex justify-end">
+          <button type="button" onclick="goCreateBotWizardStep(2)" class="xu-wiz-btn-pill px-7 py-2.5 text-xs">
+            Lanjut
           </button>
+        </div>
+      </div>
 
-          <!-- kartu loading koneksi -->
-          <div id="wizLoadingBox" class="hidden rounded-2xl bg-slate-950/90 border border-slate-800 p-5 text-center space-y-3">
-            <p class="text-sm font-bold text-white">Membuat Koneksi WhatsApp...</p>
-            <p id="wizLoadingSub" class="text-xs text-slate-400 leading-relaxed">Mohon tunggu sebentar, sedang mengambil kode dari server...</p>
-            <div class="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden">
-              <div class="h-full rounded-full accent-bg xu-indeterminate-bar"></div>
-            </div>
-          </div>
+      <!-- langkah 2: nama & nomor whatsapp owner -->
+      <div id="wizStep2" class="hidden space-y-5 text-xs">
+        <div class="space-y-1.5">
+          <label for="wizOwnerNameInput" class="block font-bold xu-wiz-text-main text-sm">Nama Owner</label>
+          <input id="wizOwnerNameInput" type="text" maxlength="60" placeholder="Contoh: SuryaDev" class="xu-wiz-input w-full px-3.5 py-3 rounded-xl text-xs focus:outline-none" />
+          <p class="text-[11px] xu-wiz-text-muted leading-relaxed">Nama pengelola yang akan tampil pada detail bot.</p>
+        </div>
 
-          <!-- kartu hasil kode pairing 60s -->
-          <div id="wizResultPairingBox" class="hidden rounded-2xl bg-slate-950/95 border border-slate-800 p-4 space-y-3 text-center">
-            <div class="flex items-center justify-between gap-2">
-              <p class="text-xs font-bold text-white">Kode Pairing WhatsApp:</p>
-              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-800 font-mono-code text-[11px] font-bold text-white">
-                <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span id="wizPairingCountdownSec">60s</span>
-              </span>
-            </div>
+        <div class="space-y-1.5">
+          <label for="wizOwnerNumberInput" class="block font-bold xu-wiz-text-main text-sm">Nomor WhatsApp Owner (Pengelola)</label>
+          <input id="wizOwnerNumberInput" type="text" inputmode="tel" placeholder="Contoh: 081234567890 atau 62812xxxx" class="xu-wiz-input w-full px-3.5 py-3 rounded-xl text-xs font-mono-code focus:outline-none" />
+          <p class="text-[11px] xu-wiz-text-muted leading-relaxed">Nomor WhatsApp pengontrol bot (otomatis diubah ke format 628xx).</p>
+        </div>
 
-            <div class="w-full h-1 rounded-full bg-slate-900 overflow-hidden">
-              <div id="wizPairingProgressBar" class="h-full accent-bg"></div>
-            </div>
+        <div class="pt-4 flex items-center justify-between gap-2">
+          <button type="button" onclick="goCreateBotWizardStep(1)" class="xu-wiz-btn-back px-3 py-2 text-xs">Kembali</button>
+          <button type="button" onclick="goCreateBotWizardStep(3)" class="xu-wiz-btn-pill px-7 py-2.5 text-xs">Lanjut</button>
+        </div>
+      </div>
 
-            <div class="relative py-2">
-              <div id="wizPairingBoxes" class="transition-opacity duration-300"></div>
-              <div id="wizPairingExpiredOverlay" class="hidden absolute inset-0 rounded-xl bg-black/75 flex items-center justify-center">
-                <button type="button" onclick="retryActiveConnectionAuth()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl accent-bg font-bold text-xs shadow-xl active:scale-95">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                  <span>Coba Lagi</span>
-                </button>
-              </div>
-            </div>
+      <!-- langkah 3: nomor whatsapp bot & metode hubungkan -->
+      <div id="wizStep3" class="hidden space-y-5 text-xs">
+        <div class="space-y-1.5">
+          <label for="wizBotNumberInput" class="block font-bold xu-wiz-text-main text-sm">Nomor WhatsApp Bot</label>
+          <input id="wizBotNumberInput" type="text" inputmode="tel" placeholder="Contoh: 6281234567890" class="xu-wiz-input w-full px-3.5 py-3 rounded-xl text-xs font-mono-code focus:outline-none" />
+          <p class="text-[11px] xu-wiz-text-muted leading-relaxed flex items-start gap-1.5">
+            <svg class="w-3.5 h-3.5 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Nomor bot wajib lengkap, contoh 62xxx sesuai kode negara.</span>
+          </p>
+        </div>
 
-            <button id="wizCopyPairingBtn" type="button" onclick="copyPairingCodeValue()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-white inline-flex items-center justify-center gap-2 active:scale-95 transition-all">
-              <svg id="wizCopyPairingIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-              <span>Salin Kode Pairing</span>
+        <div class="space-y-2">
+          <span class="block font-bold xu-wiz-text-main text-sm">Metode Hubungkan</span>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="wizMethodPairingBtn" type="button" data-selected="true" onclick="selectWizardConnectMethod('pairing')" class="xu-wiz-method-card p-3.5 rounded-xl flex items-center justify-center gap-2 text-center font-semibold">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+              <span class="text-xs leading-tight">Kode Pairing<br/>(8 Digit)</span>
             </button>
 
-            <p class="text-[11px] text-slate-400 leading-relaxed">
-              Buka WhatsApp di HP &rarr; <strong class="text-white">Perangkat Tertaut</strong> &rarr; <strong class="text-white">Tautkan dengan nomor telepon</strong> &rarr; masukkan kode di atas.
-            </p>
+            <button id="wizMethodQrBtn" type="button" data-selected="false" onclick="selectWizardConnectMethod('qr')" class="xu-wiz-method-card p-3.5 rounded-xl flex items-center justify-center gap-2 text-center font-semibold">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+              <span class="text-xs leading-tight">Scan QR<br/>Code</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-4 flex items-center justify-between gap-2">
+          <button type="button" onclick="goCreateBotWizardStep(2)" class="xu-wiz-btn-back px-3 py-2 text-xs">Kembali</button>
+          <button type="button" onclick="goCreateBotWizardStep(4)" class="xu-wiz-btn-pill px-7 py-2.5 text-xs">Lanjut</button>
+        </div>
+      </div>
+
+      <!-- langkah 4: pilih tipe bot & tombol let's start connection -->
+      <div id="wizStep4" class="hidden space-y-5 text-xs">
+        <div class="space-y-1.5">
+          <label for="wizBotTypeSelect" class="block font-bold xu-wiz-text-main text-sm">Tipe Bot</label>
+          <select id="wizBotTypeSelect" class="xu-wiz-input w-full px-3.5 py-3 rounded-xl text-xs font-semibold focus:outline-none">
+            <option value="xu_bot">Xu Bot (Full Plugin Modular ESM)</option>
+            <option value="private_bot">Private Bot (Personal &amp; Store Case)</option>
+          </select>
+          <p class="text-[11px] xu-wiz-text-muted leading-relaxed">Pilih tipe plugin / engine bot yang akan dijalankan.</p>
+        </div>
+
+        <div class="xu-wiz-surface-dashed rounded-2xl p-4 flex items-center gap-3 text-left">
+          <svg class="w-5 h-5 xu-wiz-text-sub shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          <p class="text-xs xu-wiz-text-sub leading-relaxed">
+            Semua data sudah lengkap. Tekan <strong class="xu-wiz-text-main">Let's Start Connection</strong> untuk mulai menghubungkan bot.
+          </p>
+        </div>
+
+        <div class="pt-4 flex items-center justify-between gap-2">
+          <button type="button" onclick="goCreateBotWizardStep(3)" class="xu-wiz-btn-back px-3 py-2 text-xs">Kembali</button>
+          <button id="wizStartConnectionBtn" type="button" onclick="startCreateBotWizardConnection()" class="xu-wiz-btn-pill px-6 py-2.5 text-xs">
+            Let's Start Connection
+          </button>
+        </div>
+      </div>
+
+      <!-- langkah 5: transisi bersih 1 kartu bergantian (verifikasi -> loader koneksi -> kode pairing/qr) -->
+      <div id="wizStep5Connect" class="hidden space-y-4">
+        <!-- kartu 1: klik untuk verifikasi (menghilang sebelum loader muncul) -->
+        <button id="wizVerifyTriggerBtn" type="button" data-verify-state="idle" onclick="triggerWizardHumanVerification()" class="rounded-2xl p-5 flex items-center gap-3.5 cursor-pointer">
+          <svg class="xu-wiz-verify-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 11.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm1 1.37V17h-2v-2.13a2.5 2.5 0 112 0z"/>
+          </svg>
+          <span id="wizVerifyIcon" class="relative z-10 w-8 h-8 rounded-lg bg-[#16161c] border border-white/15 flex items-center justify-center shrink-0"></span>
+          <div class="relative z-10 min-w-0 flex-1">
+            <p id="wizVerifyTitle" class="text-sm font-bold xu-wiz-text-main">Klik untuk verifikasi</p>
+            <p id="wizVerifySub" class="text-xs xu-wiz-text-sub mt-0.5">Pemeriksaan keamanan sederhana oleh Xu Core</p>
+          </div>
+        </button>
+
+        <!-- kartu 2: loader membuat koneksi whatsapp (muncul menggantikan kartu verifikasi) -->
+        <div id="wizLoadingBox" class="hidden xu-wiz-surface rounded-2xl p-6 text-center space-y-4">
+          <div class="space-y-1.5">
+            <p class="text-base font-extrabold xu-wiz-text-main">Membuat Koneksi WhatsApp...</p>
+            <p id="wizLoadingSub" class="text-xs xu-wiz-text-sub leading-relaxed">Mohon tunggu sebentar, sedang mengambil kode dari server...</p>
+          </div>
+          <div class="xu-wiz-loader-bar-track">
+            <div class="xu-wiz-loader-bar-fill"></div>
+          </div>
+        </div>
+
+        <!-- kartu 3a: hasil kode pairing 60s -->
+        <div id="wizResultPairingBox" class="hidden xu-wiz-surface rounded-2xl p-5 space-y-4 text-center">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-sm font-bold xu-wiz-text-main text-left">Kode Pairing WhatsApp:</p>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#18181f] border border-white/10 font-mono-code text-xs font-bold xu-wiz-text-main shrink-0">
+              <svg class="w-3.5 h-3.5 xu-wiz-text-sub" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span id="wizPairingCountdownSec">60s</span>
+            </span>
           </div>
 
-          <!-- kartu hasil qr code 60s -->
-          <div id="wizResultQrBox" class="hidden rounded-2xl bg-slate-950/95 border border-slate-800 p-4 space-y-3 text-center">
-            <div class="flex items-center justify-between gap-2">
-              <p class="text-xs font-bold text-white">Pindai Kode QR Ini:</p>
-              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-800 font-mono-code text-[11px] font-bold text-white">
-                <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span id="wizQrCountdownSec">60s</span>
-              </span>
-            </div>
-
-            <div class="w-full h-1 rounded-full bg-slate-900 overflow-hidden">
-              <div id="wizQrProgressBar" class="h-full accent-bg"></div>
-            </div>
-
-            <div class="relative inline-flex items-center justify-center mx-auto">
-              <img id="wizQrImage" src="" alt="QR Code WhatsApp" class="w-52 h-52 rounded-xl border-4 border-white shadow-xl transition-opacity duration-300" />
-              <div id="wizQrExpiredOverlay" class="hidden absolute inset-0 rounded-xl bg-black/75 flex items-center justify-center">
-                <button type="button" onclick="retryActiveConnectionAuth()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl accent-bg font-bold text-xs shadow-xl active:scale-95">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                  <span>Coba Lagi</span>
-                </button>
-              </div>
-            </div>
-
-            <p class="text-[11px] text-slate-400 leading-relaxed">
-              Buka WhatsApp di HP &rarr; <strong class="text-white">Perangkat Tertaut</strong> &rarr; <strong class="text-white">Tautkan Perangkat</strong> &rarr; Arahkan kamera ke QR ini.
-            </p>
+          <div class="w-full h-1 rounded-full bg-white/10 overflow-hidden">
+            <div id="wizPairingProgressBar" class="h-full bg-white"></div>
           </div>
+
+          <div class="relative py-2">
+            <div id="wizPairingBoxes" class="transition-opacity duration-300"></div>
+            <div id="wizPairingExpiredOverlay" class="hidden absolute inset-0 rounded-xl bg-black/80 flex items-center justify-center">
+              <button type="button" onclick="retryActiveConnectionAuth()" class="xu-wiz-btn-pill inline-flex items-center gap-2 px-4 py-2 text-xs shadow-xl">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span>Coba Lagi</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="text-xs xu-wiz-text-sub leading-relaxed">
+            Buka WhatsApp di HP &rarr; <strong class="xu-wiz-text-main">Perangkat Tertaut</strong> &rarr; <strong class="xu-wiz-text-main">Tautkan dengan Kode</strong> &rarr; masukkan kode 8 digit di atas.
+          </p>
+
+          <button id="wizCopyPairingBtn" type="button" onclick="copyPairingCodeValue()" class="w-full py-2.5 px-4 rounded-xl bg-[#18181f] hover:bg-[#22222b] border border-white/15 text-xs font-bold xu-wiz-text-main inline-flex items-center justify-center gap-2 active:scale-95 transition-all">
+            <svg id="wizCopyPairingIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span>Salin Kode Pairing</span>
+          </button>
+        </div>
+
+        <!-- kartu 3b: hasil qr code 60s -->
+        <div id="wizResultQrBox" class="hidden xu-wiz-surface rounded-2xl p-5 space-y-4 text-center">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-sm font-bold xu-wiz-text-main text-left">Pindai Kode QR Ini:</p>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#18181f] border border-white/10 font-mono-code text-xs font-bold xu-wiz-text-main shrink-0">
+              <svg class="w-3.5 h-3.5 xu-wiz-text-sub" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span id="wizQrCountdownSec">60s</span>
+            </span>
+          </div>
+
+          <div class="w-full h-1 rounded-full bg-white/10 overflow-hidden">
+            <div id="wizQrProgressBar" class="h-full bg-white"></div>
+          </div>
+
+          <div class="relative inline-flex items-center justify-center mx-auto">
+            <img id="wizQrImage" src="" alt="QR Code WhatsApp" class="w-52 h-52 rounded-xl border-4 border-white shadow-xl transition-opacity duration-300" />
+            <div id="wizQrExpiredOverlay" class="hidden absolute inset-0 rounded-xl bg-black/80 flex items-center justify-center">
+              <button type="button" onclick="retryActiveConnectionAuth()" class="xu-wiz-btn-pill inline-flex items-center gap-2 px-4 py-2.5 text-xs shadow-xl">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span>Coba Lagi</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="text-xs xu-wiz-text-sub leading-relaxed">
+            Buka WhatsApp di HP &rarr; <strong class="xu-wiz-text-main">Perangkat Tertaut</strong> &rarr; <strong class="xu-wiz-text-main">Tautkan Perangkat</strong> &rarr; Arahkan kamera ke QR ini.
+          </p>
         </div>
       </div>
     </div>
