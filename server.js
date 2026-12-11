@@ -17,6 +17,7 @@ import { flushMasterDatabaseToDiskSync } from './core/database.js';
 import { initializeDefaultPlugin, watchPluginsDirectory } from './core/plugin-manager.js';
 import { registerHttpRoutes, registerSocketHandlers } from './core/socket-routes.js';
 import { startAutoBackupWorker } from './core/auto-backup.js';
+import { flushGlobalGatewayStatsSync } from './core/gateway-stats.js';
 // --- impor pemulihan sesi dan penyedia daftar sesi aktif untuk whitelist vault ---
 import { getActiveSessionNamesSet, restoreExistingSessionsOnBoot } from './core/session-manager.js';
 import {
@@ -221,6 +222,7 @@ async function bootstrap() {
     console.log(`[XU CORE] Menerima ${signalName}, menyinkronkan data terakhir ke disk dan Supabase Vault...`);
     try {
       flushMasterDatabaseToDiskSync();
+      flushGlobalGatewayStatsSync();
     } catch (flushErr) {
       console.error('[SHUTDOWN FLUSH WARN]', flushErr.message);
     }
