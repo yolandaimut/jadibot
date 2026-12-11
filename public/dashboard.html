@@ -1911,333 +1911,105 @@
       }
     }
   </style>
-  <style id="xuWizardFullscreenStyles">
-    /* overlay wizard layar penuh hitam pekat solid menutup 100% viewport */
-    #createBotWizardModal.xu-wiz-fullscreen-overlay {
-      position: fixed !important;
-      inset: 0 !important;
-      z-index: 80 !important;
-      width: 100vw !important;
-      height: 100dvh !important;
-      padding: 0 !important;
-      background-color: #070709 !important;
-      overflow-y: auto !important;
-      touch-action: pan-y !important;
-      -webkit-tap-highlight-color: transparent !important;
+  <style id="xuWizardExactAnimStyles">
+    @keyframes xuWizardTextShimmerLoop {
+      0% { background-position: 160% 50%; }
+      100% { background-position: -60% 50%; }
     }
-    #createBotWizardModal.xu-wiz-fullscreen-overlay.hidden {
-      display: none !important;
+    @keyframes xuWizardPingPongBar {
+      0% { left: 0%; width: 28%; }
+      50% { left: 72%; width: 28%; }
+      100% { left: 0%; width: 28%; }
     }
-    #createBotWizardModal.xu-wiz-fullscreen-overlay > .xu-wiz-stage {
-      width: 100%;
-      min-height: 100dvh;
-      max-width: 410px;
-      margin: 0 auto;
-      padding: max(2.25rem, env(safe-area-inset-top)) 1.35rem max(2rem, env(safe-area-inset-bottom));
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      position: relative;
-      background: transparent !important;
-      border: 0 !important;
-      box-shadow: none !important;
+    @keyframes xuWizardCardSlideUp {
+      0% { opacity: 0; transform: translateY(14px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes xuWizardStepSlideFromRight {
+      0% { opacity: 0; transform: translateX(26px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes xuWizardStepSlideFromLeft {
+      0% { opacity: 0; transform: translateX(-26px); }
+      100% { opacity: 1; transform: translateX(0); }
     }
 
-    /* tombol x tutup bersih di pojok kanan atas layar */
-    #createBotWizardModal .xu-wiz-close-btn {
-      position: fixed;
-      top: max(1rem, env(safe-area-inset-top));
-      right: max(1rem, env(safe-area-inset-right));
-      z-index: 85;
-      width: 36px;
-      height: 36px;
-      border-radius: 9999px;
-      background-color: #141418 !important;
-      border: 1px solid rgba(255, 255, 255, 0.12) !important;
-      color: #a1a1aa !important;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      -webkit-tap-highlight-color: transparent;
-      transition: background-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
-    }
-    #createBotWizardModal .xu-wiz-close-btn:hover {
-      background-color: #202026 !important;
-      color: #ffffff !important;
-    }
-    #createBotWizardModal .xu-wiz-close-btn:active {
-      transform: scale(0.92);
+    /* efek kilau cahaya menyapu huruf secara terus-menerus pada judul wizard */
+    .xu-wizard-shimmer-title {
+      background: linear-gradient(
+        110deg,
+        rgba(255, 255, 255, 0.72) 25%,
+        #ffffff 48%,
+        rgba(255, 255, 255, 0.72) 72%
+      ) !important;
+      background-size: 220% 100% !important;
+      -webkit-background-clip: text !important;
+      background-clip: text !important;
+      color: transparent !important;
+      -webkit-text-fill-color: transparent !important;
+      animation: xuWizardTextShimmerLoop 2.6s linear infinite !important;
     }
 
-    /* isolasi warna gelap murni di dalam wizard */
-    #createBotWizardModal .xu-wiz-text-main {
-      color: #fafafa !important;
+    /* transisi geser horizontal mulus antar step 1 -> 2 -> 3 -> 4 */
+    .xu-wizard-step-next {
+      animation: xuWizardStepSlideFromRight 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
-    #createBotWizardModal .xu-wiz-text-sub {
-      color: #a1a1aa !important;
-    }
-    #createBotWizardModal .xu-wiz-text-muted {
-      color: #71717a !important;
-    }
-    #createBotWizardModal .xu-wiz-surface {
-      background-color: #101014 !important;
-      border: 1px solid rgba(255, 255, 255, 0.09) !important;
-    }
-    #createBotWizardModal .xu-wiz-surface-dashed {
-      background-color: #101014 !important;
-      border: 1px dashed rgba(255, 255, 255, 0.14) !important;
-    }
-    #createBotWizardModal .xu-wiz-input {
-      background-color: #101014 !important;
-      border: 1px solid rgba(255, 255, 255, 0.12) !important;
-      color: #fafafa !important;
-    }
-    #createBotWizardModal .xu-wiz-input:focus {
-      border-color: rgba(255, 255, 255, 0.45) !important;
-      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08) !important;
+    .xu-wizard-step-prev {
+      animation: xuWizardStepSlideFromLeft 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    /* tombol pil putih penuh anti-terpotong dan tanpa tap highlight warna aneh */
-    #createBotWizardModal .xu-wiz-btn-pill {
-      display: inline-flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      min-width: 116px !important;
-      width: auto !important;
-      height: auto !important;
-      padding: 0.75rem 1.75rem !important;
-      border-radius: 9999px !important;
-      border: 0 !important;
-      background-color: #ffffff !important;
-      color: #070709 !important;
-      font-size: 0.875rem !important;
-      font-weight: 700 !important;
-      line-height: 1.25 !important;
-      white-space: nowrap !important;
-      flex-shrink: 0 !important;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
-      -webkit-tap-highlight-color: transparent !important;
-      user-select: none;
-      outline: none !important;
-      transition: background-color 0.18s ease, transform 0.14s ease !important;
-    }
-    #createBotWizardModal .xu-wiz-btn-pill:hover {
-      background-color: #e4e4e7 !important;
-    }
-    #createBotWizardModal .xu-wiz-btn-pill:active {
-      transform: scale(0.95) !important;
-      background-color: #d4d4d8 !important;
-    }
-    #createBotWizardModal .xu-wiz-btn-back {
-      background: transparent !important;
-      color: #a1a1aa !important;
-      font-weight: 600;
-      -webkit-tap-highlight-color: transparent !important;
-      user-select: none;
-      outline: none !important;
-      transition: color 0.18s ease;
-    }
-    #createBotWizardModal .xu-wiz-btn-back:hover {
-      color: #ffffff !important;
-    }
-
-    /* indikator 4 langkah gaya bullseye putih */
-    #createBotWizardModal .xu-wiz-dot {
-      width: 34px;
-      height: 34px;
-      border-radius: 9999px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 12px;
-      font-weight: 700;
-      border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
-      background-color: #18181d !important;
-      color: #71717a !important;
-      transition: all 260ms cubic-bezier(0.22, 1, 0.36, 1);
-      flex: none;
-    }
-    #createBotWizardModal .xu-wiz-dot[data-state="active"] {
-      background-color: #ffffff !important;
-      border-color: #ffffff !important;
-      color: #070709 !important;
-      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.12);
-    }
-    #createBotWizardModal .xu-wiz-dot[data-state="done"] {
-      background-color: #ffffff !important;
-      border-color: #ffffff !important;
-      color: #070709 !important;
-      box-shadow: none;
-    }
-    #createBotWizardModal .xu-wiz-dot-core {
-      width: 9px;
-      height: 9px;
-      border-radius: 9999px;
-      background-color: #070709;
-      display: block;
-    }
-    #createBotWizardModal .xu-wiz-line {
-      flex: 1 1 0%;
-      height: 1.5px;
-      background-color: rgba(255, 255, 255, 0.12) !important;
+    /* slot kartu verifikasi yang memudar dan menyusut mulus saat digantikan loader di bawahnya */
+    .xu-wizard-verify-slot {
       overflow: hidden;
-      border-radius: 9999px;
+      max-height: 160px;
+      opacity: 1;
+      margin-bottom: 12px;
+      transition: max-height 460ms cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 360ms ease,
+                  margin-bottom 460ms cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 420ms ease;
     }
-    #createBotWizardModal .xu-wiz-line > span {
-      display: block;
-      height: 100%;
-      width: 0%;
-      background-color: #ffffff !important;
-      transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    #createBotWizardModal .xu-wiz-line[data-filled="true"] > span {
-      width: 100%;
-    }
-
-    /* kartu pilihan metode hubungkan langkah 3 */
-    #createBotWizardModal .xu-wiz-method-card {
-      background-color: #101014 !important;
-      border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
-      color: #a1a1aa !important;
-      -webkit-tap-highlight-color: transparent !important;
-      transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
-    }
-    #createBotWizardModal .xu-wiz-method-card[data-selected="true"] {
-      background-color: #16161c !important;
-      border-color: #ffffff !important;
-      color: #ffffff !important;
-    }
-
-    /* animasi transisi halus antar langkah, judul shimmer, dan exit kartu */
-    @keyframes xuWizStepFadeUp {
-      0% { opacity: 0; transform: translateY(12px); }
-      100% { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes xuWizTitleGlowReveal {
-      0% {
-        opacity: 0;
-        transform: translateY(10px);
-        background-position: 150% 0;
-        filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
-      }
-      45% {
-        opacity: 1;
-        transform: translateY(0);
-        filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.38));
-      }
-      100% {
-        opacity: 1;
-        transform: translateY(0);
-        background-position: -50% 0;
-        filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
-      }
-    }
-    @keyframes xuWizCardFadeOut {
-      0% { opacity: 1; transform: translateY(0) scale(1); }
-      100% { opacity: 0; transform: translateY(-8px) scale(0.98); }
-    }
-    @keyframes xuWizProgressSlide {
-      0% { transform: translateX(-115%); }
-      50% { transform: translateX(65%); }
-      100% { transform: translateX(235%); }
-    }
-    @keyframes xuWizVerifySpin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-
-    .xu-wiz-step-anim {
-      animation: xuWizStepFadeUp 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    .xu-wiz-title-shimmer {
-      background: linear-gradient(110deg, #e4e4e7 0%, #fafafa 34%, #ffffff 50%, #9ca3af 64%, #fafafa 100%);
-      background-size: 240% 100%;
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: #fafafa !important;
-      -webkit-text-fill-color: transparent;
-      animation: xuWizTitleGlowReveal 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    .xu-wiz-card-exit {
-      animation: xuWizCardFadeOut 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
+    .xu-wizard-verify-slot.is-collapsing {
+      max-height: 0px !important;
+      opacity: 0 !important;
+      margin-bottom: 0px !important;
+      transform: translateY(-8px) scale(0.97);
       pointer-events: none;
     }
-    .xu-wiz-loader-bar-track {
+    .xu-wizard-loader-enter {
+      animation: xuWizardCardSlideUp 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* animasi garis putih bolak-balik cepat (ping-pong bounce) di kartu membuat koneksi */
+    .xu-wizard-pingpong-track {
+      position: relative;
       width: 100%;
       height: 3px;
       border-radius: 9999px;
-      background-color: rgba(255, 255, 255, 0.12) !important;
+      background: rgba(255, 255, 255, 0.12);
       overflow: hidden;
     }
-    .xu-wiz-loader-bar-fill {
-      width: 38%;
-      height: 100%;
+    .xu-wizard-pingpong-thumb {
+      position: absolute;
+      top: 0;
+      bottom: 0;
       border-radius: 9999px;
-      background-color: #ffffff !important;
-      animation: xuWizProgressSlide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      background: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+      animation: xuWizardPingPongBar 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
     }
 
-    /* kartu verifikasi human 3 state (idle -> verifying -> verified) */
-    #wizVerifyTriggerBtn {
-      position: relative;
-      overflow: hidden;
-      width: 100%;
-      text-align: left;
-      background-color: #101014 !important;
-      border: 1px solid rgba(255, 255, 255, 0.1) !important;
-      -webkit-tap-highlight-color: transparent !important;
-      transition: border-color 0.25s ease, background-color 0.25s ease, opacity 0.25s ease;
-    }
-    #wizVerifyTriggerBtn[data-verify-state="verified"] {
-      background-color: rgba(2, 44, 34, 0.65) !important;
-      border-color: rgba(16, 185, 129, 0.45) !important;
-    }
-    #wizVerifyIcon {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      background-color: #16161c !important;
-      border: 1.5px solid rgba(255, 255, 255, 0.22) !important;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      transition: background-color 0.2s ease, border-color 0.2s ease;
-    }
-    #wizVerifyTriggerBtn[data-verify-state="verified"] #wizVerifyIcon {
+    /* pastikan tombol lanjut & start connection selalu utuh tanpa terpotong di layar mobile */
+    #createBotWizardModal .xu-wiz-btn-pill {
+      min-width: 120px !important;
+      padding: 0.75rem 2rem !important;
+      border-radius: 9999px !important;
       background-color: #ffffff !important;
-      border-color: #ffffff !important;
       color: #070709 !important;
-    }
-    #wizVerifyTriggerBtn[data-verify-state="verified"] #wizVerifyIcon svg,
-    #wizVerifyTriggerBtn[data-verify-state="verified"] #wizVerifyIcon path {
-      stroke: #070709 !important;
-      color: #070709 !important;
-    }
-    .xu-wiz-verify-spinner {
-      width: 16px;
-      height: 16px;
-      border-radius: 9999px;
-      border: 2px solid rgba(255, 255, 255, 0.24);
-      border-top-color: #ffffff;
-      display: block;
-      animation: xuWizVerifySpin 0.72s linear infinite;
-    }
-    #wizVerifyTriggerBtn .xu-wiz-verify-watermark {
-      position: absolute;
-      right: 8px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 78px;
-      height: 78px;
-      color: rgba(255, 255, 255, 0.11);
-      opacity: 0;
-      transition: opacity 0.3s ease;
-      pointer-events: none;
-    }
-    #wizVerifyTriggerBtn[data-verify-state="verified"] .xu-wiz-verify-watermark {
-      opacity: 1;
+      font-weight: 700 !important;
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+      -webkit-tap-highlight-color: transparent !important;
     }
 
     /* tampilan kode pairing besar berjarak lebar tanpa 8 kotak terpisah */
@@ -2249,46 +2021,18 @@
       gap: 0 !important;
       width: 100% !important;
       max-width: 100% !important;
-      margin: 0 auto !important;
-      padding: 0.55rem 0.25rem !important;
+      padding: 0.5rem 0.25rem !important;
     }
-    .xu-wiz-pairing-code-text {
+    #wizPairingBoxes .xu-wiz-pairing-code-text {
       font-family: 'Outfit', 'Poppins', sans-serif !important;
-      font-size: clamp(1.55rem, 7vw, 2rem) !important;
+      font-size: clamp(1.6rem, 7.2vw, 2.05rem) !important;
       font-weight: 800 !important;
-      letter-spacing: 0.22em !important;
-      padding-left: 0.22em !important;
-      line-height: 1.2 !important;
+      letter-spacing: 0.24em !important;
+      padding-left: 0.24em !important;
       color: #ffffff !important;
       text-align: center !important;
       white-space: nowrap !important;
       user-select: all !important;
-    }
-    #wizPairingProgressTrack,
-    #wizQrProgressTrack {
-      width: 100%;
-      height: 2px !important;
-      border-radius: 9999px;
-      background-color: rgba(255, 255, 255, 0.12) !important;
-      overflow: hidden;
-    }
-    #wizPairingProgressBar,
-    #wizQrProgressBar {
-      height: 100% !important;
-      width: 100% !important;
-      background-color: #ffffff !important;
-      transform-origin: left center;
-      will-change: transform;
-      transition: none !important;
-    }
-    #wizCopyPairingBtn {
-      background-color: rgba(255, 255, 255, 0.03) !important;
-      border: 1px solid rgba(255, 255, 255, 0.15) !important;
-      color: #fafafa !important;
-      -webkit-tap-highlight-color: transparent !important;
-    }
-    #wizCopyPairingBtn:hover {
-      background-color: rgba(255, 255, 255, 0.08) !important;
     }
   </style>
 </head>
@@ -4930,7 +4674,7 @@
     </nav>
   </div>
 
-  <!-- overlay layar penuh hitam pekat wizard setup bot whatsapp sesuai video referensi -->
+  <!-- overlay layar penuh hitam pekat wizard setup bot whatsapp sesuai video 2 dan 3 -->
   <div id="createBotWizardModal" class="xu-wiz-fullscreen-overlay hidden">
     <button type="button" onclick="closeCreateBotWizardModal()" aria-label="Tutup Wizard" class="xu-wiz-close-btn">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -4948,8 +4692,8 @@
         <span id="wizDot4" data-state="idle" class="xu-wiz-dot">4</span>
       </div>
 
-      <!-- langkah 1: ikon robot bulat, judul shimmer, checklist persiapan & tombol pil lanjut -->
-      <div id="wizStep1" class="xu-wiz-step-anim space-y-5 text-center">
+      <!-- langkah 1: ikon robot bulat, judul shimmer terus-menerus, checklist & tombol lanjut -->
+      <div id="wizStep1" class="space-y-5 text-center">
         <div class="w-16 h-16 mx-auto rounded-full xu-wiz-surface flex items-center justify-center xu-wiz-text-main shadow-lg">
           <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <rect x="4" y="8" width="16" height="12" rx="3" stroke-width="1.8"/>
@@ -4959,7 +4703,7 @@
         </div>
 
         <div class="space-y-2">
-          <h2 id="wizStep1Title" class="xu-wiz-title-shimmer text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">Buat &amp; Hubungkan Bot WhatsApp</h2>
+          <h2 id="wizStep1Title" class="xu-wizard-shimmer-title text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">Buat &amp; Hubungkan Bot WhatsApp</h2>
           <p class="text-xs xu-wiz-text-sub leading-relaxed max-w-xs mx-auto">
             Siapkan bot WhatsApp untuk dashboard ini. Buat sekarang untuk mengaktifkan terminal, dashboard, dan seluruh fitur bot Anda.
           </p>
@@ -4987,7 +4731,7 @@
         </div>
 
         <div class="pt-2 flex justify-end">
-          <button type="button" onclick="goCreateBotWizardStep(2)" class="xu-wiz-btn-pill px-7 py-3 min-w-[116px] rounded-full bg-white text-black font-bold text-sm inline-flex items-center justify-center whitespace-nowrap shrink-0 shadow-sm active:scale-95 transition-transform">
+          <button type="button" onclick="goCreateBotWizardStep(2)" class="xu-wiz-btn-pill px-8 py-3 min-w-[120px] rounded-full bg-white text-black font-bold text-sm inline-flex items-center justify-center whitespace-nowrap shrink-0 shadow-sm active:scale-95 transition-transform">
             Lanjut
           </button>
         </div>
@@ -5009,7 +4753,7 @@
 
         <div class="pt-4 flex items-center justify-between gap-2">
           <button type="button" onclick="goCreateBotWizardStep(1)" class="xu-wiz-btn-back px-3 py-2 text-xs">Kembali</button>
-          <button type="button" onclick="goCreateBotWizardStep(3)" class="xu-wiz-btn-pill px-7 py-3 min-w-[116px] rounded-full bg-white text-black font-bold text-sm inline-flex items-center justify-center whitespace-nowrap shrink-0 shadow-sm active:scale-95 transition-transform">
+          <button type="button" onclick="goCreateBotWizardStep(3)" class="xu-wiz-btn-pill px-8 py-3 min-w-[120px] rounded-full bg-white text-black font-bold text-sm inline-flex items-center justify-center whitespace-nowrap shrink-0 shadow-sm active:scale-95 transition-transform">
             Lanjut
           </button>
         </div>
@@ -5043,7 +4787,7 @@
 
         <div class="pt-4 flex items-center justify-between gap-2">
           <button type="button" onclick="goCreateBotWizardStep(2)" class="xu-wiz-btn-back px-3 py-2 text-xs">Kembali</button>
-          <button type="button" onclick="goCreateBotWizardStep(4)" class="xu-wiz-btn-pill px-7 py-3 min-w-[116px] rounded-full bg-white text-black font-bold text-sm inline-flex items-center justify-center whitespace-nowrap shrink-0 shadow-sm active:scale-95 transition-transform">
+          <button type="button" onclick="goCreateBotWizardStep(4)" class="xu-wiz-btn-pill px-8 py-3 min-w-[120px] rounded-full bg-white text-black font-bold text-sm inline-flex items-center justify-center whitespace-nowrap shrink-0 shadow-sm active:scale-95 transition-transform">
             Lanjut
           </button>
         </div>
@@ -5069,38 +4813,40 @@
 
         <div class="pt-4 flex items-center justify-between gap-2">
           <button type="button" onclick="goCreateBotWizardStep(3)" class="xu-wiz-btn-back px-3 py-2 text-xs">Kembali</button>
-          <button id="wizStartConnectionBtn" type="button" onclick="startCreateBotWizardConnection()" class="xu-wiz-btn-pill px-7 py-3 min-w-[116px] rounded-full bg-white text-black font-bold text-sm inline-flex items-center justify-center whitespace-nowrap shrink-0 shadow-sm active:scale-95 transition-transform">
+          <button id="wizStartConnectionBtn" type="button" onclick="startCreateBotWizardConnection()" class="xu-wiz-btn-pill px-8 py-3 min-w-[120px] rounded-full bg-white text-black font-bold text-sm inline-flex items-center justify-center whitespace-nowrap shrink-0 shadow-sm active:scale-95 transition-transform">
             Let's Start Connection
           </button>
         </div>
       </div>
 
-      <!-- langkah 5: transisi bersih 1 kartu bergantian (verifikasi -> loader koneksi -> kode pairing/qr) -->
-      <div id="wizStep5Connect" class="hidden space-y-4">
-        <!-- kartu 1: klik untuk verifikasi -->
-        <button id="wizVerifyTriggerBtn" type="button" data-verify-state="idle" onclick="triggerWizardHumanVerification()" class="rounded-2xl p-5 flex items-center gap-3.5 cursor-pointer">
-          <svg class="xu-wiz-verify-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 11.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm1 1.37V17h-2v-2.13a2.5 2.5 0 112 0z"/>
-          </svg>
-          <span id="wizVerifyIcon" class="relative z-10"></span>
-          <div class="relative z-10 min-w-0 flex-1">
-            <p id="wizVerifyTitle" class="text-sm font-bold xu-wiz-text-main">Klik untuk verifikasi</p>
-            <p id="wizVerifySub" class="text-xs xu-wiz-text-sub mt-0.5">Pemeriksaan keamanan sederhana oleh Xu Core</p>
-          </div>
-        </button>
+      <!-- langkah 5: transisi slot verifikasi menyusut mulus + loader ping-pong + kartu kode pairing/qr -->
+      <div id="wizStep5Connect" class="hidden">
+        <!-- slot kartu verifikasi yang akan menyusut tingginya secara mulus -->
+        <div id="wizVerifySlot" class="xu-wizard-verify-slot">
+          <button id="wizVerifyTriggerBtn" type="button" data-verify-state="idle" onclick="triggerWizardHumanVerification()" class="rounded-2xl p-5 flex items-center gap-3.5 cursor-pointer">
+            <svg class="xu-wiz-verify-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 11.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm1 1.37V17h-2v-2.13a2.5 2.5 0 112 0z"/>
+            </svg>
+            <span id="wizVerifyIcon" class="relative z-10"></span>
+            <div class="relative z-10 min-w-0 flex-1">
+              <p id="wizVerifyTitle" class="text-sm font-bold xu-wiz-text-main">Klik untuk verifikasi</p>
+              <p id="wizVerifySub" class="text-xs xu-wiz-text-sub mt-0.5">Pemeriksaan keamanan sederhana oleh Xu Core</p>
+            </div>
+          </button>
+        </div>
 
-        <!-- kartu 2: loader membuat koneksi whatsapp -->
+        <!-- kartu loader membuat koneksi dengan judul shimmer & garis ping-pong cepat -->
         <div id="wizLoadingBox" class="hidden xu-wiz-surface rounded-2xl p-6 text-center space-y-4">
           <div class="space-y-1.5">
-            <p class="text-base font-extrabold xu-wiz-text-main">Membuat Koneksi WhatsApp...</p>
-            <p id="wizLoadingSub" class="text-xs xu-wiz-text-sub leading-relaxed">Mohon tunggu sebentar, sedang mengambil kode dari server...</p>
+            <p class="xu-wizard-shimmer-title text-base font-extrabold">Membuat Koneksi WhatsApp...</p>
+            <p id="wizLoadingSub" class="text-xs xu-wiz-text-sub leading-relaxed">Mohon tunggu sebentar, sedang mengambil Kode Pairing 8-Digit dari server...</p>
           </div>
-          <div class="xu-wiz-loader-bar-track">
-            <div class="xu-wiz-loader-bar-fill"></div>
+          <div class="xu-wizard-pingpong-track">
+            <div class="xu-wizard-pingpong-thumb"></div>
           </div>
         </div>
 
-        <!-- kartu 3a: hasil kode pairing 60s bergaya teks besar berjarak lebar -->
+        <!-- kartu hasil kode pairing 60s bergaya teks besar berjarak lebar -->
         <div id="wizResultPairingBox" class="hidden xu-wiz-surface rounded-2xl p-5 space-y-4 text-center">
           <div class="flex items-center justify-between gap-2">
             <p class="text-sm font-bold xu-wiz-text-main text-left">Kode Pairing WhatsApp:</p>
@@ -5117,7 +4863,7 @@
           <div class="relative py-2">
             <div id="wizPairingBoxes" class="transition-opacity duration-300"></div>
             <div id="wizPairingExpiredOverlay" class="hidden absolute inset-0 rounded-xl bg-black/80 flex items-center justify-center">
-              <button type="button" onclick="retryActiveConnectionAuth()" class="xu-wiz-btn-pill px-5 py-2.5 text-xs inline-flex items-center gap-2 shadow-xl">
+              <button type="button" onclick="retryActiveConnectionAuth()" class="xu-wiz-btn-pill px-6 py-2.5 text-xs inline-flex items-center gap-2 shadow-xl">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                 <span>Coba Lagi</span>
               </button>
@@ -5134,7 +4880,7 @@
           </button>
         </div>
 
-        <!-- kartu 3b: hasil qr code 60s -->
+        <!-- kartu hasil qr code 60s -->
         <div id="wizResultQrBox" class="hidden xu-wiz-surface rounded-2xl p-5 space-y-4 text-center">
           <div class="flex items-center justify-between gap-2">
             <p class="text-sm font-bold xu-wiz-text-main text-left">Pindai Kode QR Ini:</p>
@@ -5151,7 +4897,7 @@
           <div class="relative inline-flex items-center justify-center mx-auto">
             <img id="wizQrImage" src="" alt="QR Code WhatsApp" class="w-52 h-52 rounded-xl border-4 border-white shadow-xl transition-opacity duration-300" />
             <div id="wizQrExpiredOverlay" class="hidden absolute inset-0 rounded-xl bg-black/80 flex items-center justify-center">
-              <button type="button" onclick="retryActiveConnectionAuth()" class="xu-wiz-btn-pill px-5 py-2.5 text-xs inline-flex items-center gap-2 shadow-xl">
+              <button type="button" onclick="retryActiveConnectionAuth()" class="xu-wiz-btn-pill px-6 py-2.5 text-xs inline-flex items-center gap-2 shadow-xl">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                 <span>Coba Lagi</span>
               </button>

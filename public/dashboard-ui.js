@@ -470,21 +470,26 @@ export function renderPairingCodeInAllPanels(pairingCode) {
 
   const wizardModal = getEl('createBotWizardModal');
   if (wizardModal && !wizardModal.classList.contains('hidden')) {
-    getEl('wizVerifyTriggerBtn')?.classList.add('hidden');
+    clearWizardVerifyTimers();
+    const verifySlot = getEl('wizVerifySlot');
+    if (verifySlot) {
+      verifySlot.classList.add('hidden');
+      verifySlot.classList.remove('is-collapsing');
+    }
     getEl('wizLoadingBox')?.classList.add('hidden');
     getEl('wizResultQrBox')?.classList.add('hidden');
     const resultBox = getEl('wizResultPairingBox');
     if (resultBox) {
-      resultBox.classList.remove('hidden', 'xu-wiz-step-anim');
+      resultBox.classList.remove('hidden', 'xu-wizard-loader-enter');
       void resultBox.offsetWidth;
-      resultBox.classList.add('xu-wiz-step-anim');
+      resultBox.classList.add('xu-wizard-loader-enter');
     }
   }
 
   startAuthCountdownTimer('pairing');
 }
 
-// menampilkan qr code di panel status koneksi maupun wizard layar penuh tanpa menumpuk kartu lain
+// menampilkan qr code di panel status koneksi maupun wizard layar penuh
 export function renderQrCodeInAllPanels(qrDataUrl) {
   if (!qrDataUrl) return;
 
@@ -500,14 +505,19 @@ export function renderQrCodeInAllPanels(qrDataUrl) {
 
   const wizardModal = getEl('createBotWizardModal');
   if (wizardModal && !wizardModal.classList.contains('hidden')) {
-    getEl('wizVerifyTriggerBtn')?.classList.add('hidden');
+    clearWizardVerifyTimers();
+    const verifySlot = getEl('wizVerifySlot');
+    if (verifySlot) {
+      verifySlot.classList.add('hidden');
+      verifySlot.classList.remove('is-collapsing');
+    }
     getEl('wizLoadingBox')?.classList.add('hidden');
     getEl('wizResultPairingBox')?.classList.add('hidden');
     const resultBox = getEl('wizResultQrBox');
     if (resultBox) {
-      resultBox.classList.remove('hidden', 'xu-wiz-step-anim');
+      resultBox.classList.remove('hidden', 'xu-wizard-loader-enter');
       void resultBox.offsetWidth;
-      resultBox.classList.add('xu-wiz-step-anim');
+      resultBox.classList.add('xu-wizard-loader-enter');
     }
   }
 
@@ -531,14 +541,14 @@ export function retryActiveConnectionAuth() {
 
   const wizardModal = getEl('createBotWizardModal');
   if (wizardModal && !wizardModal.classList.contains('hidden')) {
-    getEl('wizVerifyTriggerBtn')?.classList.add('hidden');
+    getEl('wizVerifySlot')?.classList.add('hidden');
     getEl('wizResultPairingBox')?.classList.add('hidden');
     getEl('wizResultQrBox')?.classList.add('hidden');
     const loadingBox = getEl('wizLoadingBox');
     if (loadingBox) {
-      loadingBox.classList.remove('hidden', 'xu-wiz-step-anim');
+      loadingBox.classList.remove('hidden', 'xu-wizard-loader-enter');
       void loadingBox.offsetWidth;
-      loadingBox.classList.add('xu-wiz-step-anim');
+      loadingBox.classList.add('xu-wizard-loader-enter');
     }
   }
 
@@ -638,9 +648,10 @@ export function closeCreateBotWizardModal() {
   toggleModalVisibility('createBotWizardModal', false);
 }
 
-// berpindah antar langkah 1..5 dengan indikator bullseye dan animasi kemunculan judul sekilas
+// berpindah antar langkah 1..5 dengan animasi geser horizontal sesuai arah navigasi (video 2)
 export function goCreateBotWizardStep(targetStep) {
   const currentStep = uiState.wizardStep;
+  const isMovingBack = targetStep < currentStep;
   clearWizardVerifyTimers();
 
   if (targetStep > currentStep) {
@@ -680,28 +691,20 @@ export function goCreateBotWizardStep(targetStep) {
     [4, 'wizStep4'],
     [5, 'wizStep5Connect']
   ];
+  const animClass = isMovingBack ? 'xu-wizard-step-prev' : 'xu-wizard-step-next';
+
   panels.forEach(([stepNum, id]) => {
     const panelEl = getEl(id);
     if (!panelEl) return;
     const isTarget = targetStep === stepNum;
     panelEl.classList.toggle('hidden', !isTarget);
+    panelEl.classList.remove('xu-wizard-step-next', 'xu-wizard-step-prev', 'xu-wiz-step-anim');
     if (isTarget) {
-      panelEl.classList.remove('xu-wiz-step-anim');
       void panelEl.offsetWidth;
-      panelEl.classList.add('xu-wiz-step-anim');
+      panelEl.classList.add(animClass);
     }
   });
 
-  if (targetStep === 1) {
-    const heroTitle = getEl('wizStep1Title');
-    if (heroTitle) {
-      heroTitle.classList.remove('xu-wiz-title-shimmer');
-      void heroTitle.offsetWidth;
-      heroTitle.classList.add('xu-wiz-title-shimmer');
-    }
-  }
-
-  // pada langkah 5, titik 1..3 bertanda centang dan titik 4 menjadi bullseye aktif seperti video 1
   const activeDotNum = Math.min(4, targetStep);
   for (let i = 1; i <= 4; i += 1) {
     const dot = getEl(`wizDot${i}`);
@@ -732,7 +735,7 @@ export function selectWizardConnectMethod(method) {
   getEl('wizMethodQrBtn')?.setAttribute('data-selected', isQr ? 'true' : 'false');
 }
 
-// membuka langkah 5 dengan menampilkan hanya state awal kartu verifikasi
+// membuka langkah 5 dengan menampilkan hanya kartu verifikasi dalam kondisi awal
 export function startCreateBotWizardConnection() {
   const ownerName = String(getEl('wizOwnerNameInput')?.value || '').trim();
   const ownerNumber = normalizeIndoPhoneInput(getEl('wizOwnerNumberInput')?.value || '');
@@ -761,6 +764,10 @@ export function startCreateBotWizardConnection() {
 
   goCreateBotWizardStep(5);
 
+  const verifySlot = getEl('wizVerifySlot');
+  if (verifySlot) {
+    verifySlot.classList.remove('hidden', 'is-collapsing');
+  }
   const verifyBtn = getEl('wizVerifyTriggerBtn');
   if (verifyBtn) {
     verifyBtn.disabled = false;
@@ -776,10 +783,11 @@ export function startCreateBotWizardConnection() {
   getEl('wizResultQrBox')?.classList.add('hidden');
 }
 
-// menjalankan 3 state verifikasi (idle -> memverifikasi + spinner -> terverifikasi + centang hitam) lalu ganti ke loader
+// menjalankan transisi persis video 3: spinner -> terverifikasi -> loader muncul di bawah -> slot verifikasi menyusut mulus
 export function triggerWizardHumanVerification() {
   if (uiState.wizardVerifyState !== 'idle' || !uiState.pendingWizardPayload) return;
 
+  const verifySlot = getEl('wizVerifySlot');
   const verifyBtn = getEl('wizVerifyTriggerBtn');
   const titleEl = getEl('wizVerifyTitle');
   const subEl = getEl('wizVerifySub');
@@ -794,9 +802,10 @@ export function triggerWizardHumanVerification() {
     verifyBtn.setAttribute('data-verify-state', 'verifying');
   }
   if (titleEl) titleEl.textContent = 'Memverifikasi...';
-  if (subEl) subEl.textContent = 'Memeriksa sesi dan keamanan perangkat';
+  if (subEl) subEl.textContent = 'Pemeriksaan keamanan sederhana oleh Xu Core';
   if (iconEl) iconEl.innerHTML = '<span class="xu-wiz-verify-spinner"></span>';
 
+  // tahap 1: verifikasi selesai (~650ms) -> kartu hijau + centang hitam + loader slide-up tepat di bawahnya
   const t1 = setTimeout(() => {
     uiState.wizardVerifyState = 'verified';
     if (verifyBtn) verifyBtn.setAttribute('data-verify-state', 'verified');
@@ -806,36 +815,33 @@ export function triggerWizardHumanVerification() {
       iconEl.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#070709" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;color:#070709;"><path d="M5 13l4 4L19 7"/></svg>';
     }
 
+    const loadingBox = getEl('wizLoadingBox');
+    if (loadingBox) {
+      loadingBox.classList.remove('hidden', 'xu-wizard-loader-enter');
+      void loadingBox.offsetWidth;
+      loadingBox.classList.add('xu-wizard-loader-enter');
+    }
+    if (getEl('wizLoadingSub')) {
+      getEl('wizLoadingSub').textContent = payload.connectMethod === 'qr'
+        ? 'Mohon tunggu sebentar, sedang mengambil QR Code dari server...'
+        : 'Mohon tunggu sebentar, sedang mengambil Kode Pairing 8-Digit dari server...';
+    }
+
+    showConnectionPanelState('loading');
+    getSocketClient()?.emit('bot:setup:save', payload);
+
+    // tahap 2: setelah ~450ms, kartu terverifikasi di atas memudar & menyusut tingginya secara mulus
     const t2 = setTimeout(() => {
-      if (verifyBtn) verifyBtn.classList.add('xu-wiz-card-exit');
+      if (verifySlot) verifySlot.classList.add('is-collapsing');
 
       const t3 = setTimeout(() => {
-        if (verifyBtn) {
-          verifyBtn.classList.add('hidden');
-          verifyBtn.classList.remove('xu-wiz-card-exit');
-        }
-
-        const loadingBox = getEl('wizLoadingBox');
-        if (loadingBox) {
-          loadingBox.classList.remove('hidden', 'xu-wiz-step-anim');
-          void loadingBox.offsetWidth;
-          loadingBox.classList.add('xu-wiz-step-anim');
-        }
-        if (getEl('wizLoadingSub')) {
-          getEl('wizLoadingSub').textContent = payload.connectMethod === 'qr'
-            ? 'Mohon tunggu sebentar, sedang mengambil QR Code dari server...'
-            : 'Mohon tunggu sebentar, sedang mengambil Kode Pairing 8-Digit dari server...';
-        }
-
-        showConnectionPanelState('loading');
-        getSocketClient()?.emit('bot:setup:save', payload);
-      }, 280);
-
+        if (verifySlot) verifySlot.classList.add('hidden');
+      }, 480);
       uiState.wizardVerifyTimers.push(t3);
-    }, 650);
+    }, 450);
 
     uiState.wizardVerifyTimers.push(t2);
-  }, 700);
+  }, 650);
 
   uiState.wizardVerifyTimers.push(t1);
 }
