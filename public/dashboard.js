@@ -67,12 +67,19 @@ let isVaultStatusFetching = false;
 let vaultStatusPollAttempts = 0;
 let lastVaultStatusFetchAtMs = 0;
 
-// memperbarui tampilan durasi aktif bot hanya saat status koneksi online
+// memperbarui durasi aktif bot dan status titik indikator live pada kartu statistik sesi bot
 export function updateBotUptimeDisplayNow() {
   const uptimeEl = getEl('statBotUptime');
+  const liveDotEl = getEl('sessionStatLiveDot');
+  const isOnline = appState.currentConnectionStatus === 'CONNECTED';
+
+  if (liveDotEl) {
+    liveDotEl.setAttribute('data-online', isOnline ? 'true' : 'false');
+  }
+
   if (!uptimeEl) return;
 
-  if (appState.currentConnectionStatus !== 'CONNECTED') {
+  if (!isOnline) {
     uptimeEl.textContent = '00:00:00';
     return;
   }
@@ -766,7 +773,9 @@ export async function refreshAdminVaultStatus(isManualPoll = false, forceNow = f
   if (isVaultStatusFetching) return;
   if (!isManualPoll && !forceNow && nowMs - lastVaultStatusFetchAtMs < 2500) return;
 
-  if (!isManualPoll) vaultStatusPollAttempts = 0;
+  if (!isManualPoll) {
+    vaultStatusPollAttempts = 0;
+  }
   if (vaultStatusPollTimer) {
     clearTimeout(vaultStatusPollTimer);
     vaultStatusPollTimer = null;
@@ -790,8 +799,8 @@ export async function refreshAdminVaultStatus(isManualPoll = false, forceNow = f
 
     if (labelEl) {
       labelEl.textContent = vault.isSyncing
-        ? 'Vault: Syncing...'
-        : (lastTs > 0 ? `Vault: ${formatWibTimeOnly(lastTs)}` : 'Vault: Ready');
+        ? 'Vault • Syncing...'
+        : (lastTs > 0 ? `Vault • ${formatWibTimeOnly(lastTs)}` : 'Vault • Ready');
     }
     if (dotEl) {
       dotEl.className = vault.lastError
@@ -817,13 +826,13 @@ export async function refreshAdminVaultStatus(isManualPoll = false, forceNow = f
   }
 }
 
-// memaksa sinkronisasi penuh ke supabase vault oleh admin
+// memaksa sinkronisasi penuh ke supabase vault oleh admin dan langsung memuat status baru
 export async function triggerAdminVaultSyncNow() {
   if (!appState.isCurrentUserAdmin) return;
   const btn = getEl('adminVaultSyncNowBtn');
   const labelEl = getEl('adminVaultStatusLabel');
   if (btn) btn.disabled = true;
-  if (labelEl) labelEl.textContent = 'Vault: Syncing...';
+  if (labelEl) labelEl.textContent = 'Vault • Syncing...';
 
   try {
     const res = await fetch('/api/admin/vault/sync', { method: 'POST', credentials: 'same-origin' });
@@ -885,14 +894,106 @@ function syncFromGlobalMonitorSnapshot(monitorSnapshot) {
   }
 }
 
-// memformat dan menampilkan angka counter metrik dashboard
-function animateMetricCounter(elementId, newValue) {
-  const targetElement = getEl(elementId);
+const sessionCounterValues = new Map();
+const sessionCounterFrames = new Map();
+const sessionCounterGlowTimers = new Map();
+let sessionCardBorderGlowTimer = null;
+
+// memicu cahaya menyala pada angka sesi bot dan bingkai kartu statistik sesi bot
+function triggerSessionMetricGlow(elementId, targetElement) {
   if (!targetElement) return;
-  targetElement.textContent = (parseInt(newValue, 10) || 0).toLocaleString('id-ID');
+
+  const prevGlowTimer = sessionCounterGlowTimers.get(elementId);
+  if (prevGlowTimer) clearTimeout(prevGlowTimer);
+
+  targetElement.classList.remove('xu-gw-glow-active');
+  void targetElement.offsetWidth;
+  targetElement.classList.add('xu-gw-glow-active');
+
+  const nextGlowTimer = setTimeout(() => {
+    targetElement.classList.remove('xu-gw-glow-active');
+    sessionCounterGlowTimers.delete(elementId);
+  }, 1150);
+  sessionCounterGlowTimers.set(elementId, nextGlowTimer);
+
+  const bentoCard = getEl('sessionStatBentoCard');
+  if (bentoCard) {
+    if (sessionCardBorderGlowTimer) clearTimeout(sessionCardBorderGlowTimer);
+    bentoCard.classList.remove('xu-gw-card-glow-active');
+    void bentoCard.offsetWidth;
+    bentoCard.classList.add('xu-gw-card-glow-active');
+    sessionCardBorderGlowTimer = setTimeout(() => {
+      bentoCard.classList.remove('xu-gw-card-glow-active');
+      sessionCardBorderGlowTimer = null;
+    }, 1200);
+  }
 }
 
-// menampilkan sisa masa aktif dan menyelaraskan label paket
+// menganimasikan lonjakan angka metrik sesi bot dengan count-up mulus dan efek glow
+export function animateMetricCounter(elementId, newValue) {
+  const targetElement = getEl(elementId);
+  if (!targetElement) return;
+
+  const nextValue = Math.max(0, parseInt(newValue, 10) || 0);
+  const hasPrev = sessionCounterValues.has(elementId);
+  const prevValue = hasPrev ? sessionCounterValues.get(elementId) : null;
+
+  if (hasPrev && prevValue === nextValue) return;
+
+  const activeFrame = sessionCounterFrames.get(elementId);
+  if (activeFrame) {
+    cancelAnimationFrame(activeFrame);
+    sessionCounterFrames.delete(elementId);
+  }
+
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  sessionCounterValues.set(elementId, nextValue);
+
+  if (prefersReducedMotion || (!hasPrev && nextValue === 0)) {
+    targetElement.textContent = nextValue.toLocaleString('id-ID');
+    return;
+  }
+
+  const startValue = hasPrev
+    ? prevValue
+    : Math.max(0, nextValue - Math.min(25, Math.max(1, Math.round(nextValue * 0.05))));
+
+  if (startValue === nextValue) {
+    targetElement.textContent = nextValue.toLocaleString('id-ID');
+    return;
+  }
+
+  triggerSessionMetricGlow(elementId, targetElement);
+
+  const startedAt = performance.now();
+  const durationMs = 680;
+  const delta = nextValue - startValue;
+
+  const stepFrame = (nowMs) => {
+    const progress = Math.min(1, (nowMs - startedAt) / durationMs);
+    const eased = 1 - Math.pow(1 - progress, 4);
+    const currentNum = progress >= 1 ? nextValue : Math.round(startValue + delta * eased);
+    const formatted = currentNum.toLocaleString('id-ID');
+
+    if (targetElement.textContent !== formatted) {
+      targetElement.textContent = formatted;
+    }
+
+    if (progress < 1) {
+      sessionCounterFrames.set(elementId, requestAnimationFrame(stepFrame));
+    } else {
+      sessionCounterFrames.delete(elementId);
+    }
+  };
+
+  sessionCounterFrames.set(elementId, requestAnimationFrame(stepFrame));
+}
+
+// menampilkan sisa masa aktif dan status paket di kartu status workspace serta tab profil
 export function renderSubscriptionCountdown(subscriptionOrExpiresAt) {
   const pill = getEl('subscriptionCountdownPill');
   const hubPlan = getEl('profileHubPlanLabel');
@@ -924,20 +1025,20 @@ export function renderSubscriptionCountdown(subscriptionOrExpiresAt) {
       : (expiresAtMs > 0 && remainingDays <= 0);
     const resellerTag = isReseller ? ` • Reseller (${maxSlots} Slot)` : ` • ${maxSlots} Slot`;
 
+    let tierState = 'active';
     if (isExpired) {
       pill.textContent = `${cleanPlanName}${resellerTag} • Habis`;
-      pill.className = 'px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 font-semibold';
+      tierState = 'expired';
     } else if (expiresAtMs > 0) {
       pill.textContent = `${cleanPlanName}${resellerTag} • Sisa ${remainingDays} Hari`;
-      pill.className = remainingDays <= 3
-        ? 'px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold'
-        : (isReseller
-          ? 'px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 font-semibold'
-          : 'px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-semibold');
+      tierState = remainingDays <= 3 ? 'warn' : (isReseller ? 'reseller' : 'active');
     } else {
       pill.textContent = `${cleanPlanName}${resellerTag} • Aktif`;
-      pill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-semibold';
+      tierState = 'active';
     }
+
+    pill.setAttribute('data-tier-state', tierState);
+    pill.className = 'xu-ws-plan-pill';
   }
 
   const metaInfo = getEl('renewCurrentPlanMeta');
@@ -1493,11 +1594,12 @@ function bindDashboardSocketListeners() {
       if (devView) devView.remove();
       if (adminPanelLink) adminPanelLink.remove();
     }
-
+    
     if (payload.volumePath && getEl('volumeStoragePathText')) {
-      getEl('volumeStoragePathText').textContent = `session: ${payload.volumePath.replace('/app/sessions', '')}`;
+      const cleanVolumePath = String(payload.volumePath).replace(/^\/app(?=\/sessions)/, '');
+      getEl('volumeStoragePathText').textContent = cleanVolumePath.startsWith('/') ? cleanVolumePath : `/${cleanVolumePath}`;
     }
-
+  
     appState.featureCatalogCache = payload.catalog || [];
     appState.scheduledMessagesCache = Array.isArray(payload.schedules) ? payload.schedules : [];
     appState.waLiveInboxCache = Array.isArray(payload.liveInbox) ? payload.liveInbox : [];

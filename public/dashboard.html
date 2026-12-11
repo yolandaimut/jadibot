@@ -1614,7 +1614,267 @@
     }
   </style>
   <style id="xuGatewayStatsStyles">
-    /* tata letak utama bagian statistik gateway global */
+    /* kartu status workspace ringkas di bagian atas dashboard */
+    .xu-ws-status-card {
+      position: relative;
+      overflow: hidden;
+      margin-top: 0.75rem;
+      border-radius: 18px;
+      background-color: var(--bg-card);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.1),
+        0 10px 28px -18px rgba(0, 0, 0, 0.8);
+    }
+
+    :root[data-theme="light"] .xu-ws-status-card {
+      border-color: rgba(9, 9, 11, 0.1);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 8px 22px -14px rgba(9, 9, 11, 0.1);
+    }
+
+    .xu-ws-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.8rem 1rem;
+    }
+
+    .xu-ws-session-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .xu-ws-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background-color: #10b981;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
+      flex: none;
+    }
+
+    .xu-ws-session-path {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .xu-ws-ai-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.22rem 0.6rem;
+      border-radius: 8px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--ink-secondary);
+      flex: none;
+      white-space: nowrap;
+    }
+
+    .xu-ws-ai-badge[data-enabled="true"] {
+      background-color: rgba(139, 92, 246, 0.14);
+      border-color: rgba(139, 92, 246, 0.36);
+      color: #c4b5fd;
+    }
+
+    :root[data-theme="light"] .xu-ws-ai-badge[data-enabled="true"] {
+      background-color: #ede9fe;
+      border-color: rgba(124, 58, 237, 0.32);
+      color: #5b21b6;
+    }
+
+    /* baris bawah kartu status: 2 bagian sejajar paket dan vault */
+    .xu-ws-bottom-row {
+      display: flex;
+      align-items: stretch;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .xu-ws-plan-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.55rem;
+      flex: 1 1 0%;
+      min-width: 0;
+      padding: 0.8rem 1rem;
+    }
+
+    .xu-ws-plan-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      max-width: 100%;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: #6ee7b7;
+    }
+
+    .xu-ws-plan-pill::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background-color: #10b981;
+      flex: none;
+    }
+
+    .xu-ws-plan-pill[data-tier-state="warn"] {
+      color: #fcd34d;
+    }
+
+    .xu-ws-plan-pill[data-tier-state="warn"]::before {
+      background-color: #f59e0b;
+    }
+
+    .xu-ws-plan-pill[data-tier-state="expired"] {
+      color: #fda4af;
+    }
+
+    .xu-ws-plan-pill[data-tier-state="expired"]::before {
+      background-color: #f43f5e;
+    }
+
+    .xu-ws-plan-pill[data-tier-state="reseller"] {
+      color: #7dd3fc;
+    }
+
+    .xu-ws-plan-pill[data-tier-state="reseller"]::before {
+      background-color: #38bdf8;
+    }
+
+    :root[data-theme="light"] .xu-ws-plan-pill {
+      color: #065f46;
+    }
+
+    :root[data-theme="light"] .xu-ws-plan-pill[data-tier-state="warn"] {
+      color: #92400e;
+    }
+
+    :root[data-theme="light"] .xu-ws-plan-pill[data-tier-state="expired"] {
+      color: #be123c;
+    }
+
+    :root[data-theme="light"] .xu-ws-plan-pill[data-tier-state="reseller"] {
+      color: #075985;
+    }
+
+    .xu-ws-vault-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 0.55rem;
+      flex: 0 0 auto;
+      padding: 0.8rem 1rem;
+      border-left: 1px solid var(--border-subtle);
+    }
+
+    .xu-ws-vault-col.hidden {
+      display: none !important;
+    }
+
+    .xu-ws-vault-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .xu-ws-btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.34rem 0.8rem;
+      border-radius: 9px;
+      background-color: var(--accent-main);
+      color: var(--accent-ink);
+      font-size: 0.7rem;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, transform 0.14s ease;
+    }
+
+    .xu-ws-btn-primary:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .xu-ws-btn-primary:active {
+      transform: scale(0.95);
+    }
+
+    .xu-ws-btn-sync {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.32rem 0.75rem;
+      border-radius: 9px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-primary);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.68rem;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+    }
+
+    .xu-ws-btn-sync:hover:not(:disabled) {
+      background-color: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+
+    .xu-ws-btn-sync:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .xu-ws-btn-sync:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @media (min-width: 640px) {
+      .xu-ws-top-row {
+        padding: 0.85rem 1.25rem;
+      }
+      .xu-ws-plan-col {
+        flex-direction: row;
+        align-items: center;
+        padding: 0.8rem 1.25rem;
+      }
+      .xu-ws-vault-col {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.8rem 1.25rem;
+      }
+    }
+
+    /* tata letak utama kartu bento statistik gateway dan statistik sesi bot */
     .xu-gw-section {
       width: 100%;
       padding-top: 0.35rem;
@@ -1745,7 +2005,7 @@
       animation: xuGwCardBorderSurgeLight 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    /* baris atas pesan diterima dengan ruang vertikal lega dan pemotongan ikon bawah */
+    /* baris atas metrik utama dengan ruang vertikal lega dan pemotongan ikon bawah */
     .xu-gw-hero-box {
       position: relative;
       overflow: hidden;
@@ -1823,6 +2083,13 @@
       text-shadow: 0 0 0 rgba(255, 255, 255, 0);
     }
 
+    .xu-gw-uptime-value {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: clamp(0.95rem, 3.7vw, 1.38rem);
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+    }
+
     .xu-gw-sub-label {
       position: relative;
       z-index: 2;
@@ -1835,7 +2102,19 @@
       text-overflow: ellipsis;
     }
 
-    /* siluet ikon pesan kanan yang tenggelam dan terpotong rapi di garis pembatas bawah */
+    .xu-gw-sub-meta {
+      position: relative;
+      z-index: 2;
+      margin: 0.2rem 0 0;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.62rem;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* siluet ikon kanan bawah yang tenggelam dan terpotong rapi di garis pembatas */
     .xu-gw-watermark-hero {
       position: absolute;
       right: -10px;
@@ -1849,7 +2128,6 @@
       z-index: 0;
     }
 
-    /* siluet ikon samar 3 kolom bawah yang ikut tenggelam rapi di tepi kanan bawah */
     .xu-gw-watermark-sub {
       position: absolute;
       right: -6px;
@@ -1913,8 +2191,20 @@
       animation: xuGwLivePulse 2.1s ease-in-out infinite;
     }
 
+    .xu-gw-live-dot[data-online="false"] {
+      opacity: 0.35;
+      animation: none;
+      box-shadow: none;
+    }
+
     :root[data-theme="light"] .xu-gw-live-dot {
       animation: xuGwLivePulseLight 2.1s ease-in-out infinite;
+    }
+
+    :root[data-theme="light"] .xu-gw-live-dot[data-online="false"] {
+      opacity: 0.3;
+      animation: none;
+      box-shadow: none;
     }
 
     @keyframes xuGwCardBorderAmbient {
@@ -2433,50 +2723,80 @@
           </div>
         </section>
 
-        <!-- 4 kartu metrik analitik khusus halaman utama dashboard -->
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 hover:border-slate-700/90 transition-all group">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">pesan masuk</span>
-              <span class="p-1.5 sm:p-2 rounded-xl accent-soft-bg accent-text border accent-border shrink-0">
-                <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
-              </span>
-            </div>
-            <div id="statMessagesReceived" class="mt-2.5 text-2xl sm:text-3xl font-extrabold text-white font-mono-code tracking-tight">0</div>
-            <p class="mt-1 text-[10px] sm:text-[11px] text-slate-500 truncate">real-time database.json</p>
+        <!-- kartu statistik sesi bot terpadu bergaya bento card seragam dengan statistik gateway -->
+        <section id="botSessionStatsSection" class="xu-gw-section">
+          <div class="xu-gw-header">
+            <h2 class="xu-gw-title">Statistik Sesi Bot</h2>
+            <p class="xu-gw-subtitle">
+              Ringkasan trafik dan waktu aktif sesi bot Anda saat ini.
+            </p>
           </div>
 
-          <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 hover:border-slate-700/90 transition-all group">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">pesan terkirim</span>
-              <span class="p-1.5 sm:p-2 rounded-xl accent-soft-bg accent-text border accent-border shrink-0">
-                <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>
-              </span>
-            </div>
-            <div id="statMessagesSent" class="mt-2.5 text-2xl sm:text-3xl font-extrabold text-white font-mono-code tracking-tight">0</div>
-            <p class="mt-1 text-[10px] sm:text-[11px] text-slate-500 truncate">respon otomatis, AI &amp; API</p>
-          </div>
+          <div id="sessionStatBentoCard" class="xu-gw-bento-card">
+            <!-- baris atas: total pesan masuk sesi bot dengan siluet ikon inbox tenggelam di kanan bawah -->
+            <div class="xu-gw-hero-box">
+              <svg class="xu-gw-watermark-hero" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+                <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+              </svg>
 
-          <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 hover:border-slate-700/90 transition-all group">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">user aktif</span>
-              <span class="p-1.5 sm:p-2 rounded-xl accent-soft-bg accent-text border accent-border shrink-0">
-                <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-              </span>
+              <div id="statMessagesReceived" class="xu-gw-counter xu-gw-hero-number">
+                0
+              </div>
+              <p class="xu-gw-hero-label">Pesan Masuk</p>
             </div>
-            <div id="statUniqueUsers" class="mt-2.5 text-2xl sm:text-3xl font-extrabold text-white font-mono-code tracking-tight">0</div>
-            <p class="mt-1 text-[10px] sm:text-[11px] text-slate-500 truncate">nomor unik terdata</p>
-          </div>
 
-          <div class="saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 hover:border-slate-700/90 transition-all group">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">bot uptime</span>
-              <span class="p-1.5 sm:p-2 rounded-xl accent-soft-bg accent-text border accent-border shrink-0">
-                <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-              </span>
+            <!-- baris tengah: 3 kolom sejajar terkirim, user aktif, dan uptime -->
+            <div class="xu-gw-grid-3">
+              <div class="xu-gw-stat-cell">
+                <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 2L11 13" />
+                  <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+                </svg>
+
+                <div id="statMessagesSent" class="xu-gw-counter xu-gw-sub-number">
+                  0
+                </div>
+                <p class="xu-gw-sub-label">Terkirim</p>
+              </div>
+
+              <div class="xu-gw-stat-cell">
+                <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+
+                <div id="statUniqueUsers" class="xu-gw-counter xu-gw-sub-number">
+                  0
+                </div>
+                <p class="xu-gw-sub-label">User Aktif</p>
+              </div>
+
+              <div class="xu-gw-stat-cell">
+                <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="13" r="8" />
+                  <path d="M12 9v4l2.5 2.5" />
+                  <path d="M10 2h4" />
+                  <path d="M12 2v3" />
+                </svg>
+
+                <div id="statBotUptime" class="xu-gw-counter xu-gw-sub-number xu-gw-uptime-value">
+                  00:00:00
+                </div>
+                <p class="xu-gw-sub-label">Uptime</p>
+                <p id="statSessionSizeSub" class="xu-gw-sub-meta">sesi: -</p>
+              </div>
             </div>
-            <div id="statBotUptime" class="mt-2.5 text-xl sm:text-2xl font-extrabold text-white font-mono-code tracking-tight">00:00:00</div>
-            <p id="statSessionSizeSub" class="mt-1 text-[10px] sm:text-[11px] text-slate-500 font-mono-code truncate">durasi sesi berjalan</p>
+
+            <!-- baris bawah: keterangan status sesi langsung di atas latar kartu utama -->
+            <div class="xu-gw-footer-row">
+              <span id="sessionStatLiveDot" data-online="false" class="xu-gw-live-dot" aria-hidden="true"></span>
+              <p class="xu-gw-status-text">
+                Data sesi diperbarui secara otomatis saat bot terhubung.
+              </p>
+            </div>
           </div>
         </section>
       </div>
