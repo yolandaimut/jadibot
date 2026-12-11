@@ -1,4 +1,5 @@
 node_modules/
-sessions/
-*.tmp
 .env
+*.tmp
+sessions/
+public/tailwind-compiled.css

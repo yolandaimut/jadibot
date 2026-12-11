@@ -1,9 +1,12 @@
-# --- konfigurasi environment nixpacks untuk railway ---
+# konfigurasi environment nixpacks untuk railway
 [phases.setup]
 nixPkgs = ["nodejs_20", "git", "ffmpeg"]
 
 [phases.install]
 cmds = ["npm install --no-audit --no-fund"]
 
+[phases.build]
+cmds = ["npm run build"]
+
 [start]
-cmd = "node server.js"
+cmd = "npm start"
