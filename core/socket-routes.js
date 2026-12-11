@@ -127,6 +127,7 @@ import {
   emitAdminRuntimeError,
   emitTerminalLog,
   emitUserStatsSnapshot,
+  findValidUserSession,
   getLiveInboxSnapshot,
   getRealtimeTrafficSnapshot,
   getRuntimeQueueAndMemoryInspectorSnapshot,
@@ -199,6 +200,14 @@ let lastVolumeScanTimestamp = 0;
 let lastImmediateVelocityEmitMs = 0;
 const onlineCommunityUserIds = new Set();
 let isGlobalRuntimeErrorHooked = false;
+
+// menormalisasi input nomor whatsapp lokal maupun internasional menjadi digit bersih
+function normalizeIndoPhoneDigits(rawPhone) {
+  let digits = String(rawPhone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+  return digits.slice(0, 18);
+}
 
 // memancarkan pengumuman ke semua klien dan mengirim web push saat opsi push aktif
 async function broadcastAnnouncementsUpdate(ioServer, announcementsList, newlyCreatedItem = null, sendPush = true) {
@@ -760,7 +769,7 @@ export function registerHttpRoutes(app) {
     });
   }
 
-  // menyisipkan tautan panel developer dengan badge segi-enam developer pada dropdown profil
+  // menyisipkan tautan panel developer pada dropdown profil untuk sesi admin eksklusif
   function buildDashboardHtmlForSession(sessionUser) {
     const dashboardFilePath = path.join(PUBLIC_ROOT_DIR, 'dashboard.html');
     const rawHtml = fs.readFileSync(dashboardFilePath, 'utf-8');
@@ -862,6 +871,7 @@ export function registerHttpRoutes(app) {
     '/charts.js': { file: 'charts.js', referers: ['/dashboard'], adminOnly: false },
     '/csai.js': { file: 'csai.js', referers: ['/dashboard'], adminOnly: false },
     '/manage.js': { file: 'manage.js', referers: ['/dashboard'], adminOnly: false },
+    '/dashboard-ui.js': { file: 'dashboard-ui.js', referers: ['/dashboard'], adminOnly: false },
     '/dashboard.js': { file: 'dashboard.js', referers: ['/dashboard'], adminOnly: false },
     '/chat-state.js': { file: 'chat-state.js', referers: ['/chat'], adminOnly: false },
     '/chat-media.js': { file: 'chat-media.js', referers: ['/chat'], adminOnly: false },
@@ -1925,7 +1935,7 @@ export function registerHttpRoutes(app) {
     }
   });
 
-  // memperbarui nama akun, handle discord atau sosmed, dan avatar ke supabase
+  // memperbarui nama akun, handle sosmed, dan avatar ke supabase
   app.post('/api/profile/update', requireAuthenticatedUserApi, async (request, response) => {
     try {
       const userId = request.sessionUser.googleId;
@@ -2969,8 +2979,58 @@ export function registerSocketHandlers(io, coreModules) {
 
     clientSocket.on('session:connect', async (payload) => {
       const method = payload?.method === 'pairing' ? 'pairing' : 'qr';
-      const phoneNumber = payload?.phoneNumber || '';
+      const phoneNumber = normalizeIndoPhoneDigits(payload?.phoneNumber || '');
+      const currentDb = readBotDatabase(authenticatedGoogleId);
+      currentDb.setupMeta = {
+        ...(currentDb.setupMeta || {}),
+        completed: true,
+        connectMethod: method,
+        botNumber: phoneNumber || currentDb.setupMeta?.botNumber || currentDb.phoneNumber || '',
+        updatedAt: Date.now()
+      };
+      if (phoneNumber) currentDb.phoneNumber = phoneNumber;
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDb);
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDb);
       await startWhatsAppSession(io, coreModules, authenticatedGoogleId, method, phoneNumber, 1, true);
+    });
+
+    // memulai atau menyambungkan ulang sesi bot sesuai metode & nomor tersimpan
+    clientSocket.on('session:start', async (payload = {}) => {
+      const currentDb = readBotDatabase(authenticatedGoogleId);
+      const validSession = findValidUserSession(authenticatedGoogleId);
+      const forceNewAuth = Boolean(payload?.forceNewAuth);
+
+      if (!forceNewAuth && validSession) {
+        await startWhatsAppSession(
+          io,
+          coreModules,
+          authenticatedGoogleId,
+          'reconnect',
+          currentDb.phoneNumber || currentDb.setupMeta?.botNumber || '',
+          1,
+          true
+        );
+        return;
+      }
+
+      const method = payload?.method === 'qr' || payload?.method === 'pairing'
+        ? payload.method
+        : (currentDb.setupMeta?.connectMethod === 'qr' ? 'qr' : 'pairing');
+      const phoneNumber = normalizeIndoPhoneDigits(
+        payload?.phoneNumber || currentDb.setupMeta?.botNumber || currentDb.phoneNumber || ''
+      );
+
+      if (method === 'pairing' && phoneNumber.length < 8) {
+        clientSocket.emit('pairing:error', 'Nomor WhatsApp bot belum diatur. Atur di menu Nomor terlebih dahulu.');
+        return;
+      }
+
+      await startWhatsAppSession(io, coreModules, authenticatedGoogleId, method, phoneNumber, 1, true);
+    });
+
+    // menghentikan koneksi bot sementara tanpa menghapus berkas kredensial sesi
+    clientSocket.on('session:stop', async () => {
+      await destroyBotSession(io, coreModules, authenticatedGoogleId, false, 'STOPPED_BY_USER');
     });
 
     clientSocket.on('session:restart', async () => {
@@ -2979,6 +3039,185 @@ export function registerSocketHandlers(io, coreModules) {
 
     clientSocket.on('session:logout', async () => {
       await destroyBotSession(io, coreModules, authenticatedGoogleId, true);
+    });
+
+    // menyimpan konfigurasi lengkap dari wizard 4 langkah buat bot dan memulai koneksi awal
+    clientSocket.on('bot:setup:save', async (payload = {}) => {
+      try {
+        const ownerName = String(payload?.ownerName || '').trim().slice(0, 60);
+        const ownerNumber = normalizeIndoPhoneDigits(payload?.ownerNumber || '');
+        const botNumber = normalizeIndoPhoneDigits(payload?.botNumber || '');
+        const connectMethod = payload?.connectMethod === 'qr' ? 'qr' : 'pairing';
+        const botType = payload?.botType === 'private_bot' ? 'private_bot' : 'xu_bot';
+
+        if (!ownerName) {
+          clientSocket.emit('bot:setup:saved', { isSuccess: false, errorMessage: 'Nama owner wajib diisi.' });
+          return;
+        }
+        if (ownerNumber.length < 8) {
+          clientSocket.emit('bot:setup:saved', { isSuccess: false, errorMessage: 'Nomor WhatsApp owner tidak valid.' });
+          return;
+        }
+        if (connectMethod === 'pairing' && botNumber.length < 8) {
+          clientSocket.emit('bot:setup:saved', { isSuccess: false, errorMessage: 'Nomor WhatsApp bot wajib diisi untuk Kode Pairing.' });
+          return;
+        }
+
+        const currentDb = readBotDatabase(authenticatedGoogleId);
+        const existingOwners = Array.isArray(currentDb.settings?.owners) ? currentDb.settings.owners : [];
+        const mergedOwners = Array.from(new Set([ownerNumber, ...existingOwners].filter((n) => String(n).length >= 6))).slice(0, 20);
+
+        currentDb.botType = botType;
+        if (botNumber) currentDb.phoneNumber = botNumber;
+        currentDb.settings = {
+          ...(currentDb.settings || {}),
+          owners: mergedOwners
+        };
+        currentDb.privateSettings = {
+          ...(currentDb.privateSettings || {}),
+          aiOwnerName: ownerName
+        };
+        currentDb.setupMeta = {
+          completed: true,
+          ownerName,
+          ownerNumber,
+          botNumber: botNumber || currentDb.phoneNumber || '',
+          connectMethod,
+          updatedAt: Date.now()
+        };
+
+        writeBotDatabaseAtomic(authenticatedGoogleId, currentDb, { immediate: true });
+        setSessionConfig(authenticatedGoogleId, currentDb);
+
+        const activeSession = activeBotSessions.get(authenticatedGoogleId);
+        const activeBotJid = activeSession?.socketInstance?.user?.jid;
+        if (activeBotJid) {
+          if (botType === 'private_bot') ensurePrivateBotGlobalDb(activeBotJid, currentDb);
+          else syncBotSettingsToGlobalDb(activeBotJid, currentDb.settings);
+        }
+
+        emitUserStatsSnapshot(io, authenticatedGoogleId, currentDb);
+        clientSocket.emit('bot:setup:saved', {
+          isSuccess: true,
+          setupMeta: currentDb.setupMeta,
+          botType: currentDb.botType,
+          database: currentDb
+        });
+        emitLog(
+          authenticatedGoogleId,
+          'SUCCESS',
+          `Setup awal bot tersimpan (${botType === 'private_bot' ? 'Private Bot' : 'Xu Bot'} • ${connectMethod.toUpperCase()}).`
+        );
+
+        if (payload?.startConnection !== false) {
+          await startWhatsAppSession(
+            io,
+            coreModules,
+            authenticatedGoogleId,
+            connectMethod,
+            botNumber,
+            1,
+            true
+          );
+        }
+      } catch (setupErr) {
+        clientSocket.emit('bot:setup:saved', {
+          isSuccess: false,
+          errorMessage: setupErr?.message || 'Gagal menyimpan setup bot.'
+        });
+      }
+    });
+
+    // memperbarui detail pemilik bot (nama & nomor whatsapp owner) dari modal pengaturan cepat
+    clientSocket.on('bot:owner:update', (payload = {}) => {
+      const ownerName = String(payload?.ownerName || '').trim().slice(0, 60);
+      const ownerNumber = normalizeIndoPhoneDigits(payload?.ownerNumber || '');
+
+      if (!ownerName) {
+        clientSocket.emit('bot:owner:updated', { isSuccess: false, errorMessage: 'Nama pemilik tidak boleh kosong.' });
+        return;
+      }
+      if (ownerNumber.length < 8) {
+        clientSocket.emit('bot:owner:updated', { isSuccess: false, errorMessage: 'Nomor WhatsApp pemilik tidak valid.' });
+        return;
+      }
+
+      const currentDb = readBotDatabase(authenticatedGoogleId);
+      const prevPrimary = currentDb.setupMeta?.ownerNumber || '';
+      const otherOwners = (Array.isArray(currentDb.settings?.owners) ? currentDb.settings.owners : [])
+        .filter((num) => num && num !== prevPrimary && num !== ownerNumber);
+      currentDb.settings.owners = [ownerNumber, ...otherOwners].slice(0, 20);
+      currentDb.privateSettings = {
+        ...(currentDb.privateSettings || {}),
+        aiOwnerName: ownerName
+      };
+      currentDb.setupMeta = {
+        ...(currentDb.setupMeta || {}),
+        completed: true,
+        ownerName,
+        ownerNumber,
+        updatedAt: Date.now()
+      };
+
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDb);
+      setSessionConfig(authenticatedGoogleId, currentDb);
+
+      const activeSession = activeBotSessions.get(authenticatedGoogleId);
+      const activeBotJid = activeSession?.socketInstance?.user?.jid;
+      if (activeBotJid) {
+        syncBotSettingsToGlobalDb(activeBotJid, currentDb.settings);
+        ensurePrivateBotGlobalDb(activeBotJid, currentDb);
+      }
+
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDb);
+      clientSocket.emit('bot:owner:updated', { isSuccess: true, setupMeta: currentDb.setupMeta });
+      emitLog(authenticatedGoogleId, 'SUCCESS', `Detail pemilik bot diperbarui (${ownerName} • +${ownerNumber}).`);
+    });
+
+    // mengganti nomor whatsapp bot dan metode koneksi dari modal pengaturan cepat
+    clientSocket.on('bot:number:update', async (payload = {}) => {
+      const botNumber = normalizeIndoPhoneDigits(payload?.botNumber || '');
+      const connectMethod = payload?.connectMethod === 'qr' ? 'qr' : 'pairing';
+
+      if (botNumber.length < 8) {
+        clientSocket.emit('bot:number:updated', { isSuccess: false, errorMessage: 'Masukkan nomor WhatsApp bot yang valid (contoh: 62812xxxx).' });
+        return;
+      }
+
+      const currentDb = readBotDatabase(authenticatedGoogleId);
+      currentDb.phoneNumber = botNumber;
+      currentDb.setupMeta = {
+        ...(currentDb.setupMeta || {}),
+        completed: true,
+        botNumber,
+        connectMethod,
+        updatedAt: Date.now()
+      };
+
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDb);
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDb);
+      clientSocket.emit('bot:number:updated', { isSuccess: true, setupMeta: currentDb.setupMeta });
+      emitLog(authenticatedGoogleId, 'INFO', `Nomor bot diubah ke +${botNumber} (metode: ${connectMethod.toUpperCase()}).`);
+
+      if (payload?.startConnection) {
+        await startWhatsAppSession(io, coreModules, authenticatedGoogleId, connectMethod, botNumber, 1, true);
+      }
+    });
+
+    // mengganti metode koneksi default (scan qr atau pairing code) dari modal pengaturan cepat
+    clientSocket.on('bot:method:update', (payload = {}) => {
+      const connectMethod = payload?.connectMethod === 'qr' ? 'qr' : 'pairing';
+      const currentDb = readBotDatabase(authenticatedGoogleId);
+      currentDb.setupMeta = {
+        ...(currentDb.setupMeta || {}),
+        connectMethod,
+        updatedAt: Date.now()
+      };
+
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDb);
+      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDb);
+      clientSocket.emit('bot:method:updated', { isSuccess: true, connectMethod, setupMeta: currentDb.setupMeta });
+      emitLog(authenticatedGoogleId, 'INFO', `Metode koneksi diubah ke ${connectMethod === 'qr' ? 'Scan QR Code' : 'Pairing Code'}.`);
     });
 
     // membersihkan cache pre-key sesi user tanpa menghapus creds.json
@@ -3338,6 +3577,36 @@ export function registerSocketHandlers(io, coreModules) {
       if (typeof payload?.allowedPc === 'boolean') {
         nextSettings.allowedPc = payload.allowedPc;
       }
+      if (typeof payload?.multiprefix === 'boolean') {
+        nextSettings.multiprefix = payload.multiprefix;
+      }
+      if (typeof payload?.button === 'boolean') {
+        nextSettings.button = payload.button;
+      }
+      if (typeof payload?.antispam === 'boolean') {
+        nextSettings.antispam = payload.antispam;
+      }
+      if (typeof payload?.autoblockcmd === 'boolean') {
+        nextSettings.autoblockcmd = payload.autoblockcmd;
+      }
+      if (typeof payload?.verify === 'boolean') {
+        nextSettings.verify = payload.verify;
+      }
+      if (typeof payload?.groupmode === 'boolean') {
+        nextSettings.groupmode = payload.groupmode;
+      }
+      if (typeof payload?.autoreadsw === 'boolean') {
+        nextSettings.autoreadsw = payload.autoreadsw;
+      }
+      if (typeof payload?.autoreact === 'boolean') {
+        nextSettings.autoreact = payload.autoreact;
+      }
+      if (typeof payload?.autolevelup === 'boolean') {
+        nextSettings.autolevelup = payload.autolevelup;
+      }
+      if (typeof payload?.maintenance === 'boolean') {
+        nextSettings.maintenance = payload.maintenance;
+      }
       if (typeof payload?.isAiEnabled === 'boolean') {
         nextSettings.isAiEnabled = payload.isAiEnabled;
       }
@@ -3435,6 +3704,7 @@ export function registerSocketHandlers(io, coreModules) {
 
       currentDatabase.settings = nextSettings;
       writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
+      setSessionConfig(authenticatedGoogleId, currentDatabase);
 
       if (activeBotJid) {
         syncBotSettingsToGlobalDb(activeBotJid, nextSettings);
@@ -3445,23 +3715,48 @@ export function registerSocketHandlers(io, coreModules) {
       emitLog(authenticatedGoogleId, 'SUCCESS', GLOBAL_MESSAGES.logs.settingsUpdated);
     });
 
-    // mengekspor dan mengimpor konfigurasi bot milik user dalam format json
+    // mengekspor dan mengimpor database konfigurasi khusus milik akun user yang sedang login
     clientSocket.on('config:export', () => {
       const exported = exportUserBotConfig(authenticatedGoogleId);
-      clientSocket.emit('config:export:result', { isSuccess: true, data: exported });
+      const serialized = JSON.stringify(exported, null, 2);
+      const sizeBytes = Buffer.byteLength(serialized, 'utf-8');
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      const botDigits = String(exported.setupMeta?.botNumber || authenticatedGoogleId).replace(/[^a-zA-Z0-9_-]/g, '');
+      clientSocket.emit('config:export:result', {
+        isSuccess: true,
+        data: exported,
+        fileName: `backup-${botDigits}-${stamp}.json`,
+        sizeBytes,
+        sizeLabel: formatBytesReadable(sizeBytes)
+      });
     });
 
     clientSocket.on('config:import', async (payload) => {
       try {
         const updatedDb = importUserBotConfig(authenticatedGoogleId, payload?.config || payload);
         await flushDatabaseToVaultImmediate();
+        setSessionConfig(authenticatedGoogleId, updatedDb);
+
         const activeSession = activeBotSessions.get(authenticatedGoogleId);
         const activeBotJid = activeSession?.socketInstance?.user?.jid;
         if (activeBotJid) {
           syncBotSettingsToGlobalDb(activeBotJid, updatedDb.settings);
+          ensurePrivateBotGlobalDb(activeBotJid, updatedDb);
         }
+
+        const activeType = activeSession?.botType || updatedDb.botType || 'xu_bot';
+        const scopedSchedules = (updatedDb.scheduledMessages || []).filter(
+          (item) => (item?.botType === 'private_bot' ? 'private_bot' : 'xu_bot') === activeType
+        );
+        io.to(`user_${authenticatedGoogleId}`).emit('schedule:list', scopedSchedules);
         emitUserStatsSnapshot(io, authenticatedGoogleId, updatedDb);
-        clientSocket.emit('config:import:result', { isSuccess: true, settings: updatedDb.settings });
+        clientSocket.emit('config:import:result', {
+          isSuccess: true,
+          botType: updatedDb.botType,
+          settings: updatedDb.settings,
+          privateSettings: updatedDb.privateSettings,
+          setupMeta: updatedDb.setupMeta
+        });
         emitLog(authenticatedGoogleId, 'SUCCESS', GLOBAL_MESSAGES.logs.configImported);
       } catch (err) {
         clientSocket.emit('config:import:result', { isSuccess: false, errorMessage: err.message });
