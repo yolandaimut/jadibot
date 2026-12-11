@@ -2335,6 +2335,209 @@
       animation: xuWizardTextShimmerSweep 2.4s linear infinite !important;
     }
   </style>
+  <style id="xuGatewayExactGlowStyles">
+    @keyframes xuGwNumberGlowPulse {
+      0% {
+        text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+        transform: scale(1);
+      }
+      35% {
+        text-shadow: 0 0 18px rgba(255, 255, 255, 0.85), 0 0 32px rgba(255, 255, 255, 0.42);
+        transform: scale(1.03);
+      }
+      100% {
+        text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+        transform: scale(1);
+      }
+    }
+
+    @keyframes xuGwNumberGlowPulseLight {
+      0% {
+        text-shadow: 0 0 0 rgba(9, 9, 11, 0);
+        transform: scale(1);
+      }
+      35% {
+        text-shadow: 0 0 14px rgba(9, 9, 11, 0.28), 0 0 24px rgba(9, 9, 11, 0.14);
+        transform: scale(1.03);
+      }
+      100% {
+        text-shadow: 0 0 0 rgba(9, 9, 11, 0);
+        transform: scale(1);
+      }
+    }
+
+    @keyframes xuGwCardBorderAmbient {
+      0%, 100% {
+        border-color: rgba(255, 255, 255, 0.09);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.13),
+          0 0 22px -12px rgba(255, 255, 255, 0.08),
+          0 14px 36px -18px rgba(0, 0, 0, 0.85);
+      }
+      50% {
+        border-color: rgba(255, 255, 255, 0.16);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.22),
+          0 0 26px -10px rgba(255, 255, 255, 0.14),
+          0 14px 36px -18px rgba(0, 0, 0, 0.85);
+      }
+    }
+
+    @keyframes xuGwLiveDotMonochrome {
+      0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.52);
+      }
+      50% {
+        opacity: 0.42;
+        transform: scale(0.9);
+        box-shadow: 0 0 0 6px rgba(255, 255, 255, 0);
+      }
+    }
+
+    /* matikan garis shimmer sweep lama di dalam kotak statistik gateway */
+    #globalGatewayStatsSection .xu-gw-hero-box::after,
+    #globalGatewayStatsSection .xu-gw-stat-cell::after {
+      content: none !important;
+      animation: none !important;
+      display: none !important;
+    }
+
+    #globalGatewayStatsSection .xu-gw-hero-box,
+    #globalGatewayStatsSection .xu-gw-stat-cell {
+      background-color: transparent !important;
+      box-shadow: none !important;
+    }
+
+    /* pendar cahaya text-shadow murni pada keempat angka statistik gateway */
+    #gwStatMessagesReceived,
+    #gwStatMessagesSent,
+    #gwStatTotalUsers,
+    #gwStatTotalFeatures {
+      display: inline-block;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      overflow: visible;
+      transition: text-shadow 300ms ease, transform 300ms ease;
+    }
+
+    #globalGatewayStatsSection .xu-gw-glow-active {
+      animation: xuGwNumberGlowPulse 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    }
+
+    :root[data-theme="light"] #globalGatewayStatsSection .xu-gw-glow-active {
+      animation: xuGwNumberGlowPulseLight 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    }
+
+    /* bingkai kartu bento statistik gateway dengan kilau halus di tepi atas tanpa shimmer sweep */
+    #gwStatBentoCard {
+      position: relative;
+      overflow: hidden;
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 0 24px -10px rgba(255, 255, 255, 0.1),
+        0 14px 36px -18px rgba(0, 0, 0, 0.85);
+      transition: border-color 450ms ease, box-shadow 450ms ease;
+      animation: xuGwCardBorderAmbient 4.8s ease-in-out infinite;
+    }
+
+    #gwStatBentoCard::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 8%;
+      right: 8%;
+      height: 1px;
+      pointer-events: none;
+      z-index: 3;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.22) 25%,
+        rgba(255, 255, 255, 0.58) 50%,
+        rgba(255, 255, 255, 0.22) 75%,
+        transparent 100%
+      );
+      opacity: 0.72;
+      transition: opacity 420ms ease;
+    }
+
+    #gwStatBentoCard::after {
+      content: '';
+      position: absolute;
+      top: -48px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 78%;
+      height: 96px;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(255, 255, 255, 0.095) 0%,
+        rgba(255, 255, 255, 0.03) 45%,
+        transparent 72%
+      );
+      opacity: 0.65;
+      transition: opacity 420ms ease;
+    }
+
+    #gwStatBentoCard.xu-gw-card-glow-active {
+      animation: none !important;
+      border-color: rgba(255, 255, 255, 0.32) !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.38),
+        0 0 26px rgba(255, 255, 255, 0.09),
+        inset 0 0 18px rgba(255, 255, 255, 0.04) !important;
+    }
+
+    #gwStatBentoCard.xu-gw-card-glow-active::before,
+    #gwStatBentoCard.xu-gw-card-glow-active::after {
+      opacity: 1;
+    }
+
+    /* indikator titik live putih lembut selaras video referensi */
+    #gwStatLiveDot {
+      background-color: var(--accent-main) !important;
+      animation: xuGwLiveDotMonochrome 2.1s ease-in-out infinite !important;
+    }
+
+    :root[data-theme="light"] #gwStatBentoCard {
+      border-color: rgba(9, 9, 11, 0.12);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 10px 28px -14px rgba(9, 9, 11, 0.12);
+      animation: none;
+    }
+
+    :root[data-theme="light"] #gwStatBentoCard::before {
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(9, 9, 11, 0.12) 25%,
+        rgba(9, 9, 11, 0.28) 50%,
+        rgba(9, 9, 11, 0.12) 75%,
+        transparent 100%
+      );
+    }
+
+    :root[data-theme="light"] #gwStatBentoCard::after {
+      background: radial-gradient(
+        ellipse at center,
+        rgba(9, 9, 11, 0.045) 0%,
+        transparent 72%
+      );
+    }
+
+    :root[data-theme="light"] #gwStatBentoCard.xu-gw-card-glow-active {
+      border-color: rgba(9, 9, 11, 0.3) !important;
+      box-shadow: 0 12px 32px -12px rgba(9, 9, 11, 0.22) !important;
+    }
+  </style>
 </head>
 
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
@@ -3108,18 +3311,20 @@
           </div>
         </section>
 
-        <!-- 5. statistik gateway global (efek kilau per kotak individual tanpa membungkus footer) -->
+        <!-- 5. statistik gateway global dengan efek pendar angka dan bingkai asli -->
         <section id="globalGatewayStatsSection" class="xu-gw-section">
           <div class="xu-gw-header">
             <h2 class="xu-gw-title">Statistik Gateway</h2>
-            <p class="xu-gw-subtitle">Ringkasan kinerja layanan Xu Core secara real-time.</p>
+            <p class="xu-gw-subtitle">Berikut gambaran singkat kinerja layanan Xu Core.</p>
           </div>
 
           <div id="gwStatBentoCard" class="xu-gw-bento-card">
             <div class="xu-gw-hero-box">
               <svg class="xu-gw-watermark-hero" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                <line x1="8" y1="8.5" x2="16" y2="8.5" /><line x1="8" y1="11.5" x2="16" y2="11.5" /><line x1="8" y1="14.5" x2="13" y2="14.5" />
+                <line x1="8" y1="8.5" x2="16" y2="8.5" />
+                <line x1="8" y1="11.5" x2="16" y2="11.5" />
+                <line x1="8" y1="14.5" x2="13" y2="14.5" />
               </svg>
               <div id="gwStatMessagesReceived" class="xu-gw-counter xu-gw-hero-number">0</div>
               <p class="xu-gw-hero-label">Pesan Diterima</p>
@@ -3128,7 +3333,8 @@
             <div class="xu-gw-grid-3">
               <div class="xu-gw-stat-cell">
                 <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M22 2L11 13" /><path d="M22 2l-7 20-4-9-9-4 20-7z" />
+                  <path d="M22 2L11 13" />
+                  <path d="M22 2l-7 20-4-9-9-4 20-7z" />
                 </svg>
                 <div id="gwStatMessagesSent" class="xu-gw-counter xu-gw-sub-number">0</div>
                 <p class="xu-gw-sub-label">Terkirim</p>
@@ -3136,8 +3342,10 @@
 
               <div class="xu-gw-stat-cell">
                 <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" />
-                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                 </svg>
                 <div id="gwStatTotalUsers" class="xu-gw-counter xu-gw-sub-number">0</div>
                 <p class="xu-gw-sub-label">Pengguna</p>
@@ -3145,7 +3353,9 @@
 
               <div class="xu-gw-stat-cell">
                 <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /><line x1="14" y1="4" x2="10" y2="20" />
+                  <polyline points="16 18 22 12 16 6" />
+                  <polyline points="8 6 2 12 8 18" />
+                  <line x1="14" y1="4" x2="10" y2="20" />
                 </svg>
                 <div id="gwStatTotalFeatures" class="xu-gw-counter xu-gw-sub-number">0+</div>
                 <p class="xu-gw-sub-label">Fitur</p>
@@ -3154,7 +3364,7 @@
 
             <div class="xu-gw-footer-row">
               <span id="gwStatLiveDot" class="xu-gw-live-dot" aria-hidden="true"></span>
-              <p class="xu-gw-status-text">Statistik live diperbarui otomatis secara real-time.</p>
+              <p class="xu-gw-status-text">Statistik live diperbarui secara realtime setiap beberapa detik.</p>
             </div>
           </div>
         </section>

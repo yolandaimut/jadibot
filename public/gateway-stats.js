@@ -24,35 +24,40 @@ function easeOutQuart(progress) {
   return 1 - Math.pow(1 - progress, 4);
 }
 
-// memicu efek pendar cahaya dan shimmer hanya di dalam kotak statistik yang berubah tanpa menyentuh footer
+// memicu efek pendar cahaya text-shadow murni tanpa kotak pembungkus pada angka berubah
 function triggerNumberTextGlow(elementId, targetEl) {
   if (!targetEl) return;
 
-  const cellEl = targetEl.closest('.xu-gw-hero-box, .xu-gw-stat-cell');
   const prevTimer = widgetState.glowTimers.get(elementId);
   if (prevTimer) clearTimeout(prevTimer);
 
   targetEl.classList.remove('xu-gw-glow-active');
-  if (cellEl) cellEl.classList.remove('xu-gw-cell-glow', 'xu-gw-cell-shimmer');
   void targetEl.offsetWidth;
-
   targetEl.classList.add('xu-gw-glow-active');
-  if (cellEl) cellEl.classList.add('xu-gw-cell-glow', 'xu-gw-cell-shimmer');
 
   const cleanupTimer = setTimeout(() => {
     targetEl.classList.remove('xu-gw-glow-active');
-    if (cellEl) cellEl.classList.remove('xu-gw-cell-glow', 'xu-gw-cell-shimmer');
     widgetState.glowTimers.delete(elementId);
   }, 1150);
 
   widgetState.glowTimers.set(elementId, cleanupTimer);
 }
 
-// membersihkan class glow lama pada pembungkus luar agar efek cahaya tetap berada di masing-masing kotak
+// memicu efek cahaya menyala halus pada bingkai kartu utama selaras dengan lonjakan angka
 function triggerCardBorderGlow() {
   const cardEl = document.getElementById('gwStatBentoCard');
   if (!cardEl) return;
-  cardEl.classList.remove('xu-gw-card-glow-active', 'xu-gw-card-shimmer');
+
+  if (widgetState.cardGlowTimer) clearTimeout(widgetState.cardGlowTimer);
+
+  cardEl.classList.remove('xu-gw-card-glow-active');
+  void cardEl.offsetWidth;
+  cardEl.classList.add('xu-gw-card-glow-active');
+
+  widgetState.cardGlowTimer = setTimeout(() => {
+    cardEl.classList.remove('xu-gw-card-glow-active');
+    widgetState.cardGlowTimer = null;
+  }, 1200);
 }
 
 // menggerakkan angka naik atau turun secara halus dengan format ribuan titik tanpa kliping kotak
