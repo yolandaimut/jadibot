@@ -6,7 +6,7 @@
   window._xuGlobalSplashBooted = true;
 
   const THEME_STORAGE_KEY = 'xucore_theme_pref';
-  const SPLASH_BOX_SIZE = 76;
+  const SPLASH_BOX_SIZE = 118;
   const VIEWBOX_SIZE = 64;
   const MONOGRAM_PATHS = [
     'M 12.8 17.5 C 14.5 15.5, 17.8 15.2, 19.8 17.6 C 21.2 19.3, 21.0 22.0, 19.8 25.4 C 18.2 29.8, 16.4 34.6, 15.6 38.6 C 15.0 41.5, 15.4 43.2, 17.2 43.6 C 20.0 44.2, 23.5 40.5, 27.2 35.4 C 29.8 31.8, 32.2 27.5, 33.6 24.2 C 34.8 21.4, 36.2 18.5, 38.2 17.8 C 40.8 16.9, 43.5 18.6, 43.2 22.2 C 42.8 27.2, 40.6 33.8, 39.8 38.4 C 39.2 41.8, 40.2 43.5, 42.2 43.5 C 44.5 43.5, 47.8 38.4, 50.4 32.8 C 52.4 28.5, 54.2 24.0, 55.0 21.8 C 55.6 20.2, 54.2 19.0, 52.6 20.8 C 49.6 24.2, 46.5 32.4, 44.6 37.8 C 43.4 41.2, 41.8 44.8, 38.6 44.8 C 35.4 44.8, 33.8 40.5, 34.8 34.2 C 35.8 28.2, 38.2 21.2, 35.8 19.6 C 33.6 18.2, 29.2 25.5, 25.4 32.2 C 21.4 39.2, 17.2 45.4, 13.8 46.2 C 10.6 47.0, 8.5 44.0, 9.4 37.5 C 10.2 31.8, 12.8 24.2, 10.4 19.6 C 9.8 18.4, 11.2 16.2, 12.8 17.5 Z',
@@ -31,7 +31,15 @@
 
   const initialTheme = resolveActiveTheme();
 
-  // menyuntikkan css splash secara sinkron ke head untuk mencegah flicker
+  // memastikan font brand shrikhand tersedia di halaman non-dashboard secara non-blocking
+  if (document.head && !document.querySelector('link[href*="Shrikhand"]')) {
+    const fontLink = document.createElement('link');
+    fontLink.rel = 'stylesheet';
+    fontLink.href = 'https://fonts.googleapis.com/css2?family=Shrikhand&display=swap';
+    document.head.appendChild(fontLink);
+  }
+
+  // menyuntikkan css splash secara sinkron ke head tanpa efek aura dan menyertakan gaya teks brand
   if (!document.getElementById('xuCoreSplashStyle')) {
     const styleEl = document.createElement('style');
     styleEl.id = 'xuCoreSplashStyle';
@@ -41,17 +49,18 @@
       ':root[data-theme="light"] .xu-page-splash{background-color:#f6f6f7}',
       '.xu-page-splash.xu-splash-entering{transition:opacity 110ms ease-out,visibility 110ms ease-out}',
       '.xu-page-splash.xu-splash-hidden{opacity:0;visibility:hidden;pointer-events:none}',
-      `.xu-splash-xu-box{position:absolute;top:50vh;top:50svh;left:50vw;transform:translate3d(-50%,-50%,0);width:${SPLASH_BOX_SIZE}px;height:${SPLASH_BOX_SIZE}px;display:flex;align-items:center;justify-content:center}`,
-      '.xu-splash-xu-aura{position:absolute;inset:-18px;border-radius:9999px;background:radial-gradient(ellipse at center,rgba(255,255,255,.1) 0,transparent 68%);pointer-events:none}',
+      '.xu-splash-center{position:absolute;top:50vh;top:50svh;left:50vw;transform:translate3d(-50%,-50%,0);display:flex;flex-direction:column;align-items:center;justify-content:center}',
+      `.xu-splash-xu-box{position:relative;width:${SPLASH_BOX_SIZE}px;height:${SPLASH_BOX_SIZE}px;display:flex;align-items:center;justify-content:center}`,
       '.xu-splash-xu-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0}',
       '.xu-splash-xu-svg{position:relative;width:100%;height:100%;overflow:visible}',
       '.xu-splash-xu-base{fill:rgba(255,255,255,.045);stroke:rgba(255,255,255,.18);stroke-width:1.35;stroke-linejoin:round;stroke-linecap:round}',
       '.xu-splash-xu-halo{fill:none;stroke:rgba(255,255,255,.26);stroke-width:3.6;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:24 76;stroke-dashoffset:100;animation:xuMonogramTrace 1.4s linear infinite;animation-delay:var(--xu-splash-delay,0ms)}',
       '.xu-splash-xu-beam{fill:none;stroke:#fff;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:24 76;stroke-dashoffset:100;animation:xuMonogramTrace 1.4s linear infinite;animation-delay:var(--xu-splash-delay,0ms)}',
-      ':root[data-theme="light"] .xu-splash-xu-aura{background:radial-gradient(ellipse at center,rgba(9,9,11,.07) 0,transparent 68%)}',
+      '.xu-splash-brand-text{display:inline-block;margin-top:-16px;font-family:"Shrikhand","Arial Black","Outfit","Poppins",sans-serif;font-size:1.52rem;font-weight:400;line-height:1;font-style:normal;letter-spacing:0.015em;padding-right:4px;transform:skewX(8deg);color:#ffffff;user-select:none;white-space:nowrap}',
       ':root[data-theme="light"] .xu-splash-xu-base{fill:rgba(9,9,11,.05);stroke:rgba(9,9,11,.18)}',
       ':root[data-theme="light"] .xu-splash-xu-halo{stroke:rgba(9,9,11,.18)}',
-      ':root[data-theme="light"] .xu-splash-xu-beam{stroke:#09090b}'
+      ':root[data-theme="light"] .xu-splash-xu-beam{stroke:#09090b}',
+      ':root[data-theme="light"] .xu-splash-brand-text{color:#09090b}'
     ].join('');
     (document.head || document.documentElement).appendChild(styleEl);
   }
@@ -64,17 +73,19 @@
     splashEl.className = 'xu-page-splash';
     splashEl.setAttribute('aria-hidden', 'true');
     splashEl.innerHTML = [
-      '<div class="xu-splash-xu-box">',
-      '  <span class="xu-splash-xu-aura"></span>',
-      '  <canvas id="xuSplashCanvas" class="xu-splash-xu-canvas"></canvas>',
-      `  <svg id="xuSplashFallbackSvg" class="xu-splash-xu-svg" viewBox="0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}" fill="none" xmlns="http://www.w3.org/2000/svg">`,
-      `    <path id="xuSplashMeasurePath0" class="xu-splash-xu-base" d="${MONOGRAM_PATHS[0]}" />`,
-      `    <path id="xuSplashMeasurePath1" class="xu-splash-xu-base" d="${MONOGRAM_PATHS[1]}" />`,
-      `    <path class="xu-splash-xu-halo" pathLength="100" d="${MONOGRAM_PATHS[0]}" />`,
-      `    <path class="xu-splash-xu-halo" pathLength="100" d="${MONOGRAM_PATHS[1]}" />`,
-      `    <path class="xu-splash-xu-beam" pathLength="100" d="${MONOGRAM_PATHS[0]}" />`,
-      `    <path class="xu-splash-xu-beam" pathLength="100" d="${MONOGRAM_PATHS[1]}" />`,
-      '  </svg>',
+      '<div class="xu-splash-center">',
+      '  <div class="xu-splash-xu-box">',
+      '    <canvas id="xuSplashCanvas" class="xu-splash-xu-canvas"></canvas>',
+      `    <svg id="xuSplashFallbackSvg" class="xu-splash-xu-svg" viewBox="0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}" fill="none" xmlns="http://www.w3.org/2000/svg">`,
+      `      <path id="xuSplashMeasurePath0" class="xu-splash-xu-base" d="${MONOGRAM_PATHS[0]}" />`,
+      `      <path id="xuSplashMeasurePath1" class="xu-splash-xu-base" d="${MONOGRAM_PATHS[1]}" />`,
+      `      <path class="xu-splash-xu-halo" pathLength="100" d="${MONOGRAM_PATHS[0]}" />`,
+      `      <path class="xu-splash-xu-halo" pathLength="100" d="${MONOGRAM_PATHS[1]}" />`,
+      `      <path class="xu-splash-xu-beam" pathLength="100" d="${MONOGRAM_PATHS[0]}" />`,
+      `      <path class="xu-splash-xu-beam" pathLength="100" d="${MONOGRAM_PATHS[1]}" />`,
+      '    </svg>',
+      '  </div>',
+      '  <span class="xu-splash-brand-text">Xu Core</span>',
       '</div>'
     ].join('');
     document.documentElement.appendChild(splashEl);
@@ -99,7 +110,7 @@
     try {
       const len0 = typeof measurePath0.getTotalLength === 'function' ? measurePath0.getTotalLength() : 215;
       const len1 = typeof measurePath1.getTotalLength === 'function' ? measurePath1.getTotalLength() : 78;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
       const isLight = initialTheme === 'light';
 
       const workerSource = [
