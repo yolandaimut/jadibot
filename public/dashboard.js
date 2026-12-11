@@ -1,6 +1,5 @@
-// modul utama halaman dashboard xu core (koneksi baileys, terminal cli, notifikasi, dan navigasi workspace)
+// modul utama halaman dashboard xu core (koneksi baileys, konsol, notifikasi, grafik, dan navigasi workspace)
 import {
-  ONBOARDING_DISMISSED_STORAGE_KEY,
   READ_ANNOUNCEMENTS_STORAGE_KEY,
   appState,
   applyCachedUiBootHintImmediately,
@@ -34,9 +33,6 @@ import {
 } from './charts.js';
 import {
   bindManageSocketListeners,
-  downloadPlatformBackupZip,
-  exportBotConfigJson,
-  exportManagedUsersToCsv,
   initDeveloperIdeObservers,
   populateSettingsForm,
   renderCommandDirectoryList,
@@ -54,14 +50,25 @@ import {
   setupCodeEditorEnhancements,
   syncGatewayAndWebhookAvailability,
   updateAiPersonaBadgesUI,
-  formatWorkspaceSessionLabel,
-  updateWorkspaceSessionLabelUI,
-  updateCodeInspectorReport
+  updateCodeInspectorReport,
+  updateWorkspaceSessionLabelUI
 } from './manage.js';
 import {
-  initXuCsAiWidget,
-  openXuCsAiDialog
-} from './csai.js';
+  closeCreateBotWizardModal,
+  closeRestoreBackupModal,
+  initDashboardUiEnhancements,
+  openManageSubTab,
+  renderHomeCapabilitiesShowcase,
+  renderPairingCodeInAllPanels,
+  renderQrCodeInAllPanels,
+  showConnectionPanelState,
+  stopAuthCountdownTimer,
+  syncConnectionControlsUI,
+  syncHomeProfileAndInstanceUI,
+  toggleHamburgerDrawer,
+  updateInstanceUptimeDisplay
+} from './dashboard-ui.js';
+import { initXuCsAiWidget } from './csai.js';
 import { initGlobalGatewayStatsWidget } from './gateway-stats.js';
 
 let vaultStatusPollTimer = null;
@@ -69,7 +76,10 @@ let isVaultStatusFetching = false;
 let vaultStatusPollAttempts = 0;
 let lastVaultStatusFetchAtMs = 0;
 
-// memperbarui durasi aktif bot dan memicu glow kartu uptime hanya saat sesi baru terhubung
+const sessionCounterValues = new Map();
+const sessionCounterFrames = new Map();
+
+// memperbarui durasi aktif bot pada statistik sesi dan kartu instans bot
 export function updateBotUptimeDisplayNow() {
   const uptimeEl = getEl('statBotUptime');
   const liveDotEl = getEl('sessionStatLiveDot');
@@ -79,14 +89,9 @@ export function updateBotUptimeDisplayNow() {
     liveDotEl.setAttribute('data-online', isOnline ? 'true' : 'false');
   }
 
-  if (!uptimeEl) {
-    wasBotSessionConnected = isOnline;
-    return;
-  }
-
   if (!isOnline) {
-    wasBotSessionConnected = false;
-    uptimeEl.textContent = '00:00:00';
+    if (uptimeEl) uptimeEl.textContent = '00:00:00';
+    updateInstanceUptimeDisplay('00:00:00');
     return;
   }
 
@@ -94,89 +99,13 @@ export function updateBotUptimeDisplayNow() {
   const hours = String(Math.floor(elapsedSeconds / 3600)).padStart(2, '0');
   const minutes = String(Math.floor((elapsedSeconds % 3600) / 60)).padStart(2, '0');
   const seconds = String(elapsedSeconds % 60).padStart(2, '0');
-  uptimeEl.textContent = `${hours}:${minutes}:${seconds}`;
+  const formatted = `${hours}:${minutes}:${seconds}`;
 
-  // pancarkan animasi cahaya satu kali saat status sesi baru beralih menjadi terhubung
-  if (!wasBotSessionConnected) {
-    wasBotSessionConnected = true;
-    triggerSessionMetricGlow('statBotUptime', uptimeEl);
-  }
+  if (uptimeEl) uptimeEl.textContent = formatted;
+  updateInstanceUptimeDisplay(formatted);
 }
 
-// memeriksa apakah kartu panduan onboarding sudah ditutup oleh pengguna
-function isOnboardingDismissed() {
-  try {
-    return localStorage.getItem(ONBOARDING_DISMISSED_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-// menutup kartu panduan onboarding 3 langkah dan menyimpannya ke localStorage
-export function dismissOnboardingCard() {
-  try {
-    localStorage.setItem(ONBOARDING_DISMISSED_STORAGE_KEY, '1');
-  } catch {}
-  getEl('onboardingProgressCard')?.classList.add('hidden');
-  showCyberToast('Panduan Ditutup', 'Anda bisa mengakses semua fitur lewat menu atau Ctrl+K.', 'info');
-}
-
-// memperbarui ikon langkah selesai atau belum pada kartu onboarding
-function updateOnboardingStepBadge(elementId, stepNumber, isCompleted) {
-  const stepEl = getEl(elementId);
-  if (!stepEl) return;
-  if (isCompleted) {
-    stepEl.innerHTML = '<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>';
-    stepEl.className = 'w-5 h-5 rounded-full accent-bg text-slate-950 flex items-center justify-center shrink-0 mt-0.5';
-  } else {
-    stepEl.textContent = String(stepNumber);
-    stepEl.className = 'w-5 h-5 rounded-full bg-slate-900 border border-slate-700 text-[10px] font-mono-code font-bold text-slate-300 flex items-center justify-center shrink-0 mt-0.5';
-  }
-}
-
-// mengevaluasi progres 3 langkah onboarding user baru secara otomatis
-export function evaluateOnboardingProgress(databaseObj = appState.lastKnownDatabaseSnapshot) {
-  const card = getEl('onboardingProgressCard');
-  if (!card) return;
-  if (isOnboardingDismissed()) {
-    card.classList.add('hidden');
-    return;
-  }
-
-  const db = databaseObj || {};
-  const settings = db.settings || {};
-  const msgIn = Number(db.totalMessagesReceived || 0);
-  const msgOut = Number(db.totalMessagesSent || 0);
-  const apiCalls = Number(db.apiKeyStats?.totalCalls || 0);
-
-  const normalizedBotName = String(settings.botName || '').trim().toLowerCase();
-  const isCustomBotName = Boolean(normalizedBotName) && !['xu core', 'surya core'].includes(normalizedBotName);
-
-  const step1Done = appState.currentConnectionStatus === 'CONNECTED' || appState.currentConnectionStatus === 'ONLINE' || msgIn > 0 || msgOut > 0;
-  const step2Done = Boolean(settings.isAiEnabled) || (Array.isArray(settings.autoReplies) && settings.autoReplies.length > 0) || isCustomBotName;
-  const step3Done = msgOut > 0 || apiCalls > 0;
-
-  const completedCount = [step1Done, step2Done, step3Done].filter(Boolean).length;
-  if (completedCount >= 3) {
-    card.classList.add('hidden');
-    return;
-  }
-
-  card.classList.remove('hidden');
-  const percent = Math.round((completedCount / 3) * 100);
-  if (getEl('onboardingProgressCountLabel')) {
-    getEl('onboardingProgressCountLabel').textContent = `${completedCount}/3 selesai`;
-  }
-  if (getEl('onboardingProgressBarFill')) {
-    getEl('onboardingProgressBarFill').style.width = `${percent}%`;
-  }
-
-  updateOnboardingStepBadge('onboardStep1Icon', 1, step1Done);
-  updateOnboardingStepBadge('onboardStep2Icon', 2, step2Done);
-  updateOnboardingStepBadge('onboardStep3Icon', 3, step3Done);
-}
-
-// menyinkronkan indikator pesan belum dibaca pada tombol navigasi chat di dashboard
+// menyinkronkan indikator pesan belum dibaca pada tombol navigasi chat
 function syncDashboardChatUnreadBadge() {
   const validDmUnread = Array.isArray(appState.dmRoomsListCache)
     ? appState.dmRoomsListCache.reduce((sum, room) => {
@@ -215,173 +144,28 @@ export function openLiveChatFullscreen(defaultMode = 'community') {
   window.location.href = defaultMode === 'inbox' ? '/chat?tab=inbox' : '/chat';
 }
 
-// menyusun daftar aksi cepat untuk command palette (ctrl + k)
-function getCommandPaletteActions() {
-  const actions = [
-    { id: 'tab-dash', group: 'Navigasi', title: 'Buka Tab Home', desc: 'Lihat metrik, koneksi WA, grafik & terminal CLI', run: () => switchWorkspaceTab('dashboard') },
-    { id: 'tab-manage', group: 'Navigasi', title: 'Buka Tab Kelola Bot & Config', desc: 'Auto-Reply, Pesan Sistem, Prefix, Menu, Limit & User', run: () => switchWorkspaceTab('manage') },
-    { id: 'tab-cmd', group: 'Navigasi', title: 'Buka Tab Direktori Commands', desc: 'Lihat seluruh perintah aktif Xu Bot atau Private Bot', run: () => switchWorkspaceTab('commands') },
-    { id: 'go-community', group: 'Komunitas', title: 'Buka Xu Core Community (/chat)', desc: 'Ruang live chat komunitas, stiker Supabase & reaksi emoji', run: () => { window.location.href = '/chat'; } },
-    { id: 'open-profile', group: 'Akun', title: 'Buka Settings Profile', desc: 'Ubah nama akun, foto profil, atau tutup akun', run: () => window.openProfileSettingsModal?.() },
-    { id: 'open-wa-inbox', group: 'Live Chat', title: 'Buka WA Live Chat Inbox', desc: 'Pantau dan balas pesan WhatsApp langsung dari browser', run: () => openLiveChatFullscreen('inbox') },
-    { id: 'tab-api', group: 'Navigasi', title: 'Buka Tab API Gateway & Webhook', desc: 'Kelola API Key, Webhook Forwarder & Delivery Logs', run: () => switchWorkspaceTab('gateway') }
-  ];
-
-  if (appState.isCurrentUserAdmin) {
-    actions.push(
-      { id: 'tab-ide', group: 'Developer', title: 'Buka Plugin IDE', desc: 'Edit, validasi, dan hot-reload plugin JavaScript', run: () => switchWorkspaceTab('developer') },
-      { id: 'open-dev', group: 'Developer', title: 'Buka Panel Developer', desc: 'Monitor sesi global, user WA, snapshot DB, audit log & voucher', run: () => { window.location.href = '/developer'; } },
-      { id: 'backup-zip', group: 'Developer', title: 'Unduh Backup ZIP Platform', desc: 'Ekspor arsip database.json & folder plugins', run: () => downloadPlatformBackupZip() }
-    );
-  }
-
-  actions.push(
-    { id: 'export-cfg', group: 'Aksi Cepat', title: 'Export Konfigurasi Bot (.json)', desc: 'Unduh backup seluruh pengaturan bot Anda', run: () => exportBotConfigJson() },
-    { id: 'copy-uid', group: 'Aksi Cepat', title: 'Salin User ID Akun', desc: 'Salin ID akun Xu Core ke clipboard', run: () => copyCurrentGoogleId() },
-    { id: 'sync-session', group: 'Aksi Cepat', title: 'Sinkronisasi Sesi & Statistik', desc: 'Muat ulang data real-time dari server', run: () => triggerManualSessionSync() },
-    { id: 'redeem-voucher', group: 'Aksi Cepat', title: 'Redeem Kode Voucher', desc: 'Klaim kode trial atau bonus masa aktif', run: () => openVoucherRedeemModal() },
-    { id: 'renew-plan', group: 'Aksi Cepat', title: 'Perpanjang Masa Aktif Paket', desc: 'Buka opsi perpanjangan langganan', run: () => openRenewModal() },
-    { id: 'export-csv', group: 'Aksi Cepat', title: 'Export Daftar User ke CSV', desc: 'Unduh data nomor, limit & status premium (.csv)', run: () => exportManagedUsersToCsv() },
-    { id: 'open-notif', group: 'Aksi Cepat', title: 'Buka Pusat Pemberitahuan', desc: 'Lihat pengumuman & pengaturan notifikasi Chrome', run: () => openAnnouncementCenterModal() },
-    { id: 'open-security', group: 'Aksi Cepat', title: 'Keamanan & Ganti Kata Sandi', desc: 'Ubah sandi lokal atau reset via OTP WhatsApp', run: () => openAccountSecurityModal() },
-    { id: 'restart-bot', group: 'Sesi WA', title: 'Soft Restart Koneksi Bot', desc: 'Hubungkan ulang sesi WhatsApp tanpa logout', run: () => triggerSoftRestartSession() },
-    { id: 'clear-prekeys', group: 'Sesi WA', title: 'Bersihkan Cache Sesi (Clear Pre-Keys)', desc: 'Ringankan sesi tanpa menghapus creds.json', run: () => triggerClearPreKeys() },
-    { id: 'theme-toggle', group: 'Tema', title: 'Ganti Tema Monokrom (Hitam / Putih)', desc: 'Beralih antara mode gelap dan terang dengan animasi', run: () => { if (typeof window.toggleMonochromeTheme === 'function') window.toggleMonochromeTheme(); } },
-    { id: 'go-pricing', group: 'Halaman', title: 'Halaman Sewa Bot (QRIS)', desc: 'Pilih paket Free, Plus, Pro, Elite, Core & riwayat QRIS', run: () => { window.location.href = '/sewabot'; } },
-    { id: 'go-docs', group: 'Halaman', title: 'Buka Dokumentasi Xu Core', desc: 'Panduan lengkap API & fitur', run: () => { window.location.href = '/dokumentasi'; } },
-    { id: 'open-csai', group: 'Bantuan', title: 'Buka CS AI Xu Core', desc: 'Tanya panduan fitur, pairing bot, API & paket sewa', run: () => openXuCsAiDialog() }
-  );
-
-  return actions;
-}
-
-// membuka modal command palette
-export function openCommandPalette() {
-  if (!getEl('commandPaletteModal')) return;
-  appState.isCommandPaletteOpen = true;
-  appState.cmdPaletteSelectedIndex = 0;
-  const input = getEl('cmdPaletteInput');
-  if (input) input.value = '';
-  toggleModalVisibility('commandPaletteModal', true);
-  renderCommandPaletteResults();
-  setTimeout(() => input?.focus(), 20);
-}
-
-// menutup modal command palette
-export function closeCommandPalette() {
-  appState.isCommandPaletteOpen = false;
-  toggleModalVisibility('commandPaletteModal', false);
-}
-
-// memperbarui highlight item aktif pada command palette
-export function updateCommandPaletteHighlight() {
-  document.querySelectorAll('.cmd-palette-item').forEach((el) => {
-    const idx = Number(el.getAttribute('data-cmd-idx'));
-    const isActive = idx === appState.cmdPaletteSelectedIndex;
-    el.className = `cmd-palette-item w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 transition-colors ${isActive ? 'bg-slate-800/90 border accent-border' : 'border border-transparent hover:bg-slate-900'}`;
-  });
-}
-
-// mengubah indeks terpilih saat kursor melayang di atas item command palette
-export function setCommandPaletteHoverIndex(idx) {
-  appState.cmdPaletteSelectedIndex = Number(idx || 0);
-  updateCommandPaletteHighlight();
-}
-
-// merender daftar hasil pencarian command palette
-export function renderCommandPaletteResults() {
-  const container = getEl('cmdPaletteResultsList');
-  if (!container) return;
-
-  const query = String(getEl('cmdPaletteInput')?.value || '').trim().toLowerCase();
-  const allActions = getCommandPaletteActions();
-
-  appState.cmdPaletteFilteredActions = allActions.filter((item) => {
-    if (!query) return true;
-    return (
-      item.title.toLowerCase().includes(query) ||
-      item.desc.toLowerCase().includes(query) ||
-      item.group.toLowerCase().includes(query)
-    );
-  });
-
-  if (appState.cmdPaletteSelectedIndex >= appState.cmdPaletteFilteredActions.length) {
-    appState.cmdPaletteSelectedIndex = Math.max(0, appState.cmdPaletteFilteredActions.length - 1);
-  }
-
-  if (appState.cmdPaletteFilteredActions.length === 0) {
-    container.innerHTML = '<div class="py-6 text-center text-xs font-mono-code text-slate-500">Tidak ada aksi yang cocok.</div>';
-    return;
-  }
-
-  container.innerHTML = appState.cmdPaletteFilteredActions.map((item, idx) => {
-    const isActive = idx === appState.cmdPaletteSelectedIndex;
-    return `
-      <button type="button" onclick="executeCommandPaletteAction(${idx})" onmouseenter="setCommandPaletteHoverIndex(${idx})" data-cmd-idx="${idx}" class="cmd-palette-item w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 transition-colors ${isActive ? 'bg-slate-800/90 border accent-border' : 'border border-transparent hover:bg-slate-900'}">
-        <div class="min-w-0">
-          <p class="text-xs font-bold text-white truncate">${escapeHtmlString(item.title)}</p>
-          <p class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtmlString(item.desc)}</p>
-        </div>
-        <span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 font-mono-code text-[9px] text-slate-400 shrink-0">${escapeHtmlString(item.group)}</span>
-      </button>
-    `;
-  }).join('');
-}
-
-// menjalankan aksi terpilih dari command palette
-export function executeCommandPaletteAction(index) {
-  const action = appState.cmdPaletteFilteredActions[index];
-  closeCommandPalette();
-  if (action && typeof action.run === 'function') action.run();
-}
-
-// memasang pintasan keyboard global khusus halaman dashboard
+// memasang pintasan tombol escape untuk menutup drawer dan seluruh modal dashboard
 function setupDashboardHotkeys() {
   document.addEventListener('keydown', (event) => {
-    const key = String(event.key || '').toLowerCase();
-    if ((event.ctrlKey || event.metaKey) && key === 'k' && getEl('commandPaletteModal')) {
-      event.preventDefault();
-      if (appState.isCommandPaletteOpen) closeCommandPalette();
-      else openCommandPalette();
-      return;
-    }
+    if (String(event.key || '').toLowerCase() !== 'escape') return;
 
-    if (key === 'escape') {
-      if (appState.isCommandPaletteOpen) {
-        event.preventDefault();
-        closeCommandPalette();
-        return;
-      }
-      window.closeProfileSettingsModal?.();
-      closeAnnouncementCenterModal();
-      closeRenewModal();
-      closeVoucherRedeemModal();
-      closeAccountSecurityModal();
-      closeLogoutConfirmationModal();
-      window.closeDeleteUserModal?.();
-      window.closeFeatureSuggestionModal?.();
-      toggleModalVisibility('groupVisualConfigModal', false);
-      return;
-    }
-
-    if (!appState.isCommandPaletteOpen) return;
-
-    if (key === 'arrowdown') {
-      event.preventDefault();
-      if (appState.cmdPaletteFilteredActions.length > 0) {
-        appState.cmdPaletteSelectedIndex = (appState.cmdPaletteSelectedIndex + 1) % appState.cmdPaletteFilteredActions.length;
-        updateCommandPaletteHighlight();
-      }
-    } else if (key === 'arrowup') {
-      event.preventDefault();
-      if (appState.cmdPaletteFilteredActions.length > 0) {
-        appState.cmdPaletteSelectedIndex = (appState.cmdPaletteSelectedIndex - 1 + appState.cmdPaletteFilteredActions.length) % appState.cmdPaletteFilteredActions.length;
-        updateCommandPaletteHighlight();
-      }
-    } else if (key === 'enter') {
-      event.preventDefault();
-      executeCommandPaletteAction(appState.cmdPaletteSelectedIndex);
-    }
+    toggleHamburgerDrawer(false);
+    closeCreateBotWizardModal();
+    closeRestoreBackupModal();
+    toggleModalVisibility('backupSuccessModal', false);
+    toggleModalVisibility('quickOwnerModal', false);
+    toggleModalVisibility('quickBotTypeModal', false);
+    toggleModalVisibility('quickBotNumberModal', false);
+    toggleModalVisibility('quickConnectMethodModal', false);
+    window.closeProfileSettingsModal?.();
+    closeAnnouncementCenterModal();
+    closeRenewModal();
+    closeVoucherRedeemModal();
+    closeAccountSecurityModal();
+    closeLogoutConfirmationModal();
+    window.closeDeleteUserModal?.();
+    window.closeFeatureSuggestionModal?.();
+    toggleModalVisibility('groupVisualConfigModal', false);
   });
 }
 
@@ -485,14 +269,13 @@ function renderGlobalAnnouncementBanner(announcementPayload) {
   renderAnnouncementsCenterUI(appState.announcementsCache);
 }
 
-// membuka modal pusat pemberitahuan dan notifikasi
+// membuka dan menutup modal pusat pemberitahuan
 export function openAnnouncementCenterModal() {
   syncBrowserNotifLabel();
   renderAnnouncementsCenterUI(appState.announcementsCache);
   toggleModalVisibility('announcementCenterModal', true);
 }
 
-// menutup modal pusat pemberitahuan
 export function closeAnnouncementCenterModal() {
   toggleModalVisibility('announcementCenterModal', false);
 }
@@ -638,20 +421,6 @@ export function switchWorkspaceTab(targetTab) {
   }
 
   appState.activeWorkspaceTab = targetTab;
-  const isDashboardTab = targetTab === 'dashboard';
-
-  const dashboardOverviewEl = getEl('dashboardExclusiveOverview');
-  if (dashboardOverviewEl) {
-    dashboardOverviewEl.classList.toggle('hidden', !isDashboardTab);
-  }
-
-  const liveContainerEl = getEl('liveApplicationContainer');
-  if (liveContainerEl) {
-    liveContainerEl.classList.toggle('space-y-3.5', isDashboardTab);
-    liveContainerEl.classList.toggle('sm:space-y-4', isDashboardTab);
-    liveContainerEl.classList.toggle('pt-2.5', !isDashboardTab);
-    liveContainerEl.classList.toggle('sm:pt-3', !isDashboardTab);
-  }
 
   const views = {
     dashboard: getEl('workspaceDashboardView'),
@@ -666,9 +435,7 @@ export function switchWorkspaceTab(targetTab) {
     dashboard: getEl('navTabDashboard'),
     manage: getEl('navTabManage'),
     commands: getEl('navTabCommands'),
-    gateway: getEl('navTabGateway'),
-    developer: getEl('navTabDeveloper'),
-    profile: getEl('navTabProfile')
+    gateway: getEl('navTabGateway')
   };
 
   for (const [key, sectionEl] of Object.entries(views)) {
@@ -679,7 +446,6 @@ export function switchWorkspaceTab(targetTab) {
 
   for (const [key, btnEl] of Object.entries(buttons)) {
     if (!btnEl) continue;
-    if (key === 'developer' && !appState.isCurrentUserAdmin) continue;
     const isActive = key === targetTab;
     btnEl.classList.toggle('accent-bg', isActive);
     btnEl.setAttribute('data-active', isActive ? 'true' : 'false');
@@ -687,10 +453,13 @@ export function switchWorkspaceTab(targetTab) {
 
   window.scrollTo(0, 0);
 
-  if (isDashboardTab) {
+  if (targetTab === 'dashboard') {
+    syncHomeProfileAndInstanceUI();
+    renderHomeCapabilitiesShowcase();
     requestAnimationFrame(() => resizeDashboardCharts());
   }
   if (targetTab === 'manage') {
+    openManageSubTab();
     requestManagedEntities('all');
     getSocketClient()?.emit('schedule:list');
     renderFeatureCatalogUI();
@@ -705,42 +474,6 @@ export function switchWorkspaceTab(targetTab) {
   }
   if (targetTab === 'profile') {
     fetchCurrentProfileSettings();
-  }
-}
-
-// beralih antara mode autentikasi qr code dan phone pairing
-export function switchAuthMode(mode) {
-  const isPairing = mode === 'pairing';
-  getEl('qrCodeAuthPanel')?.classList.toggle('hidden', isPairing);
-  getEl('pairingCodeAuthPanel')?.classList.toggle('hidden', !isPairing);
-  const activeCls = 'py-2 rounded-lg text-xs font-semibold transition-all accent-bg text-slate-950';
-  const inactiveCls = 'py-2 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white';
-  if (getEl('authTabQrBtn')) getEl('authTabQrBtn').className = isPairing ? inactiveCls : activeCls;
-  if (getEl('authTabPairingBtn')) getEl('authTabPairingBtn').className = isPairing ? activeCls : inactiveCls;
-}
-
-// memperbarui indikator ukuran cache pre-key beserta peringatan bila >= 5 mb
-function updateClearPreKeysSizeIndicator(sizeBytes, sizeLabel) {
-  const badgeEl = getEl('clearPreKeysSizeBadge');
-  const btnEl = getEl('clearPreKeysBtn');
-  if (!badgeEl || !sizeLabel) return;
-
-  const isHeavyCache = Number(sizeBytes || 0) >= 5 * 1024 * 1024;
-  badgeEl.textContent = isHeavyCache ? `${sizeLabel} · Disarankan` : sizeLabel;
-  badgeEl.classList.remove('hidden');
-
-  if (isHeavyCache) {
-    badgeEl.className = 'px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono-code text-[10px] font-bold';
-    if (btnEl) {
-      btnEl.classList.remove('border-slate-800', 'text-sky-300');
-      btnEl.classList.add('border-amber-500/45', 'text-amber-300');
-    }
-  } else {
-    badgeEl.className = 'px-1.5 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-slate-300 font-mono-code text-[10px]';
-    if (btnEl) {
-      btnEl.classList.remove('border-amber-500/45', 'text-amber-300');
-      btnEl.classList.add('border-slate-800', 'text-sky-300');
-    }
   }
 }
 
@@ -774,7 +507,7 @@ export async function measureServerPingLatency() {
   }
 }
 
-// mengambil status sinkronisasi supabase vault khusus admin tanpa spam request
+// mengambil status sinkronisasi supabase vault khusus admin
 export async function refreshAdminVaultStatus(isManualPoll = false, forceNow = false) {
   const wrapEl = getEl('adminVaultStatusWrap');
   const labelEl = getEl('adminVaultStatusLabel');
@@ -785,9 +518,7 @@ export async function refreshAdminVaultStatus(isManualPoll = false, forceNow = f
   if (isVaultStatusFetching) return;
   if (!isManualPoll && !forceNow && nowMs - lastVaultStatusFetchAtMs < 2500) return;
 
-  if (!isManualPoll) {
-    vaultStatusPollAttempts = 0;
-  }
+  if (!isManualPoll) vaultStatusPollAttempts = 0;
   if (vaultStatusPollTimer) {
     clearTimeout(vaultStatusPollTimer);
     vaultStatusPollTimer = null;
@@ -838,7 +569,7 @@ export async function refreshAdminVaultStatus(isManualPoll = false, forceNow = f
   }
 }
 
-// memaksa sinkronisasi penuh ke supabase vault oleh admin dan langsung memuat status baru
+// memaksa sinkronisasi penuh ke supabase vault oleh admin
 export async function triggerAdminVaultSyncNow() {
   if (!appState.isCurrentUserAdmin) return;
   const btn = getEl('adminVaultSyncNowBtn');
@@ -859,29 +590,30 @@ export async function triggerAdminVaultSyncNow() {
     if (btn) btn.disabled = false;
   }
 }
+
+// memperbarui indikator ukuran cache pre-key
+function updateClearPreKeysSizeIndicator(sizeBytes, sizeLabel) {
+  const badgeEl = getEl('clearPreKeysSizeBadge');
+  if (!badgeEl || !sizeLabel) return;
+  const isHeavyCache = Number(sizeBytes || 0) >= 5 * 1024 * 1024;
+  badgeEl.textContent = isHeavyCache ? `${sizeLabel} · Disarankan` : sizeLabel;
+  badgeEl.classList.remove('hidden');
+}
+
 // menyinkronkan angka metrik dan ukuran sesi dari snapshot monitor global
 function syncFromGlobalMonitorSnapshot(monitorSnapshot) {
   if (!monitorSnapshot || typeof monitorSnapshot !== 'object') return;
-
-  const summary = monitorSnapshot.summary;
-  if (summary) {
-    if (getEl('globalActiveBotsCount')) getEl('globalActiveBotsCount').textContent = Number(summary.onlineCount || 0);
-    const connWrap = getEl('globalMonitorConnectingWrap');
-    const connEl = getEl('globalConnectingBotsCount');
-    if (connWrap && connEl) {
-      const connectingVal = Number(summary.connectingCount || 0);
-      connEl.textContent = connectingVal;
-      connWrap.classList.toggle('hidden', connectingVal <= 0);
-    }
-  }
-
   if (!Array.isArray(monitorSnapshot.sessions) || !appState.currentGoogleUserId) return;
+
   const mySessionRow = monitorSnapshot.sessions.find((row) => row.googleUserId === appState.currentGoogleUserId);
   if (!mySessionRow) return;
 
   animateMetricCounter('statMessagesReceived', mySessionRow.totalMessagesReceived || 0);
   animateMetricCounter('statMessagesSent', mySessionRow.totalMessagesSent || 0);
   animateMetricCounter('statUniqueUsers', mySessionRow.uniqueUsersCount || 0);
+  if (getEl('instanceMessagesReceived')) {
+    getEl('instanceMessagesReceived').textContent = Number(mySessionRow.totalMessagesReceived || 0).toLocaleString('id-ID');
+  }
   updateAiPersonaBadgesUI(Boolean(mySessionRow.isAiEnabled));
 
   if (mySessionRow.sessionSizeLabel) {
@@ -894,76 +626,13 @@ function syncFromGlobalMonitorSnapshot(monitorSnapshot) {
     updateClearPreKeysSizeIndicator(mySessionRow.sessionSizeBytes, mySessionRow.sessionSizeLabel);
   }
 
-  if (mySessionRow.subscription) renderSubscriptionCountdown(mySessionRow.subscription);
-
-  if (mySessionRow.status === 'ONLINE' || mySessionRow.status === 'OFFLINE') {
-    const mappedStatus = mySessionRow.status === 'ONLINE' ? 'CONNECTED' : 'DISCONNECTED';
-    const badgeText = getEl('connectionStatusText');
-    if (badgeText && badgeText.textContent !== mySessionRow.status) {
-      updateConnectionUIState(mappedStatus, null, false);
-    }
+  if (mySessionRow.subscription) {
+    appState.lastSubscriptionMeta = mySessionRow.subscription;
+    syncHomeProfileAndInstanceUI();
   }
 }
 
-const sessionCounterValues = new Map();
-const sessionCounterFrames = new Map();
-const sessionCounterGlowTimers = new Map();
-const sessionCardGlowTimers = new Map();
-const sessionCardShimmerTimers = new Map();
-let wasBotSessionConnected = false;
-
-// memicu efek border glow, surface bloom, shimmer sweep, dan text-shadow glow pada satu kartu metrik
-function triggerSessionMetricGlow(elementId, targetElement) {
-  if (!targetElement) return;
-
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (prefersReducedMotion) return;
-
-  const prevGlowTimer = sessionCounterGlowTimers.get(elementId);
-  if (prevGlowTimer) clearTimeout(prevGlowTimer);
-
-  targetElement.classList.remove('xu-session-num-glow');
-  void targetElement.offsetWidth;
-  targetElement.classList.add('xu-session-num-glow');
-
-  const nextGlowTimer = setTimeout(() => {
-    targetElement.classList.remove('xu-session-num-glow');
-    sessionCounterGlowTimers.delete(elementId);
-  }, 1160);
-  sessionCounterGlowTimers.set(elementId, nextGlowTimer);
-
-  const metricCard = targetElement.closest('.xu-session-metric-card');
-  if (!metricCard) return;
-
-  const prevCardTimer = sessionCardGlowTimers.get(elementId);
-  if (prevCardTimer) clearTimeout(prevCardTimer);
-
-  const prevShimmerTimer = sessionCardShimmerTimers.get(elementId);
-  if (prevShimmerTimer) clearTimeout(prevShimmerTimer);
-
-  metricCard.classList.remove('xu-session-card-glow', 'xu-session-card-shimmer');
-  void metricCard.offsetWidth;
-  metricCard.classList.add('xu-session-card-glow', 'xu-session-card-shimmer');
-
-  // lepaskan border glow lebih awal agar css transition meredupkannya dengan mulus
-  const nextCardTimer = setTimeout(() => {
-    metricCard.classList.remove('xu-session-card-glow');
-    sessionCardGlowTimers.delete(elementId);
-  }, 560);
-  sessionCardGlowTimers.set(elementId, nextCardTimer);
-
-  // bersihkan kelas shimmer tepat setelah animasi sapuan selesai penuh
-  const nextShimmerTimer = setTimeout(() => {
-    metricCard.classList.remove('xu-session-card-shimmer');
-    sessionCardShimmerTimers.delete(elementId);
-  }, 1160);
-  sessionCardShimmerTimers.set(elementId, nextShimmerTimer);
-}
-
-// menganimasikan lonjakan angka metrik sesi bot dengan count-up mulus, text glow, dan shimmer kartu
+// menganimasikan lonjakan angka metrik sesi bot dengan count-up mulus
 export function animateMetricCounter(elementId, newValue) {
   const targetElement = getEl(elementId);
   if (!targetElement) return;
@@ -980,13 +649,8 @@ export function animateMetricCounter(elementId, newValue) {
     sessionCounterFrames.delete(elementId);
   }
 
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
   sessionCounterValues.set(elementId, nextValue);
-
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (prefersReducedMotion || (!hasPrev && nextValue === 0)) {
     targetElement.textContent = nextValue.toLocaleString('id-ID');
     return;
@@ -995,28 +659,20 @@ export function animateMetricCounter(elementId, newValue) {
   const startValue = hasPrev
     ? prevValue
     : Math.max(0, nextValue - Math.min(25, Math.max(1, Math.round(nextValue * 0.05))));
-
   if (startValue === nextValue) {
     targetElement.textContent = nextValue.toLocaleString('id-ID');
     return;
   }
 
-  triggerSessionMetricGlow(elementId, targetElement);
-
   const startedAt = performance.now();
-  const durationMs = 680;
+  const durationMs = 620;
   const delta = nextValue - startValue;
 
   const stepFrame = (nowMs) => {
     const progress = Math.min(1, (nowMs - startedAt) / durationMs);
     const eased = 1 - Math.pow(1 - progress, 4);
     const currentNum = progress >= 1 ? nextValue : Math.round(startValue + delta * eased);
-    const formatted = currentNum.toLocaleString('id-ID');
-
-    if (targetElement.textContent !== formatted) {
-      targetElement.textContent = formatted;
-    }
-
+    targetElement.textContent = currentNum.toLocaleString('id-ID');
     if (progress < 1) {
       sessionCounterFrames.set(elementId, requestAnimationFrame(stepFrame));
     } else {
@@ -1025,60 +681,6 @@ export function animateMetricCounter(elementId, newValue) {
   };
 
   sessionCounterFrames.set(elementId, requestAnimationFrame(stepFrame));
-}
-
-// menampilkan sisa masa aktif dan status paket dalam 1 pill horizontal utuh
-export function renderSubscriptionCountdown(subscriptionOrExpiresAt) {
-  const pill = getEl('subscriptionCountdownPill');
-  const hubPlan = getEl('profileHubPlanLabel');
-
-  const isObj = subscriptionOrExpiresAt && typeof subscriptionOrExpiresAt === 'object';
-  const expiresAtMs = isObj ? Number(subscriptionOrExpiresAt.expiresAt || 0) : Number(subscriptionOrExpiresAt || 0);
-  const rawPlanName = isObj && subscriptionOrExpiresAt.plan ? String(subscriptionOrExpiresAt.plan) : 'Free';
-  let cleanPlanName = rawPlanName.split('•')[0].trim() || 'Free';
-  const isReseller = Boolean(isObj && subscriptionOrExpiresAt.isReseller);
-  const maxSlots = isObj && subscriptionOrExpiresAt.maxSlots ? Number(subscriptionOrExpiresAt.maxSlots) : 1;
-
-  const remainingDays = isObj && subscriptionOrExpiresAt.remainingDays !== undefined
-    ? Number(subscriptionOrExpiresAt.remainingDays)
-    : Math.max(0, Math.ceil((expiresAtMs - Date.now()) / 86400000));
-
-  if (/trial/i.test(cleanPlanName) && remainingDays > 14) {
-    cleanPlanName = 'Active Plan';
-  }
-
-  if (isObj) appState.lastSubscriptionMeta = subscriptionOrExpiresAt;
-
-  if (hubPlan) {
-    hubPlan.textContent = cleanPlanName;
-  }
-
-  if (pill) {
-    const isExpired = isObj && subscriptionOrExpiresAt.isExpired !== undefined
-      ? Boolean(subscriptionOrExpiresAt.isExpired)
-      : (expiresAtMs > 0 && remainingDays <= 0);
-    const resellerTag = isReseller ? ` • Reseller (${maxSlots} Slot)` : ` • ${maxSlots} Slot`;
-
-    let tierState = 'active';
-    if (isExpired) {
-      pill.textContent = `${cleanPlanName}${resellerTag} • Habis`;
-      tierState = 'expired';
-    } else if (expiresAtMs > 0) {
-      pill.textContent = `${cleanPlanName}${resellerTag} • Sisa ${remainingDays} Hari`;
-      tierState = remainingDays <= 3 ? 'warn' : (isReseller ? 'reseller' : 'active');
-    } else {
-      pill.textContent = `${cleanPlanName}${resellerTag} • Aktif`;
-      tierState = 'active';
-    }
-
-    pill.setAttribute('data-tier-state', tierState);
-    pill.className = 'xu-status-pill-plan';
-  }
-
-  const metaInfo = getEl('renewCurrentPlanMeta');
-  if (metaInfo) {
-    metaInfo.innerHTML = `<span>Paket: <strong class="text-white">${escapeHtmlString(cleanPlanName)}</strong></span><span>Slot: <strong class="accent-text">${maxSlots}</strong></span>`;
-  }
 }
 
 // merender papan peringkat 5 perintah paling populer
@@ -1106,7 +708,7 @@ function renderTopCommandsLeaderboard(list) {
   }).join('');
 }
 
-// memperbarui seluruh statistik, saklar, gateway, dan form pengaturan dashboard
+// memperbarui seluruh statistik, saklar, gateway, profil, dan instans bot
 function renderDatabaseStatistics(databaseObject, globalStatsObject, trafficSeriesArg) {
   if (databaseObject) {
     appState.lastKnownDatabaseSnapshot = databaseObject;
@@ -1114,11 +716,8 @@ function renderDatabaseStatistics(databaseObject, globalStatsObject, trafficSeri
     animateMetricCounter('statMessagesSent', databaseObject.totalMessagesSent || 0);
     animateMetricCounter('statUniqueUsers', Array.isArray(databaseObject.uniqueUsers) ? databaseObject.uniqueUsers.length : 0);
 
-    const resolvedSub = databaseObject.subscription
-      ? { ...databaseObject.subscription }
-      : (databaseObject.expiresAt ? { expiresAt: databaseObject.expiresAt } : appState.lastSubscriptionMeta);
-    if (resolvedSub) {
-      renderSubscriptionCountdown(resolvedSub);
+    if (databaseObject.subscription) {
+      appState.lastSubscriptionMeta = databaseObject.subscription;
     }
 
     if (Array.isArray(trafficSeriesArg)) updateTrafficHistoryChart(trafficSeriesArg);
@@ -1139,7 +738,7 @@ function renderDatabaseStatistics(databaseObject, globalStatsObject, trafficSeri
     if (Array.isArray(databaseObject.webhookLogs)) renderWebhookDeliveryLogs(databaseObject.webhookLogs);
 
     populateSettingsForm(databaseObject.settings, databaseObject.privateSettings, databaseObject.botType);
-    evaluateOnboardingProgress(databaseObject);
+    syncHomeProfileAndInstanceUI(databaseObject);
   }
 
   if (globalStatsObject) {
@@ -1151,7 +750,7 @@ function renderDatabaseStatistics(databaseObject, globalStatsObject, trafficSeri
   }
 }
 
-// membuka dan menutup modal perpanjangan paket serta kontak owner whatsapp
+// modal perpanjangan paket & kontak owner whatsapp
 export function openRenewModal() { toggleModalVisibility('renewSubscriptionModal', true); }
 export function closeRenewModal() { toggleModalVisibility('renewSubscriptionModal', false); }
 
@@ -1166,7 +765,7 @@ export function contactOwnerViaWhatsApp() {
   window.open(`https://wa.me/${appState.adminWhatsAppNumber}?text=${encodeURIComponent(text)}`, '_blank');
 }
 
-// membuka, menutup, dan mengirim klaim kode voucher
+// modal redeem voucher
 export function openVoucherRedeemModal() {
   if (getEl('voucherCodeInput')) getEl('voucherCodeInput').value = '';
   toggleModalVisibility('voucherRedeemModal', true);
@@ -1185,7 +784,7 @@ export function submitRedeemVoucher() {
   getSocketClient()?.emit('voucher:redeem', { code });
 }
 
-// membuka, menutup, dan mengelola modal keamanan akun serta reset sandi otp whatsapp
+// modal keamanan akun & reset sandi otp whatsapp
 export function openAccountSecurityModal() {
   if (getEl('secOtpEmailInput') && appState.currentUserEmail) getEl('secOtpEmailInput').value = appState.currentUserEmail;
   switchSecurityModalTab('change');
@@ -1198,7 +797,7 @@ export function switchSecurityModalTab(tab) {
   const isOtp = tab === 'otp';
   getEl('secChangePasswordPanel')?.classList.toggle('hidden', isOtp);
   getEl('secOtpResetPanel')?.classList.toggle('hidden', !isOtp);
-  const activeCls = 'py-1.5 rounded-lg font-bold accent-bg text-slate-950 transition-all';
+  const activeCls = 'py-1.5 rounded-lg font-bold accent-bg transition-all';
   const inactiveCls = 'py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition-all';
   if (getEl('secTabChangeBtn')) getEl('secTabChangeBtn').className = isOtp ? inactiveCls : activeCls;
   if (getEl('secTabOtpBtn')) getEl('secTabOtpBtn').className = isOtp ? activeCls : inactiveCls;
@@ -1295,23 +894,8 @@ export async function submitVerifyPasswordOtp() {
   }
 }
 
-// mengatur ulang panel autentikasi qr code dan pairing code
-function resetAuthenticationPanelsUI() {
-  const qrImg = getEl('qrCodeImageElement');
-  if (qrImg) {
-    qrImg.src = '';
-    qrImg.classList.add('hidden');
-  }
-  if (getEl('qrCodeStatusText')) {
-    getEl('qrCodeStatusText').textContent = 'Klik tombol di bawah untuk menginisialisasi sesi dan menampilkan QR Code terbaru.';
-  }
-  getEl('pairingCodeDisplayWrapper')?.classList.add('hidden');
-  getEl('copyPairingCodeBtn')?.classList.add('hidden');
-  if (getEl('pairingCodeValue')) getEl('pairingCodeValue').textContent = '----';
-}
-
-// memperbarui status koneksi ui, waktu mulai uptime, dan kesiapan kontrol api
-export function updateConnectionUIState(statusState, profileObject, isAutoReconnect = false) {
+// memperbarui status koneksi ui, visibilitas analitik sesi bot, dan kontrol koneksi
+export function updateConnectionUIState(statusState, profileObject, isAutoReconnect = false, disconnectReason = '') {
   const badge = getEl('connectionStatusBadge');
   if (!badge) return;
 
@@ -1323,18 +907,22 @@ export function updateConnectionUIState(statusState, profileObject, isAutoReconn
 
   const icon = getEl('connectionStatusIcon');
   const text = getEl('connectionStatusText');
-  const profileCard = getEl('connectedProfileCard');
-  const autoReconnectNotice = getEl('autoReconnectNotice');
-  const authBox = getEl('authenticationBox');
+  const sessionAnalyticsEl = getEl('botSessionOnlyAnalyticsSection');
 
-  if (normalizedStatus === 'connected' || normalizedStatus === 'online') {
-    badge.className = 'flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-semibold font-mono-code shrink-0 shadow-[0_0_12px_rgba(16,185,129,0.2)]';
+  if (appState.currentConnectionStatus === 'CONNECTED') {
+    stopAuthCountdownTimer();
+    badge.className = 'flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-semibold font-mono-code shrink-0';
     if (icon) icon.className = 'w-2 h-2 rounded-full bg-emerald-500';
     if (text) text.textContent = 'ONLINE';
-    profileCard?.classList.remove('hidden');
-    autoReconnectNotice?.classList.add('hidden');
-    authBox?.classList.add('hidden');
-    resetAuthenticationPanelsUI();
+
+    showConnectionPanelState('connected');
+
+    // tutup modal wizard secara otomatis jika koneksi berhasil tersambung
+    const wizardEl = getEl('createBotWizardModal');
+    if (wizardEl && !wizardEl.classList.contains('hidden')) {
+      closeCreateBotWizardModal();
+      showCyberToast('Bot Terhubung', 'WhatsApp berhasil terhubung dan siap digunakan.', 'success');
+    }
 
     if (profileObject?.connectedAt) {
       appState.botStartTimeMs = Number(profileObject.connectedAt);
@@ -1356,50 +944,44 @@ export function updateConnectionUIState(statusState, profileObject, isAutoReconn
         getEl('brandingAvatarPreviewImg').src = resolvedAvatar;
       }
     }
-  } else if (normalizedStatus === 'connecting') {
+
+    // tampilkan grafik trafik & statistik spesifik sesi bot hanya saat online dan resize chart
+    if (sessionAnalyticsEl) {
+      sessionAnalyticsEl.classList.remove('hidden');
+      requestAnimationFrame(() => resizeDashboardCharts());
+    }
+  } else if (appState.currentConnectionStatus === 'CONNECTING') {
     badge.className = 'flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[11px] font-semibold font-mono-code shrink-0';
     if (icon) icon.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
     if (text) text.textContent = 'CONNECTING';
-    profileCard?.classList.add('hidden');
-    autoReconnectNotice?.classList.toggle('hidden', !isAutoReconnect);
-    authBox?.classList.toggle('hidden', isAutoReconnect);
+
+    if (isAutoReconnect) {
+      showConnectionPanelState('loading');
+    }
+    if (sessionAnalyticsEl) sessionAnalyticsEl.classList.add('hidden');
   } else {
     window._xuActiveBotJid = '';
+    stopAuthCountdownTimer();
     badge.className = 'flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[11px] font-semibold font-mono-code shrink-0';
     if (icon) icon.className = 'w-2 h-2 rounded-full bg-rose-500 animate-pulse';
     if (text) text.textContent = 'OFFLINE';
-    profileCard?.classList.add('hidden');
-    autoReconnectNotice?.classList.add('hidden');
-    authBox?.classList.remove('hidden');
+
+    const isTimeoutReason = ['MAX_RETRY_EXCEEDED', 'SESSION_EXPIRED_RELINK'].includes(String(disconnectReason || '').toUpperCase());
+    showConnectionPanelState('idle', { showTimeoutAlert: isTimeoutReason });
+    if (sessionAnalyticsEl) sessionAnalyticsEl.classList.add('hidden');
   }
 
   updateBotUptimeDisplayNow();
-  evaluateOnboardingProgress();
+  syncHomeProfileAndInstanceUI();
+  syncConnectionControlsUI();
   syncGatewayAndWebhookAvailability();
-}
-
-// memulai tautan bot whatsapp melalui qr code atau 8-digit pairing code
-export function initiateConnection(method) {
-  const sock = getSocketClient();
-  if (method === 'pairing') {
-    const phoneInput = getEl('pairingPhoneInput')?.value.trim() || '';
-    if (!phoneInput) return showTopToast('Masukkan nomor WhatsApp terlebih dahulu', true);
-    sock?.emit('session:connect', { method: 'pairing', phoneNumber: phoneInput });
-    showTopToast('Meminta 8-digit pairing code...');
-  } else {
-    sock?.emit('session:connect', { method: 'qr' });
-    if (getEl('qrCodeStatusText')) {
-      getEl('qrCodeStatusText').textContent = 'Menghubungkan ke server WhatsApp, mohon tunggu QR Code...';
-    }
-    showTopToast('Menginisialisasi sesi QR Code...');
-  }
 }
 
 // menyalin kode pairing 8 digit ke clipboard
 export async function copyPairingCodeValue() {
   const codeText = String(getEl('pairingCodeValue')?.textContent || '').trim();
   if (!codeText || codeText === '----') {
-    showCyberToast('Belum Ada Kode', 'Request 8-Digit Pairing Code terlebih dahulu.', 'danger');
+    showCyberToast('Belum Ada Kode', 'Tekan Start terlebih dahulu untuk mendapatkan kode pairing.', 'danger');
     return;
   }
   const isCopied = await copyTextToClipboard(codeText, 'Pairing Code Disalin', 'Kode pairing belum tersedia.');
@@ -1407,7 +989,7 @@ export async function copyPairingCodeValue() {
     flashCopyButtonCheckmark(
       'copyPairingCodeBtn',
       'copyPairingCodeIcon',
-      'Copy Pairing Code',
+      'Salin Kode',
       (timer) => { appState.pairingCopyResetTimer = timer; },
       appState.pairingCopyResetTimer
     );
@@ -1428,23 +1010,24 @@ export function triggerClearPreKeys() {
   showCyberToast('Pemeliharaan Sesi', 'Membersihkan pre-key/sender-key tanpa menghapus creds.json...', 'info');
 }
 
-// mengubah saklar cepat pengaturan bot di kartu profil
+// mengubah saklar cepat pengaturan bot
 export function toggleBotSetting(settingKey) {
   getSocketClient()?.emit('settings:toggle', { key: settingKey });
 }
 
-// membuka, menutup, dan mengeksekusi modal konfirmasi hapus sesi bot
+// modal konfirmasi keluar / hapus sesi bot
 export function openLogoutConfirmationModal() { toggleModalVisibility('logoutConfirmModal', true); }
 export function closeLogoutConfirmationModal() { toggleModalVisibility('logoutConfirmModal', false); }
 
 export function confirmSessionLogout() {
   closeLogoutConfirmationModal();
+  stopAuthCountdownTimer();
   getSocketClient()?.emit('session:logout');
-  resetAuthenticationPanelsUI();
+  showConnectionPanelState('idle');
   showTopToast('Menghapus sesi bot Anda...');
 }
 
-// memantau posisi scroll terminal cli untuk auto-scroll cerdas
+// memantau posisi scroll konsol terminal untuk auto-scroll cerdas
 function setupTerminalScrollWatcher() {
   const terminalBox = getEl('terminalLogOutput');
   const resumeBtn = getEl('resumeAutoScrollBtn');
@@ -1457,7 +1040,7 @@ function setupTerminalScrollWatcher() {
   });
 }
 
-// mengaktifkan kembali auto-scroll terminal cli ke baris terbawah
+// mengaktifkan kembali auto-scroll terminal ke baris terbawah
 export function resumeTerminalAutoScroll() {
   const terminalBox = getEl('terminalLogOutput');
   appState.isTerminalAutoScrollEnabled = true;
@@ -1465,20 +1048,20 @@ export function resumeTerminalAutoScroll() {
   if (terminalBox) terminalBox.scrollTop = terminalBox.scrollHeight;
 }
 
-// mengubah filter level log yang tampil di terminal cli
+// mengubah filter level log yang tampil di konsol
 export function setTerminalFilter(levelFilter) {
   appState.activeLogFilter = levelFilter;
   updateButtonGroupState(
     '.log-filter-btn',
     'data-log-filter',
     levelFilter,
-    'log-filter-btn px-2.5 py-0.5 rounded-md accent-bg text-slate-950 font-bold',
+    'log-filter-btn px-2.5 py-0.5 rounded-md accent-bg font-bold',
     'log-filter-btn px-2.5 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-400 hover:text-white'
   );
   renderFilteredTerminalLogs();
 }
 
-// membangun elemen satu baris log terminal cli
+// membangun elemen satu baris log konsol
 function buildTerminalLineElement(logEntry) {
   const cleanMessage = String(logEntry?.message ?? '').trim();
   if (!cleanMessage) return null;
@@ -1493,11 +1076,16 @@ function buildTerminalLineElement(logEntry) {
   return lineElement;
 }
 
-// merender ulang seluruh log terminal sesuai filter level aktif
+// merender ulang seluruh log konsol sesuai filter level aktif
 function renderFilteredTerminalLogs() {
   const terminalBox = getEl('terminalLogOutput');
   if (!terminalBox) return;
   terminalBox.innerHTML = '';
+
+  if (appState.terminalLogsBuffer.length === 0) {
+    terminalBox.innerHTML = '<div class="text-slate-500">Welcome to the Xu Core Console!</div>';
+    return;
+  }
 
   for (const entry of appState.terminalLogsBuffer) {
     const entryLevel = String(entry?.level || 'info').toLowerCase();
@@ -1508,7 +1096,7 @@ function renderFilteredTerminalLogs() {
   if (appState.isTerminalAutoScrollEnabled) terminalBox.scrollTop = terminalBox.scrollHeight;
 }
 
-// menambahkan satu baris log baru ke buffer dan tampilan terminal cli
+// menambahkan satu baris log baru ke buffer dan tampilan konsol
 function appendTerminalLine(logEntry) {
   if (!logEntry?.message) return;
   appState.terminalLogsBuffer.push(logEntry);
@@ -1518,23 +1106,26 @@ function appendTerminalLine(logEntry) {
   if (appState.activeLogFilter !== 'all' && entryLevel !== appState.activeLogFilter) return;
 
   const terminalBox = getEl('terminalLogOutput');
+  if (!terminalBox) return;
+  if (appState.terminalLogsBuffer.length === 1) terminalBox.innerHTML = '';
+
   const lineElement = buildTerminalLineElement(logEntry);
-  if (!terminalBox || !lineElement) return;
+  if (!lineElement) return;
 
   terminalBox.appendChild(lineElement);
   if (appState.isTerminalAutoScrollEnabled) terminalBox.scrollTop = terminalBox.scrollHeight;
 }
 
-// menyalin isi log terminal cli ke clipboard
+// menyalin isi log konsol ke clipboard
 export function copyTerminalLogs() {
-  copyTextToClipboard(getEl('terminalLogOutput')?.innerText, 'Log Disalin', 'Terminal masih kosong.');
+  copyTextToClipboard(getEl('terminalLogOutput')?.innerText, 'Log Disalin', 'Konsol masih kosong.');
 }
 
-// membersihkan buffer dan tampilan terminal cli
+// membersihkan buffer dan tampilan konsol
 export function clearTerminalLogs() {
   appState.terminalLogsBuffer = [];
-  if (getEl('terminalLogOutput')) getEl('terminalLogOutput').innerHTML = '';
-  showTopToast('Tampilan terminal dibersihkan');
+  renderFilteredTerminalLogs();
+  showTopToast('Tampilan konsol dibersihkan');
 }
 
 // mendaftarkan seluruh listener socket.io utama halaman dashboard
@@ -1599,7 +1190,8 @@ function bindDashboardSocketListeners() {
 
       applyProfileIdentityToHeader({
         displayName: payload.user.givenName || payload.user.fullName || 'User',
-        avatarUrl: payload.user.pictureUrl || ''
+        avatarUrl: payload.user.pictureUrl || '',
+        email: payload.user.email || ''
       });
 
       if (getEl('sessionIdentifierDisplay')) {
@@ -1611,24 +1203,18 @@ function bindDashboardSocketListeners() {
 
     if (!getEl('liveApplicationContainer')) return;
 
-    const ideBtn = getEl('navTabDeveloper');
-    const backupMenuBtn = getEl('navBackupZipMenuBtn');
-    const topEndpointsSection = getEl('topActiveEndpointsSection');
+    const drawerAdminSec = getEl('drawerAdminSection');
     const devView = getEl('workspaceDeveloperView');
     const adminPanelLink = getEl('navAdminPanelLink');
 
     if (appState.isCurrentUserAdmin) {
-      if (ideBtn) { ideBtn.classList.remove('hidden'); ideBtn.classList.add('flex'); }
-      if (backupMenuBtn) { backupMenuBtn.classList.remove('hidden'); backupMenuBtn.classList.add('flex'); }
-      if (topEndpointsSection) topEndpointsSection.classList.remove('hidden');
+      drawerAdminSec?.classList.remove('hidden');
     } else {
-      if (ideBtn) ideBtn.remove();
-      if (backupMenuBtn) backupMenuBtn.remove();
-      if (topEndpointsSection) topEndpointsSection.remove();
-      if (devView) devView.remove();
-      if (adminPanelLink) adminPanelLink.remove();
+      drawerAdminSec?.remove();
+      devView?.remove();
+      adminPanelLink?.remove();
     }
-    
+
     if (payload.volumePath || payload.database?.phoneNumber || payload.profile?.number) {
       updateWorkspaceSessionLabelUI(
         payload.volumePath,
@@ -1646,6 +1232,7 @@ function bindDashboardSocketListeners() {
     updateBotUptimeDisplayNow();
     renderGatewayKeyUI(payload.apiKey ?? payload.database?.apiKey, payload.apiKeyStats ?? payload.database?.apiKeyStats);
     renderTopCommandsLeaderboard(payload.topCommands || []);
+    renderHomeCapabilitiesShowcase();
 
     if (appState.activeWorkspaceTab === 'commands') {
       renderCommandDirectoryList();
@@ -1689,7 +1276,7 @@ function bindDashboardSocketListeners() {
         );
       }
       const elapsedSinceBoot = Date.now() - appState.dashboardBootStartedAtMs;
-      const minSkeletonHoldMs = Math.max(0, 620 - elapsedSinceBoot);
+      const minSkeletonHoldMs = Math.max(0, 580 - elapsedSinceBoot);
       if (minSkeletonHoldMs > 0) {
         preRevealTasks.push(new Promise((resolve) => setTimeout(resolve, minSkeletonHoldMs)));
       }
@@ -1724,14 +1311,13 @@ function bindDashboardSocketListeners() {
 
   sock.on('session:reset', (payload) => {
     if (!getEl('connectionStatusBadge')) return;
-    updateConnectionUIState('DISCONNECTED', null);
+    updateConnectionUIState('DISCONNECTED', null, false, payload?.reason || '');
     renderDatabaseStatistics(payload.database, payload.globalStats);
-    resetAuthenticationPanelsUI();
   });
 
   sock.on('connection:status', (payload) => {
     if (!getEl('connectionStatusBadge')) return;
-    updateConnectionUIState(payload.status, payload.profile, Boolean(payload.isAutoReconnect));
+    updateConnectionUIState(payload.status, payload.profile, Boolean(payload.isAutoReconnect), payload?.reason || '');
     if (String(payload?.status).toUpperCase() !== 'DISCONNECTED' || !payload?.reason) return;
 
     const reason = String(payload.reason);
@@ -1741,7 +1327,7 @@ function bindDashboardSocketListeners() {
       showCyberToast('Masa Aktif Habis', 'Langganan bot Anda telah berakhir. Silakan perpanjang paket.', 'danger');
       openRenewModal();
     } else if (reason === 'RELINK_REQUIRED') {
-      showCyberToast('Tautan Ulang Diperlukan', 'Sesi WhatsApp kadaluarsa, silakan scan QR atau Pairing ulang.', 'danger');
+      showCyberToast('Tautan Ulang Diperlukan', 'Sesi WhatsApp kadaluarsa, silakan tekan Start untuk menautkan ulang.', 'danger');
     } else if (reason === 'LOGGED_OUT') {
       showCyberToast('Sesi Terputus', 'Sesi bot telah logout atau dihapus dari perangkat.', 'danger');
     }
@@ -1762,7 +1348,10 @@ function bindDashboardSocketListeners() {
     if (btn) btn.disabled = false;
     if (res?.isSuccess) {
       closeVoucherRedeemModal();
-      if (res.subscription) renderSubscriptionCountdown(res.subscription);
+      if (res.subscription) {
+        appState.lastSubscriptionMeta = res.subscription;
+        syncHomeProfileAndInstanceUI();
+      }
       showCyberToast('Voucher Berhasil', `Masa aktif bertambah +${res.addedDays} hari.`, 'success');
     } else {
       showCyberToast('Klaim Gagal', res?.errorMessage || 'Kode voucher tidak valid.', 'danger');
@@ -1770,34 +1359,23 @@ function bindDashboardSocketListeners() {
   });
 
   sock.on('qr:update', (payload) => {
-    const qrImg = getEl('qrCodeImageElement');
-    const qrText = getEl('qrCodeStatusText');
-    if (!qrImg || !qrText) return;
     const qrDataUrl = typeof payload === 'string' ? payload : payload?.qrDataUrl;
     if (qrDataUrl) {
-      getEl('autoReconnectNotice')?.classList.add('hidden');
-      getEl('authenticationBox')?.classList.remove('hidden');
-      switchAuthMode('qr');
-      qrImg.src = qrDataUrl;
-      qrImg.classList.remove('hidden');
-      qrText.textContent = 'Scan QR Code ini menggunakan aplikasi WhatsApp Anda (Perangkat Tertaut).';
+      renderQrCodeInAllPanels(qrDataUrl);
     }
   });
 
   sock.on('pairing:code', (payload) => {
     const pairingCode = typeof payload === 'string' ? payload : payload?.pairingCode;
-    if (pairingCode && getEl('pairingCodeValue')) {
-      getEl('autoReconnectNotice')?.classList.add('hidden');
-      getEl('authenticationBox')?.classList.remove('hidden');
-      switchAuthMode('pairing');
-      getEl('pairingCodeDisplayWrapper')?.classList.remove('hidden');
-      getEl('copyPairingCodeBtn')?.classList.remove('hidden');
-      getEl('pairingCodeValue').textContent = pairingCode;
+    if (pairingCode) {
+      renderPairingCodeInAllPanels(pairingCode);
       showCyberToast('Pairing Code', `Kode pairing diterima: ${pairingCode}`, 'success');
     }
   });
 
   sock.on('pairing:error', (errorMessage) => {
+    stopAuthCountdownTimer();
+    showConnectionPanelState('idle');
     showTopToast(errorMessage || 'Gagal menerbitkan kode pairing', true);
   });
 
@@ -1824,7 +1402,7 @@ function bindDashboardSocketListeners() {
   });
 }
 
-// inisialisasi terpadu halaman dashboard dengan pemisahan bersih dari modul chat
+// inisialisasi terpadu halaman dashboard
 export function initDashboardPage() {
   if (appState.isAppCoreInitialized) return;
   appState.isAppCoreInitialized = true;
@@ -1834,14 +1412,15 @@ export function initDashboardPage() {
   appState.onNavigateConnectHome = () => {
     switchWorkspaceTab('dashboard');
     requestAnimationFrame(() => {
-      const authBox = getEl('authenticationBox');
-      if (authBox && !authBox.classList.contains('hidden')) {
-        authBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+      const target = getEl('botInstanceCard') || getEl('botConsoleCard');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   };
+
+  appState.onProfileUpdatedHooks.add(() => {
+    syncHomeProfileAndInstanceUI();
+  });
 
   applyCachedUiBootHintImmediately();
 
@@ -1851,6 +1430,7 @@ export function initDashboardPage() {
       if (popupMenu && !popupMenu.classList.contains('hidden')) popupMenu.classList.add('hidden');
     });
 
+    initDashboardUiEnhancements();
     bindDashboardSocketListeners();
     bindManageSocketListeners();
     initDeveloperIdeObservers();
@@ -1866,7 +1446,7 @@ export function initDashboardPage() {
 
     const brandCanvas = getEl('headerBrandTextCanvas');
     if (brandCanvas) {
-      const responsiveScale = window.innerWidth < 380 ? 0.48 : (window.innerWidth < 460 ? 0.56 : 0.7);
+      const responsiveScale = window.innerWidth < 380 ? 0.5 : (window.innerWidth < 460 ? 0.58 : 0.7);
       initHeaderBrandTextCanvas(brandCanvas, {
         width: 146,
         height: 44,
@@ -1884,8 +1464,10 @@ export function initDashboardPage() {
     if (getEl('arVisualRulesList')) renderVisualAutoReplyRules();
 
     setTimeout(() => {
-      fetchCurrentProfileSettings();
-    }, 600);
+      fetchCurrentProfileSettings().then(() => {
+        syncHomeProfileAndInstanceUI();
+      });
+    }, 550);
 
     setInterval(() => {
       if (document.visibilityState !== 'visible') return;
@@ -1903,16 +1485,9 @@ export function initDashboardPage() {
   }, 'initDashboardPage');
 }
 
-// mengekspos seluruh fungsi dashboard ke window agar atribut html tetap berjalan 100% normal
+// mengekspos fungsi dashboard ke global window (tanpa command palette dan tanpa backup zip)
 exposeToWindow({
-  dismissOnboardingCard,
   openLiveChatFullscreen,
-  openCommandPalette,
-  closeCommandPalette,
-  renderCommandPaletteResults,
-  updateCommandPaletteHighlight,
-  setCommandPaletteHoverIndex,
-  executeCommandPaletteAction,
   openAnnouncementCenterModal,
   closeAnnouncementCenterModal,
   markAllAnnouncementsAsRead,
@@ -1921,7 +1496,6 @@ exposeToWindow({
   copyCurrentGoogleId,
   triggerManualSessionSync,
   switchWorkspaceTab,
-  switchAuthMode,
   measureServerPingLatency,
   triggerAdminVaultSyncNow,
   openRenewModal,
@@ -1937,7 +1511,6 @@ exposeToWindow({
   submitChangeAccountPassword,
   requestPasswordResetOtp,
   submitVerifyPasswordOtp,
-  initiateConnection,
   copyPairingCodeValue,
   triggerSoftRestartSession,
   triggerClearPreKeys,

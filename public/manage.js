@@ -1,6 +1,5 @@
-// modul manajemen bot, auto-reply, gateway api, direktori command, saran fitur, dan plugin ide
+// modul manajemen bot, auto-reply, gateway api, direktori command, saran fitur, backup user, dan plugin ide
 import {
-  EXCLUSIVE_ADMIN_GOOGLE_ID,
   appState,
   buildModernEmptyStateHtml,
   copyTextToClipboard,
@@ -16,6 +15,14 @@ import {
   toggleModalVisibility,
   updateButtonGroupState
 } from './shared.js';
+import {
+  closeRestoreBackupModal,
+  previewUserBackupJsonObject,
+  renderHomeCapabilitiesShowcase,
+  showUserBackupSuccessModal,
+  syncHomeProfileAndInstanceUI,
+  syncManagePanelsForBotType
+} from './dashboard-ui.js';
 
 let activeSuggestionMode = 'description';
 let myFeatureSuggestionsCache = [];
@@ -30,7 +37,7 @@ export function setPillSwitchState(elementId, isChecked) {
   switchEl.setAttribute('data-checked', val ? 'true' : 'false');
 }
 
-// memperbarui indikator status ai persona pada strip status atas dan form kelola
+// memperbarui indikator status ai persona pada saklar cepat dan form kelola
 export function updateAiPersonaBadgesUI(isEnabled) {
   const stripBadge = getEl('aiStatusStripBadge');
   const cfgBadge = getEl('cfgAiStateBadge');
@@ -41,7 +48,6 @@ export function updateAiPersonaBadgesUI(isEnabled) {
   if (stripBadge) {
     stripBadge.textContent = activeFlag ? 'AI: ON' : 'AI: OFF';
     stripBadge.setAttribute('data-enabled', activeFlag ? 'true' : 'false');
-    stripBadge.className = 'xu-status-ai-pill';
   }
   if (cfgBadge) {
     cfgBadge.textContent = activeFlag ? 'ON' : 'OFF';
@@ -62,7 +68,7 @@ export function formatWorkspaceSessionLabel(volumePath, fallbackPhone = '') {
   return resolvedId ? `Session: ${resolvedId}` : 'Session: -';
 }
 
-// memperbarui teks indikator sesi pada baris paling atas dashboard
+// memperbarui teks indikator sesi tersembunyi untuk kompatibilitas modul
 export function updateWorkspaceSessionLabelUI(volumePath, fallbackPhone = '') {
   const pathEl = getEl('volumeStoragePathText');
   if (!pathEl) return;
@@ -258,7 +264,7 @@ export async function loadMyFeatureSuggestions() {
   }
 }
 
-// merender daftar riwayat saran fitur user dengan label kode plugin atau kode case
+// merender daftar riwayat saran fitur user
 export function renderMyFeatureSuggestions() {
   const listEl = getEl('sugMyHistoryList');
   const countEl = getEl('sugMyCountBadge');
@@ -401,12 +407,12 @@ export function setupBroadcastTemplatePreviewListener() {
   updateBroadcastLivePreview();
 }
 
-// meminta ekspor konfigurasi bot dalam format json
+// meminta ekspor database konfigurasi khusus milik akun user yang sedang login
 export function exportBotConfigJson() {
   getSocketClient()?.emit('config:export');
 }
 
-// membaca dan mengimpor berkas konfigurasi json bot
+// membaca file json backup akun user lalu menampilkan ringkasan pratinjau sebelum dipulihkan
 export function handleImportBotConfigFile(event) {
   const file = event?.target?.files?.[0];
   if (!file) return;
@@ -415,9 +421,9 @@ export function handleImportBotConfigFile(event) {
   reader.onload = () => {
     try {
       const parsed = JSON.parse(String(reader.result || '{}'));
-      getSocketClient()?.emit('config:import', { config: parsed });
+      previewUserBackupJsonObject(parsed, file);
     } catch {
-      showCyberToast('File Tidak Valid', 'Pastikan file yang dipilih berformat JSON yang benar.', 'danger');
+      showCyberToast('File Tidak Valid', 'Pastikan file yang dipilih berformat JSON backup yang benar.', 'danger');
     }
     if (event.target) event.target.value = '';
   };
@@ -634,14 +640,14 @@ export function upsertVisualAutoReplyRule() {
 
   if (editIndex >= 0 && editIndex < appState.visualAutoReplyRules.length) {
     appState.visualAutoReplyRules[editIndex] = nextRule;
-    showCyberToast('Rule Diperbarui', `Aturan "${nextRule.trigger}" diperbarui. Klik Simpan Pengaturan untuk menerapkan.`, 'info');
+    showCyberToast('Rule Diperbarui', `Aturan "${nextRule.trigger}" diperbarui. Klik Simpan untuk menerapkan.`, 'info');
   } else {
     if (appState.visualAutoReplyRules.length >= 30) {
       showCyberToast('Batas Tercapai', 'Maksimal 30 aturan Auto-Reply per bot.', 'danger');
       return;
     }
     appState.visualAutoReplyRules.push(nextRule);
-    showCyberToast('Rule Ditambahkan', `Aturan "${nextRule.trigger}" ditambahkan. Klik Simpan Pengaturan untuk menerapkan.`, 'success');
+    showCyberToast('Rule Ditambahkan', `Aturan "${nextRule.trigger}" ditambahkan. Klik Simpan untuk menerapkan.`, 'success');
   }
 
   syncRawTextareaFromVisualRules();
@@ -896,7 +902,7 @@ export function openGroupVisualConfigModal(jid, subject) {
   toggleModalVisibility('groupVisualConfigModal', true);
 }
 
-// mengirim seluruh perubahan pengaturan per-grup terpadu ke server dan global.db.groups
+// mengirim seluruh perubahan pengaturan per-grup terpadu ke server
 export function saveGroupVisualConfig() {
   const jid = String(getEl('groupCfgTargetJid')?.value || '').trim();
   if (!jid) return;
@@ -982,7 +988,7 @@ export function syncGatewayAndWebhookAvailability() {
   }
 }
 
-// merender data api key beserta statistik penggunaan dan status koneksi
+// merender data api key beserta statistik penggunaan
 export function renderGatewayKeyUI(apiKey, apiKeyStats) {
   appState.currentGatewayApiKey = String(apiKey || '');
   const callsEl = getEl('gwApiKeyCallsCount');
@@ -1348,65 +1354,27 @@ export async function submitGatewayTestMessage() {
   }
 }
 
-// memisahkan tampilan kelola xu bot dan private bot serta mengisi panel ai private bot
+// menyinkronkan tampilan sub-tab kelola dan form private bot sesuai tipe bot aktif
 export function syncBotTypeWorkspaceUI(botType = 'xu_bot', privateSettings = null) {
   const normalizedType = botType === 'private_bot' ? 'private_bot' : 'xu_bot';
   const isPrivate = normalizedType === 'private_bot';
   appState.currentActiveBotType = normalizedType;
 
   const pillEl = getEl('botEngineActivePill');
-  const xuBtn = getEl('botTypeBtnXu');
-  const privBtn = getEl('botTypeBtnPrivate');
-  const hintEl = getEl('botEngineModeHint');
-  const manageSection = getEl('workspaceManageView');
-  const privPanel = getEl('privateBotManagePanel');
-  const groupsCard = getEl('manageGroupsCard');
-  const groupsSubtitle = getEl('manageGroupsSubtitle');
-  const groupsGrid = getEl('managedGroupsCardGrid');
-
   if (pillEl) pillEl.textContent = isPrivate ? 'PRIVATE BOT' : 'XU BOT';
-
-  const activeCls = 'py-1.5 px-2.5 rounded-md text-xs font-bold accent-bg transition-all';
-  const inactiveCls = 'py-1.5 px-2.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition-all';
-  if (xuBtn) xuBtn.className = isPrivate ? inactiveCls : activeCls;
-  if (privBtn) privBtn.className = isPrivate ? activeCls : inactiveCls;
-
-  if (hintEl) {
-    hintEl.textContent = isPrivate
-      ? 'Mode Private Bot aktif. Dapat dialihkan ke Xu Bot tanpa pairing ulang.'
-      : 'Mode Xu Bot aktif. Dapat dialihkan ke Private Bot tanpa pairing ulang.';
-  }
 
   const aiPersonaRow = getEl('toggleAiPersonaBtn')?.closest('div.flex.items-center.justify-between');
   const autoReadRow = getEl('toggleAutoReadBtn')?.closest('div.flex.items-center.justify-between');
-
-  if (privPanel) privPanel.classList.toggle('hidden', !isPrivate);
   if (aiPersonaRow) aiPersonaRow.classList.toggle('hidden', isPrivate);
   if (autoReadRow) autoReadRow.classList.toggle('hidden', isPrivate);
 
-  if (manageSection) {
-    Array.from(manageSection.children).forEach((childEl) => {
-      if (childEl.id === 'privateBotManagePanel') return;
-      if (childEl.getAttribute('data-manage-shared') === 'true') {
-        childEl.style.display = '';
-        return;
-      }
-      childEl.style.display = isPrivate ? 'none' : '';
-    });
-  }
+  syncManagePanelsForBotType(normalizedType);
 
-  if (groupsCard) {
-    groupsCard.classList.toggle('lg:col-span-12', isPrivate);
-    groupsCard.classList.toggle('lg:col-span-5', !isPrivate);
-  }
-  if (groupsGrid) {
-    groupsGrid.classList.toggle('lg:grid-cols-3', isPrivate);
-    groupsGrid.classList.toggle('lg:grid-cols-1', !isPrivate);
-  }
+  const groupsSubtitle = getEl('manageGroupsSubtitle');
   if (groupsSubtitle) {
     groupsSubtitle.textContent = isPrivate
       ? 'kontrol akses (ban/unban) grup aktif khusus Private Bot'
-      : 'kontrol akses bot, welcome/goodbye, anti-link, dan anti-toxic';
+      : 'kontrol akses bot, welcome/goodbye, anti-link, dan filter kata';
   }
 
   if (privateSettings && typeof privateSettings === 'object') {
@@ -1423,7 +1391,7 @@ export function syncBotTypeWorkspaceUI(botType = 'xu_bot', privateSettings = nul
     setValIfIdle('privForwardTargetInput', privateSettings.target || '');
     setValIfIdle('privPaymentTextInput', privateSettings.paymentText || '');
     setValIfIdle('privAiNameInput', privateSettings.aiName || privateSettings.botName || 'Surya');
-    setValIfIdle('privAiOwnerNameInput', privateSettings.aiOwnerName || 'SuryaDev');
+    setValIfIdle('privAiOwnerNameInput', privateSettings.aiOwnerName || 'Owner');
     setValIfIdle('privAiExceptInput', formattedAiExcept);
     setValIfIdle('privAiPromptInput', privateSettings.aiPrompt || '');
 
@@ -1451,6 +1419,7 @@ export function syncBotTypeWorkspaceUI(botType = 'xu_bot', privateSettings = nul
 
   renderManagedGroupsTable();
   renderCommandDirectoryList();
+  renderHomeCapabilitiesShowcase();
 }
 
 // menerapkan template preset prompt ai private bot beserta variabel dinamis
@@ -1462,7 +1431,7 @@ ATURAN UTAMA:
 1. JAWABAN HARUS PENDEK! Maksimal 1-3 kalimat saja seperti orang membalas chat WA.
 2. Gunakan bahasa Indonesia kasual ala chatting.
 3. Jangan memakai format list atau bahasa formal yang kaku.
-IDENTITAS: Namamu {ainame}, bot pribadi milik {username}, dirancang oleh SuryaDev.
+IDENTITAS: Namamu {ainame}, bot pribadi milik {username}.
 {ownerContext}{imageContext}
 RIWAYAT PERCAKAPAN:
 {historyText}
@@ -1537,9 +1506,6 @@ function getCommandCategoryIconSvg(categoryKey) {
   if (cat.includes('search') || cat.includes('stalk') || cat.includes('find')) {
     return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>';
   }
-  if (cat.includes('jadibot') || cat.includes('bot')) {
-    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v2m-5 4h10a2 2 0 012 2v5a2 2 0 01-2 2H7a2 2 0 01-2-2v-5a2 2 0 012-2zm2.5 4h.01M14.5 14h.01M9.5 17h5"/>';
-  }
   if (cat.includes('group') || cat.includes('grup')) {
     return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>';
   }
@@ -1549,17 +1515,8 @@ function getCommandCategoryIconSvg(categoryKey) {
   if (cat.includes('owner') || cat.includes('admin') || cat.includes('mod')) {
     return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>';
   }
-  if (cat.includes('maker') || cat.includes('sticker') || cat.includes('stiker') || cat.includes('fun')) {
-    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3a9 9 0 000 18h1.5a2.5 2.5 0 000-5H12a2 2 0 01-2-2 2 2 0 012-2h5a4 4 0 004-4 5 5 0 00-9-5zm-4.5 7h.01M10.5 7h.01M15.5 7h.01"/>';
-  }
-  if (cat.includes('prem') || cat.includes('vip') || cat.includes('store')) {
-    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>';
-  }
   if (cat.includes('ai') || cat.includes('gpt')) {
     return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>';
-  }
-  if (cat.includes('private')) {
-    return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>';
   }
   return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3"/>';
 }
@@ -1676,7 +1633,7 @@ export function selectBotEngineType(nextType) {
   );
 }
 
-// menyimpan pengaturan dan konfigurasi ai private bot ke database privateSettings terpisah
+// menyimpan pengaturan dan konfigurasi ai private bot
 export function savePrivateBotConfigForm() {
   const rawAiExcept = String(getEl('privAiExceptInput')?.value || '');
   const aiExceptList = rawAiExcept
@@ -1701,14 +1658,14 @@ export function savePrivateBotConfigForm() {
       aiEnabled: Boolean(getEl('privAiEnabledCheck')?.checked),
       aiOnlyOffline: Boolean(getEl('privAiOnlyOfflineCheck')?.checked),
       aiName: String(getEl('privAiNameInput')?.value || 'Surya').trim(),
-      aiOwnerName: String(getEl('privAiOwnerNameInput')?.value || 'SuryaDev').trim(),
+      aiOwnerName: String(getEl('privAiOwnerNameInput')?.value || 'Owner').trim(),
       aiPrompt: String(getEl('privAiPromptInput')?.value || '').trim(),
       aiExcept: aiExceptList
     }
   });
 }
 
-// mengisi seluruh form pengaturan dinamis xu bot dan private bot dari penyimpanan terpisah
+// mengisi seluruh form pengaturan dinamis xu bot dan private bot
 export function populateSettingsForm(settingsObj, privateSettingsObj = null, botTypeArg = '') {
   if (!settingsObj) return;
   appState.currentDisabledCategories = Array.isArray(settingsObj.disabledCategories) ? settingsObj.disabledCategories : [];
@@ -1790,7 +1747,7 @@ export function populateSettingsForm(settingsObj, privateSettingsObj = null, bot
   renderFeatureCatalogUI();
 }
 
-// menyimpan seluruh konfigurasi dinamis xu bot termasuk saklar moderasi dan ai persona
+// menyimpan seluruh konfigurasi dinamis xu bot termasuk saklar moderasi, auto-reply, dan ai persona
 export function saveBotConfigurationForm() {
   const rawToxic = getEl('cfgToxicInput')?.value || '';
   const rawOwners = getEl('cfgOwnersInput')?.value || '';
@@ -1831,7 +1788,7 @@ export function saveBotConfigurationForm() {
   });
 }
 
-// mengatur jeda preset kecepatan broadcast anti-ban
+// mengatur jeda preset kecepatan broadcast anti-spam
 export function setBroadcastSpeedPreset(delaySec) {
   if (getEl('broadcastDelayInput')) getEl('broadcastDelayInput').value = String(delaySec);
   showCyberToast('Preset Broadcast', `Jeda pengiriman diatur ke ${delaySec} detik/grup.`, 'info');
@@ -1862,7 +1819,7 @@ export function switchDirectTargetMode(mode) {
   getEl('directGroupSelectWrap')?.classList.toggle('hidden', appState.directTargetMode !== 'group');
   getEl('directCustomInputWrap')?.classList.toggle('hidden', appState.directTargetMode !== 'custom');
 
-  const activeCls = 'px-2 py-1 rounded-md accent-bg text-slate-950 transition-all';
+  const activeCls = 'px-2 py-1 rounded-md accent-bg transition-all';
   const inactiveCls = 'px-2 py-1 rounded-md text-slate-400 hover:text-white transition-all';
   if (getEl('directModeGroupBtn')) getEl('directModeGroupBtn').className = appState.directTargetMode === 'group' ? activeCls : inactiveCls;
   if (getEl('directModeCustomBtn')) getEl('directModeCustomBtn').className = appState.directTargetMode === 'custom' ? activeCls : inactiveCls;
@@ -1905,7 +1862,7 @@ export function toggleScheduleTargetMode() {
   getEl('schedGroupSelect')?.classList.toggle('hidden', appState.scheduleTargetMode !== 'group');
   getEl('schedCustomTargetInput')?.classList.toggle('hidden', appState.scheduleTargetMode !== 'custom');
   if (getEl('schedTargetModeBtn')) {
-    getEl('schedTargetModeBtn').textContent = appState.scheduleTargetMode === 'group' ? 'Ganti ke Input ID' : 'Ganti ke Pilih Grup';
+    getEl('schedTargetModeBtn').textContent = appState.scheduleTargetMode === 'group' ? 'Input ID' : 'Pilih Grup';
   }
 }
 
@@ -1978,7 +1935,7 @@ export function renderScheduledMessagesGrid() {
       : (item.repeatType === 'interval' ? `Tiap ${Number(item.intervalMinutes || 60)}m` : 'Sekali');
 
     return `
-      <div class="bg-slate-900/45 backdrop-blur-md border ${item.isActive ? 'border-slate-800' : 'border-slate-800/50 opacity-60'} rounded-xl p-3 flex flex-col justify-between gap-2">
+      <div class="bg-slate-900/45 border ${item.isActive ? 'border-slate-800' : 'border-slate-800/50 opacity-60'} rounded-xl p-3 flex flex-col justify-between gap-2">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <p class="text-xs font-bold text-white truncate">${escapeHtmlString(item.title || item.targetLabel)}</p>
@@ -1993,7 +1950,7 @@ export function renderScheduledMessagesGrid() {
             <button type="button" data-id="${escapeHtmlString(item.id)}" onclick="socketClient.emit('schedule:toggle', { id: this.dataset.id })" class="px-2 py-0.5 rounded-md text-[10px] font-semibold ${item.isActive ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-slate-800 text-slate-400'}">
               ${item.isActive ? 'Aktif' : 'Pause'}
             </button>
-            <button type="button" data-id="${escapeHtmlString(item.id)}" onclick="socketClient.emit('schedule:delete', { id: this.dataset.id })" title="Hapus Jadwal" class="w-6 h-6 rounded-full flex items-center justify-center bg-slate-950 hover:bg-rose-500/20 border border-slate-800 text-slate-400 hover:text-rose-400 transition-colors">
+            <button type="button" data-id="${escapeHtmlString(item.id)}" onclick="socketClient.emit('schedule:delete', { id: this.dataset.id })" title="Hapus Jadwal" class="w-6 h-6 rounded-full flex items-center justify-center bg-slate-950 hover:bg-rose-500/20 border border-slate-800 text-slate-400 hover:text-rose-400">
               <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
           </div>
@@ -2075,14 +2032,14 @@ export function renderFeatureCatalogUI() {
     }).join('');
 
     return `
-      <div class="p-3.5 rounded-xl bg-slate-900/40 backdrop-blur-md border ${isOff ? 'border-slate-800/50 opacity-60' : 'border-slate-800 hover:border-slate-700'} flex flex-col justify-between gap-2.5 transition-all">
+      <div class="p-3.5 rounded-xl bg-slate-900/40 border ${isOff ? 'border-slate-800/50 opacity-60' : 'border-slate-800 hover:border-slate-700'} flex flex-col justify-between gap-2.5 transition-all">
         <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800/70">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="w-1.5 h-1.5 rounded-full ${isOff ? 'bg-slate-600' : 'accent-bg shadow-[0_0_8px_var(--accent-main)]'} shrink-0"></span>
+            <span class="w-1.5 h-1.5 rounded-full ${isOff ? 'bg-slate-600' : 'accent-bg'} shrink-0"></span>
             <span class="text-xs font-bold uppercase tracking-wider text-slate-100 font-mono-code truncate">${escapeHtmlString(cat)}</span>
           </div>
           <button type="button" data-category="${escapeHtmlString(cat)}" onclick="toggleBotFeatureCategory(this.dataset.category)" class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all ${isOff ? 'bg-slate-900 border-slate-700' : 'accent-soft-bg accent-border'}" title="${isOff ? 'Aktifkan Kategori' : 'Nonaktifkan Kategori'}">
-            <span class="inline-block h-3.5 w-3.5 transform rounded-full transition-transform ${isOff ? 'translate-x-0.5 bg-slate-500' : 'translate-x-4 accent-bg shadow-[0_0_8px_var(--accent-main)]'}"></span>
+            <span class="inline-block h-3.5 w-3.5 transform rounded-full transition-transform ${isOff ? 'translate-x-0.5 bg-slate-500' : 'translate-x-4 accent-bg'}"></span>
           </button>
         </div>
         <div class="flex flex-wrap gap-1.5">${chipsHtml}</div>
@@ -2180,7 +2137,7 @@ export function setManagedUserFilter(filterKey) {
     '.user-filter-pill',
     'data-user-filter',
     filterKey,
-    'user-filter-pill px-2.5 py-1 rounded-full accent-bg text-slate-950 font-bold',
+    'user-filter-pill px-2.5 py-1 rounded-full accent-bg font-bold',
     'user-filter-pill px-2.5 py-1 rounded-full bg-slate-950 border border-slate-800 text-slate-400 hover:text-white'
   );
   renderManagedUsersTable();
@@ -2298,14 +2255,14 @@ export function renderManagedUsersTable() {
     const isSelected = appState.selectedManagedUserJids.has(user.jid);
     const lidBadge = isLid ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono-code text-[9px] font-bold">LID</span>' : '';
     const premiumBadgeClass = botStatus.premium
-      ? 'bg-sky-500/15 border-sky-400/40 text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.28)]'
+      ? 'bg-sky-500/15 border-sky-400/40 text-sky-300'
       : 'bg-slate-950/80 border-slate-800 text-slate-400';
     const statusBadgeClass = botStatus.banned
-      ? 'bg-rose-500/15 border-rose-500/40 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.28)]'
-      : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.26)]';
+      ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+      : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
 
     return `
-      <div class="bg-slate-900/40 backdrop-blur-md border ${isSelected ? 'accent-border' : 'border-slate-800 hover:border-slate-700'} rounded-xl p-3 flex flex-col justify-between gap-2.5 transition-all">
+      <div class="bg-slate-900/40 border ${isSelected ? 'accent-border' : 'border-slate-800 hover:border-slate-700'} rounded-xl p-3 flex flex-col justify-between gap-2.5 transition-all">
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-start gap-2 min-w-0">
             <input type="checkbox" ${isSelected ? 'checked' : ''} data-jid="${escapeHtmlString(user.jid)}" onchange="toggleSingleManagedUserSelection(this.dataset.jid, this.checked)" class="mt-0.5 w-3.5 h-3.5 accent-emerald-500 rounded cursor-pointer shrink-0" />
@@ -2317,7 +2274,7 @@ export function renderManagedUsersTable() {
               </div>
             </div>
           </div>
-          <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/90 border border-slate-800 focus-within:border-[var(--accent-main)] shrink-0" title="Ubah Limit User">
+          <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/90 border border-slate-800 shrink-0" title="Ubah Limit User">
             <span class="text-[9px] uppercase font-mono-code text-slate-500">LIM</span>
             <input type="number" min="0" value="${Number(botStatus.limit || 0)}" data-jid="${escapeHtmlString(user.jid)}" onchange="updateManagedUser(this.dataset.jid, { limit: Number(this.value) })" class="w-10 bg-transparent text-[11px] font-mono-code font-bold accent-text text-right focus:outline-none" />
           </label>
@@ -2334,13 +2291,13 @@ export function renderManagedUsersTable() {
             </span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" data-jid="${escapeHtmlString(user.jid)}" onclick="updateManagedUser(this.dataset.jid, { premium: ${!botStatus.premium} })" title="${botStatus.premium ? 'Cabut Premium Reseller' : 'Aktifkan Premium Reseller'}" class="w-7 h-7 rounded-full flex items-center justify-center border transition-all active:scale-90 ${botStatus.premium ? 'bg-sky-500/20 border-sky-400/40 text-sky-300 hover:bg-sky-500/30' : 'bg-slate-950/90 border-slate-800 text-slate-400 hover:text-sky-300 hover:border-sky-500/40'}">
+            <button type="button" data-jid="${escapeHtmlString(user.jid)}" onclick="updateManagedUser(this.dataset.jid, { premium: ${!botStatus.premium} })" title="${botStatus.premium ? 'Cabut Premium' : 'Aktifkan Premium'}" class="w-7 h-7 rounded-full flex items-center justify-center border transition-all active:scale-90 ${botStatus.premium ? 'bg-sky-500/20 border-sky-400/40 text-sky-300' : 'bg-slate-950/90 border-slate-800 text-slate-400 hover:text-sky-300'}">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
             </button>
-            <button type="button" data-jid="${escapeHtmlString(user.jid)}" onclick="updateManagedUser(this.dataset.jid, { banned: ${!botStatus.banned} })" title="${botStatus.banned ? 'Buka Banned User' : 'Ban User'}" class="w-7 h-7 rounded-full flex items-center justify-center border transition-all active:scale-90 ${botStatus.banned ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/25' : 'bg-slate-950/90 border-slate-800 text-slate-400 hover:text-amber-300 hover:border-amber-500/40'}">
+            <button type="button" data-jid="${escapeHtmlString(user.jid)}" onclick="updateManagedUser(this.dataset.jid, { banned: ${!botStatus.banned} })" title="${botStatus.banned ? 'Buka Banned User' : 'Ban User'}" class="w-7 h-7 rounded-full flex items-center justify-center border transition-all active:scale-90 ${botStatus.banned ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400' : 'bg-slate-950/90 border-slate-800 text-slate-400 hover:text-amber-300'}">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
             </button>
-            <button type="button" data-jid="${escapeHtmlString(user.jid)}" data-name="${escapeHtmlString(user.name)}" data-number="${escapeHtmlString(user.number)}" onclick="openDeleteUserModal(this.dataset.jid, this.dataset.name, this.dataset.number)" title="Hapus User dari Bot Ini" class="w-7 h-7 rounded-full flex items-center justify-center bg-slate-950/90 hover:bg-rose-500/20 border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-400 transition-all active:scale-90">
+            <button type="button" data-jid="${escapeHtmlString(user.jid)}" data-name="${escapeHtmlString(user.name)}" data-number="${escapeHtmlString(user.number)}" onclick="openDeleteUserModal(this.dataset.jid, this.dataset.name, this.dataset.number)" title="Hapus User" class="w-7 h-7 rounded-full flex items-center justify-center bg-slate-950/90 hover:bg-rose-500/20 border border-slate-800 text-slate-400 hover:text-rose-400 transition-all active:scale-90">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
             </button>
           </div>
@@ -2373,7 +2330,7 @@ export function confirmDeleteManagedUser() {
   closeDeleteUserModal();
 }
 
-// merender daftar grup aktif beserta lencana fitur kontrol grup xu bot yang sedang menyala
+// merender daftar grup aktif beserta lencana fitur kontrol grup
 export function renderManagedGroupsTable() {
   const cardGrid = getEl('managedGroupsCardGrid');
   const query = String(getEl('manageGroupSearchInput')?.value || '').trim().toLowerCase();
@@ -2386,10 +2343,7 @@ export function renderManagedGroupsTable() {
 
   const isolatedGroups = appState.managedGroupsCache.filter((groupItem) => {
     if (!groupItem || !String(groupItem.jid || '').endsWith('@g.us')) return false;
-
-    if (groupItem.ownerUserId && ownerKey && groupItem.ownerUserId !== ownerKey) {
-      return false;
-    }
+    if (groupItem.ownerUserId && ownerKey && groupItem.ownerUserId !== ownerKey) return false;
 
     if (activeBotDigits) {
       const itemOwnerBotDigits = String(groupItem.ownerBotJid || '').split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -2397,9 +2351,7 @@ export function renderManagedGroupsTable() {
       const hasParticipantMatch = Array.isArray(groupItem.participantNumbers)
         ? groupItem.participantNumbers.includes(activeBotDigits)
         : false;
-      if (itemOwnerBotDigits && !hasOwnerMatch && !hasParticipantMatch) {
-        return false;
-      }
+      if (itemOwnerBotDigits && !hasOwnerMatch && !hasParticipantMatch) return false;
     }
 
     return (
@@ -2435,9 +2387,9 @@ export function renderManagedGroupsTable() {
 
   const featureBadgeSpecs = [
     ['antiLink', 'Link', 'bg-sky-500/15 text-sky-300 border-sky-500/30'],
-    ['antiToxic', 'Toxic', 'bg-sky-500/15 text-sky-300 border-sky-500/30'],
+    ['antiToxic', 'Filter', 'bg-sky-500/15 text-sky-300 border-sky-500/30'],
     ['antidelete', 'AntiDel', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'],
-    ['antihacked', 'AntiHack', 'bg-amber-500/15 text-amber-300 border-amber-500/30'],
+    ['antihacked', 'Guard', 'bg-amber-500/15 text-amber-300 border-amber-500/30'],
     ['antibot', 'AntiBot', 'bg-amber-500/15 text-amber-300 border-amber-500/30'],
     ['antiluar', 'ID-Only', 'bg-violet-500/15 text-violet-300 border-violet-500/30'],
     ['detect', 'Detect', 'bg-slate-800 text-slate-300 border-slate-700'],
@@ -2468,27 +2420,26 @@ export function renderManagedGroupsTable() {
       : `<button type="button" data-jid="${escapeHtmlString(groupItem.jid)}" data-subject="${escapeHtmlString(groupItem.subject || groupItem.jid)}" onclick="openGroupVisualConfigModal(this.dataset.jid, this.dataset.subject)" class="px-2.5 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[10px] font-semibold text-slate-200 transition-colors">Kontrol</button>`;
 
     return `
-      <div class="bg-slate-900/40 backdrop-blur-md border border-slate-800 hover:border-slate-700 rounded-xl p-3 flex flex-col justify-between gap-2.5 transition-all">
+      <div class="bg-slate-900/40 border border-slate-800 hover:border-slate-700 rounded-xl p-3 flex flex-col justify-between gap-2.5 transition-all">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <p class="text-xs font-bold text-white truncate">${escapeHtmlString(groupItem.subject || groupItem.jid)}</p>
             <p class="text-[10px] font-mono-code text-slate-500 truncate mt-0.5">${escapeHtmlString(groupItem.jid)}</p>
           </div>
           <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/90 border border-slate-800 text-[10px] font-mono-code text-slate-300 shrink-0">
-            <svg class="w-3 h-3 accent-text" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             <strong>${Number(groupItem.participantsCount || 0)}</strong>
           </span>
         </div>
         ${activeChipsRowHtml}
         <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/70">
           <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold ${isActive ? 'text-emerald-300' : 'text-rose-300'}">
-            <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]' : 'bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.8)]'}"></span>
+            <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-400' : 'bg-rose-400'}"></span>
             ${isActive ? 'Akses Bot Aktif' : 'Grup Dibanned'}
           </span>
           <div class="flex items-center gap-2 shrink-0">
             ${visualConfigBtnHtml}
-            <button type="button" data-jid="${escapeHtmlString(groupItem.jid)}" onclick="updateManagedGroup(this.dataset.jid, { banned: ${!isBanned} })" title="${isActive ? 'Matikan Akses Grup (Ban)' : 'Aktifkan Kembali Akses Grup'}" class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all active:scale-95 ${isActive ? 'bg-emerald-500/20 border-emerald-500/40' : 'bg-rose-500/15 border-rose-500/40'}">
-              <span class="inline-block h-3.5 w-3.5 transform rounded-full transition-transform ${isActive ? 'translate-x-4 bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.75)]' : 'translate-x-0.5 bg-rose-400'}"></span>
+            <button type="button" data-jid="${escapeHtmlString(groupItem.jid)}" onclick="updateManagedGroup(this.dataset.jid, { banned: ${!isBanned} })" title="${isActive ? 'Matikan Akses Grup' : 'Aktifkan Kembali'}" class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all active:scale-95 ${isActive ? 'bg-emerald-500/20 border-emerald-500/40' : 'bg-rose-500/15 border-rose-500/40'}">
+              <span class="inline-block h-3.5 w-3.5 transform rounded-full transition-transform ${isActive ? 'translate-x-4 bg-emerald-400' : 'translate-x-0.5 bg-rose-400'}"></span>
             </button>
           </div>
         </div>
@@ -2574,40 +2525,6 @@ export function renderPluginsList(pluginsArray) {
 // menyalakan atau mematikan satu file plugin via socket
 export function togglePluginActiveState(fileName) {
   getSocketClient()?.emit('plugin:toggle', { fileName });
-}
-
-// mengunduh arsip backup zip platform khusus developer utama
-export async function downloadPlatformBackupZip() {
-  const isVerifiedAdminId = String(appState.currentGoogleUserId || '').trim() === EXCLUSIVE_ADMIN_GOOGLE_ID;
-  if (!appState.isCurrentUserAdmin || !isVerifiedAdminId) {
-    showCyberToast('Access denied', 'The ZIP backup feature is only available to platform developers.', 'danger');
-    return;
-  }
-
-  showCyberToast('Backup ZIP', 'Memverifikasi akses & menyiapkan arsip backup...', 'info');
-  try {
-    const response = await fetch('/api/backup/download', { method: 'GET', credentials: 'same-origin' });
-    if (!response.ok) {
-      const errorPayload = await response.json().catch(() => ({}));
-      showCyberToast('Access denied', errorPayload.errorMessage || 'Akses ditolak.', 'danger');
-      return;
-    }
-    const dispositionHeader = response.headers.get('Content-Disposition') || '';
-    const fileNameMatch = dispositionHeader.match(/filename="([^"]+)"/i);
-    const downloadFileName = fileNameMatch ? fileNameMatch[1] : `xu-core-backup-${Date.now()}.zip`;
-    const zipBlob = await response.blob();
-    const objectUrl = URL.createObjectURL(zipBlob);
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.href = objectUrl;
-    downloadAnchor.download = downloadFileName;
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
-    URL.revokeObjectURL(objectUrl);
-    showCyberToast('Backup Berhasil', `Arsip ${downloadFileName} berhasil diunduh.`, 'success');
-  } catch {
-    showCyberToast('Gagal Mengunduh', 'Terjadi gangguan jaringan saat mengambil arsip Backup ZIP.', 'danger');
-  }
 }
 
 // memperbarui nomor baris pada gutter kiri editor kode plugin
@@ -2734,10 +2651,10 @@ export function updateCodeInspectorReport(errorMessageText, hasError) {
     box.className = 'rounded-xl bg-emerald-950/15 border border-emerald-500/30 p-3.5 sm:p-4 transition-all duration-200 space-y-2.5';
     dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
     badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold font-mono-code shrink-0';
-    badge.textContent = 'Status: Safe & Ready';
+    badge.textContent = 'Status: Aman / Ready';
     viewport.className = 'rounded-lg bg-black/80 border border-emerald-500/20 p-3 overflow-x-auto';
     output.className = 'text-[11px] sm:text-xs font-mono-code text-emerald-300/90 leading-relaxed whitespace-pre-wrap break-words';
-    output.textContent = errorMessageText || 'No syntax or runtime errors have been detected.';
+    output.textContent = errorMessageText || 'Belum ada error sintaks maupun runtime yang terdeteksi.';
   }
 }
 
@@ -2754,11 +2671,10 @@ export function pushRuntimeErrorToInspector(payload) {
   updateCodeInspectorReport(appState.runtimeInspectorLogs.join('\n\n'), true);
 }
 
-// mengatur visibilitas lencana tanda seru error pada ikon tab ide
+// mengatur visibilitas lencana tanda seru error pada menu ide di drawer
 export function setDeveloperErrorBadge(isVisible) {
-  const badgeEl = getEl('floatingIdeErrorBadge');
-  if (!badgeEl) return;
-  badgeEl.classList.toggle('hidden', !isVisible);
+  const drawerBadge = getEl('drawerIdeErrorBadge');
+  if (drawerBadge) drawerBadge.classList.toggle('hidden', !isVisible);
 }
 
 // menyalin seluruh isi log error dari inspector ke clipboard perangkat
@@ -2850,7 +2766,7 @@ export function initDeveloperIdeObservers() {
   }
 }
 
-// mendaftarkan listener socket khusus fitur manajemen, gateway, saran fitur, dan plugin ide
+// mendaftarkan listener socket khusus fitur manajemen, gateway, saran fitur, backup user, dan plugin ide
 export function bindManageSocketListeners() {
   const sock = getSocketClient();
   if (!sock || window._xuManageSocketBound) return;
@@ -2878,28 +2794,28 @@ export function bindManageSocketListeners() {
 
   sock.on('config:export:result', (res) => {
     if (!res?.isSuccess || !res.data) {
-      showCyberToast('Export Gagal', 'Gagal mengekspor konfigurasi bot.', 'danger');
+      showCyberToast('Backup Gagal', 'Gagal membuat file backup database akun Anda.', 'danger');
       return;
     }
-    const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const stamp = new Date().toISOString().slice(0, 10);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `xu-core-config-${stamp}.json`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
-    showCyberToast('Export Berhasil', 'File konfigurasi JSON berhasil diunduh.', 'success');
+    showUserBackupSuccessModal(res);
   });
 
   sock.on('config:import:result', (res) => {
+    const confirmBtn = getEl('restoreBackupConfirmBtn');
+    if (confirmBtn) confirmBtn.disabled = false;
+
     if (res?.isSuccess) {
-      if (res.settings) populateSettingsForm(res.settings);
-      showCyberToast('Import Berhasil', 'Seluruh konfigurasi bot berhasil dipulihkan dari JSON.', 'success');
+      closeRestoreBackupModal();
+      if (res.settings) {
+        populateSettingsForm(res.settings, res.privateSettings || null, res.botType || '');
+      }
+      if (appState.lastKnownDatabaseSnapshot && res.setupMeta) {
+        appState.lastKnownDatabaseSnapshot.setupMeta = res.setupMeta;
+      }
+      syncHomeProfileAndInstanceUI();
+      showCyberToast('Restore Berhasil', 'Seluruh konfigurasi bot akun Anda berhasil dipulihkan dari JSON.', 'success');
     } else {
-      showCyberToast('Import Gagal', res?.errorMessage || 'File JSON tidak valid.', 'danger');
+      showCyberToast('Restore Gagal', res?.errorMessage || 'File JSON tidak valid.', 'danger');
     }
   });
 
@@ -2990,6 +2906,7 @@ export function bindManageSocketListeners() {
     appState.featureCatalogCache = Array.isArray(catalogList) ? catalogList : [];
     if (getEl('featureCatalogContainer')) renderFeatureCatalogUI();
     if (appState.activeWorkspaceTab === 'commands') renderCommandDirectoryList();
+    renderHomeCapabilitiesShowcase();
   };
   sock.on('catalog:update', handleCatalogRefresh);
   sock.on('catalog:data', handleCatalogRefresh);
@@ -3029,6 +2946,7 @@ export function bindManageSocketListeners() {
   sock.on('bot:type:updated', (payload) => {
     if (!payload?.isSuccess) return;
     syncBotTypeWorkspaceUI(payload.botType || 'xu_bot', payload.privateSettings || null);
+    syncHomeProfileAndInstanceUI();
   });
 
   sock.on('manage:data', (payload) => {
@@ -3155,7 +3073,6 @@ exposeToWindow({
   updateManagedGroup,
   renderPluginsList,
   togglePluginActiveState,
-  downloadPlatformBackupZip,
   selectPluginForEditing,
   prepareNewPluginTemplate,
   saveAndApplyPlugin,
