@@ -24,38 +24,38 @@ function easeOutQuart(progress) {
   return 1 - Math.pow(1 - progress, 4);
 }
 
-// memicu efek pendar cahaya text-shadow murni tanpa kotak pembungkus pada angka berubah
+// memicu efek pendar cahaya text-shadow murni pada angka statistik gateway saat berubah
 function triggerNumberTextGlow(elementId, targetEl) {
   if (!targetEl) return;
 
   const prevTimer = widgetState.glowTimers.get(elementId);
   if (prevTimer) clearTimeout(prevTimer);
 
-  targetEl.classList.remove('xu-gw-glow-active');
+  targetEl.classList.remove('xu-gw-glow-active', 'xu-session-num-glow');
   void targetEl.offsetWidth;
-  targetEl.classList.add('xu-gw-glow-active');
+  targetEl.classList.add('xu-gw-glow-active', 'xu-session-num-glow');
 
   const cleanupTimer = setTimeout(() => {
-    targetEl.classList.remove('xu-gw-glow-active');
+    targetEl.classList.remove('xu-gw-glow-active', 'xu-session-num-glow');
     widgetState.glowTimers.delete(elementId);
   }, 1150);
 
   widgetState.glowTimers.set(elementId, cleanupTimer);
 }
 
-// memicu efek cahaya menyala halus pada bingkai kartu utama selaras dengan lonjakan angka
+// memicu efek cahaya bingkai dan shimmer sweep pada kartu statistik gateway saat angka melonjak
 function triggerCardBorderGlow() {
   const cardEl = document.getElementById('gwStatBentoCard');
   if (!cardEl) return;
 
   if (widgetState.cardGlowTimer) clearTimeout(widgetState.cardGlowTimer);
 
-  cardEl.classList.remove('xu-gw-card-glow-active');
+  cardEl.classList.remove('xu-gw-card-glow-active', 'xu-gw-card-shimmer');
   void cardEl.offsetWidth;
-  cardEl.classList.add('xu-gw-card-glow-active');
+  cardEl.classList.add('xu-gw-card-glow-active', 'xu-gw-card-shimmer');
 
   widgetState.cardGlowTimer = setTimeout(() => {
-    cardEl.classList.remove('xu-gw-card-glow-active');
+    cardEl.classList.remove('xu-gw-card-glow-active', 'xu-gw-card-shimmer');
     widgetState.cardGlowTimer = null;
   }, 1200);
 }

@@ -632,7 +632,32 @@ function syncFromGlobalMonitorSnapshot(monitorSnapshot) {
   }
 }
 
-// menganimasikan lonjakan angka metrik sesi bot dengan count-up mulus
+// memicu efek kilau angka, border glow, dan shimmer sweep pada kartu statistik sesi bot
+export function triggerSessionMetricGlow(elementId, targetElement) {
+  if (!targetElement) return;
+  const cardEl = targetElement.closest('.xu-session-metric-card');
+  window._xuSessionGlowTimers = window._xuSessionGlowTimers || new Map();
+
+  const prevTimer = window._xuSessionGlowTimers.get(elementId);
+  if (prevTimer) clearTimeout(prevTimer);
+
+  targetElement.classList.remove('xu-session-num-glow');
+  if (cardEl) cardEl.classList.remove('xu-session-card-glow', 'xu-session-card-shimmer');
+  void targetElement.offsetWidth;
+
+  targetElement.classList.add('xu-session-num-glow');
+  if (cardEl) cardEl.classList.add('xu-session-card-glow', 'xu-session-card-shimmer');
+
+  const cleanupTimer = setTimeout(() => {
+    targetElement.classList.remove('xu-session-num-glow');
+    if (cardEl) cardEl.classList.remove('xu-session-card-glow', 'xu-session-card-shimmer');
+    window._xuSessionGlowTimers.delete(elementId);
+  }, 1150);
+
+  window._xuSessionGlowTimers.set(elementId, cleanupTimer);
+}
+
+// menganimasikan lonjakan angka metrik sesi bot dengan count-up mulus dan efek kilau menyala
 export function animateMetricCounter(elementId, newValue) {
   const targetElement = getEl(elementId);
   if (!targetElement) return;
@@ -664,6 +689,8 @@ export function animateMetricCounter(elementId, newValue) {
     return;
   }
 
+  triggerSessionMetricGlow(elementId, targetElement);
+
   const startedAt = performance.now();
   const durationMs = 620;
   const delta = nextValue - startValue;
@@ -681,6 +708,37 @@ export function animateMetricCounter(elementId, newValue) {
   };
 
   sessionCounterFrames.set(elementId, requestAnimationFrame(stepFrame));
+}
+
+// menyinkronkan rincian kartu total user, total grup, dan total chat pada grid statistik sesi bot
+export function syncSessionEntitiesMetricsUI() {
+  const ownerId = String(appState.currentGoogleUserId || '').trim();
+  const usersList = Array.isArray(appState.managedUsersCache) ? appState.managedUsersCache : [];
+  const groupsList = Array.isArray(appState.managedGroupsCache) ? appState.managedGroupsCache : [];
+  const inboxList = Array.isArray(appState.waLiveInboxCache) ? appState.waLiveInboxCache : [];
+
+  let premiumCount = 0;
+  let bannedCount = 0;
+  for (const userItem of usersList) {
+    const scoped = ownerId && userItem?.status_per_bot?.[ownerId] ? userItem.status_per_bot[ownerId] : userItem;
+    if (scoped?.premium) premiumCount += 1;
+    if (scoped?.banned) bannedCount += 1;
+  }
+
+  if (usersList.length > 0) {
+    animateMetricCounter('statUniqueUsers', usersList.length);
+  }
+  if (getEl('statUsersBreakdown')) {
+    getEl('statUsersBreakdown').textContent = `${premiumCount} Premium • ${bannedCount} Banned`;
+  }
+
+  const activeGroupsCount = groupsList.filter((grp) => !grp?.banned).length;
+  animateMetricCounter('statTotalGroups', groupsList.length);
+  if (getEl('statGroupsBreakdown')) {
+    getEl('statGroupsBreakdown').textContent = `${activeGroupsCount} Grup Aktif →`;
+  }
+
+  animateMetricCounter('statTotalChats', inboxList.length);
 }
 
 // merender papan peringkat 5 perintah paling populer
@@ -708,7 +766,7 @@ function renderTopCommandsLeaderboard(list) {
   }).join('');
 }
 
-// memperbarui seluruh statistik, saklar, gateway, profil, dan instans bot
+// memperbarui seluruh statistik sesi 6 kartu, saklar, gateway, profil, dan instans bot
 function renderDatabaseStatistics(databaseObject, globalStatsObject, trafficSeriesArg) {
   if (databaseObject) {
     appState.lastKnownDatabaseSnapshot = databaseObject;
@@ -728,9 +786,6 @@ function renderDatabaseStatistics(databaseObject, globalStatsObject, trafficSeri
     const isPublicMode = databaseObject.settings?.publicMode ?? true;
     setPillSwitchState('toggleAutoReadBtn', isAutoRead);
     setPillSwitchState('togglePublicModeBtn', isPublicMode);
-    if (getEl('botProfileModeLabel')) {
-      getEl('botProfileModeLabel').textContent = isPublicMode ? 'Public Mode' : 'Self Mode';
-    }
 
     if (databaseObject.apiKey !== undefined || databaseObject.apiKeyStats) {
       renderGatewayKeyUI(databaseObject.apiKey, databaseObject.apiKeyStats);
@@ -739,6 +794,7 @@ function renderDatabaseStatistics(databaseObject, globalStatsObject, trafficSeri
 
     populateSettingsForm(databaseObject.settings, databaseObject.privateSettings, databaseObject.botType);
     syncHomeProfileAndInstanceUI(databaseObject);
+    syncSessionEntitiesMetricsUI();
   }
 
   if (globalStatsObject) {
@@ -894,7 +950,7 @@ export async function submitVerifyPasswordOtp() {
   }
 }
 
-// memperbarui status koneksi ui, visibilitas analitik sesi bot, dan kontrol koneksi
+// memperbarui status koneksi ui, menyatukan profil bot di instans bot, dan memuat statistik sesi saat online
 export function updateConnectionUIState(statusState, profileObject, isAutoReconnect = false, disconnectReason = '') {
   const badge = getEl('connectionStatusBadge');
   if (!badge) return;
@@ -917,7 +973,6 @@ export function updateConnectionUIState(statusState, profileObject, isAutoReconn
 
     showConnectionPanelState('connected');
 
-    // tutup modal wizard secara otomatis jika koneksi berhasil tersambung
     const wizardEl = getEl('createBotWizardModal');
     if (wizardEl && !wizardEl.classList.contains('hidden')) {
       closeCreateBotWizardModal();
@@ -945,10 +1000,15 @@ export function updateConnectionUIState(statusState, profileObject, isAutoReconn
       }
     }
 
-    // tampilkan grafik trafik & statistik spesifik sesi bot hanya saat online dan resize chart
     if (sessionAnalyticsEl) {
       sessionAnalyticsEl.classList.remove('hidden');
       requestAnimationFrame(() => resizeDashboardCharts());
+    }
+
+    const nowMs = Date.now();
+    if (!window._xuLastAutoManagedFetchMs || nowMs - window._xuLastAutoManagedFetchMs > 20000) {
+      window._xuLastAutoManagedFetchMs = nowMs;
+      requestManagedEntities('all');
     }
   } else if (appState.currentConnectionStatus === 'CONNECTING') {
     badge.className = 'flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[11px] font-semibold font-mono-code shrink-0';
@@ -973,6 +1033,7 @@ export function updateConnectionUIState(statusState, profileObject, isAutoReconn
 
   updateBotUptimeDisplayNow();
   syncHomeProfileAndInstanceUI();
+  syncSessionEntitiesMetricsUI();
   syncConnectionControlsUI();
   syncGatewayAndWebhookAvailability();
 }
@@ -1151,6 +1212,7 @@ function bindDashboardSocketListeners() {
   sock.on('inbox:update', (list) => {
     appState.waLiveInboxCache = Array.isArray(list) ? list : [];
     syncDashboardChatUnreadBadge();
+    animateMetricCounter('statTotalChats', appState.waLiveInboxCache.length);
   });
 
   sock.on('dm:list:data', (roomsList) => {
@@ -1485,7 +1547,6 @@ export function initDashboardPage() {
   }, 'initDashboardPage');
 }
 
-// mengekspos fungsi dashboard ke global window (tanpa command palette dan tanpa backup zip)
 exposeToWindow({
   openLiveChatFullscreen,
   openAnnouncementCenterModal,
@@ -1522,6 +1583,9 @@ exposeToWindow({
   setTerminalFilter,
   copyTerminalLogs,
   clearTerminalLogs,
+  animateMetricCounter,
+  triggerSessionMetricGlow,
+  syncSessionEntitiesMetricsUI,
   XuCoreApp: { initPage: initDashboardPage }
 });
 

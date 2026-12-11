@@ -325,8 +325,11 @@ export function syncConnectionControlsUI() {
   }
 }
 
-// mengatur tampilan state kartu status koneksi (idle, loading, pairing, qr, connected)
+// mengatur tampilan state kartu status koneksi serta menyembunyikannya saat online agar profil tampil menyatu di instans bot
 export function showConnectionPanelState(stateName, { showTimeoutAlert = false } = {}) {
+  const isConnected = stateName === 'connected';
+  const connCard = getEl('connectionStatusPanelCard');
+  const consoleCard = getEl('botConsoleCard');
   const idleView = getEl('connIdleView');
   const loadingView = getEl('autoReconnectNotice');
   const authBox = getEl('authenticationBox');
@@ -335,12 +338,23 @@ export function showConnectionPanelState(stateName, { showTimeoutAlert = false }
   const profileCard = getEl('connectedProfileCard');
   const timeoutAlert = getEl('connTimeoutAlert');
 
+  if (connCard) {
+    connCard.classList.toggle('hidden', isConnected);
+  }
+  if (consoleCard) {
+    consoleCard.classList.toggle('lg:col-span-12', isConnected);
+    consoleCard.classList.toggle('lg:col-span-7', !isConnected);
+  }
+  if (profileCard) {
+    profileCard.classList.toggle('hidden', !isConnected);
+    profileCard.classList.toggle('flex', isConnected);
+  }
+
   idleView?.classList.toggle('hidden', stateName !== 'idle');
   loadingView?.classList.toggle('hidden', stateName !== 'loading');
   authBox?.classList.toggle('hidden', stateName !== 'pairing' && stateName !== 'qr');
   pairingPanel?.classList.toggle('hidden', stateName !== 'pairing');
   qrPanel?.classList.toggle('hidden', stateName !== 'qr');
-  profileCard?.classList.toggle('hidden', stateName !== 'connected');
 
   if (timeoutAlert) {
     timeoutAlert.classList.toggle('hidden', !(stateName === 'idle' && showTimeoutAlert));

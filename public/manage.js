@@ -2958,6 +2958,7 @@ export function bindManageSocketListeners() {
     populateGroupSelectorOptions();
     renderManagedUsersTable();
     renderManagedGroupsTable();
+    window.syncSessionEntitiesMetricsUI?.();
     stopRefreshSpinSmoothly();
   });
 

@@ -820,14 +820,14 @@
     document.head.appendChild(styleEl);
   }
 
-  // menyinkronkan posisi tombol cs ai dan indikator musik aktif di bottom nav serta drawer
+  // menyinkronkan posisi tombol cs ai dan menampilkan indikator ritme putih hanya saat lagu berputar & mini player ditutup
   function syncMusicExternalIndicators() {
     const dockWrap = document.getElementById('xuMusicFloatingMiniBar');
     const isMiniVisible = Boolean(dockWrap && !dockWrap.classList.contains('hidden') && dockWrap.style.display !== 'none');
     const hasTrack = Boolean(musicState.currentTrack);
-    const isActivelyPlaying = Boolean(hasTrack && musicState.isPlaying);
-    const isHiddenFlag = Boolean(musicState.isMiniHidden || musicState.isMiniDismissed);
-    const isPlayingWhileHidden = Boolean(hasTrack && isHiddenFlag && !isDrawerOpen);
+    const isAudioPlaying = Boolean(hasTrack && musicState.isPlaying && audioElement && !audioElement.paused);
+    const isMiniPlayerHidden = Boolean((musicState.isMiniHidden || musicState.isMiniDismissed) && !isDrawerOpen);
+    const shouldShowRhythmBadge = isAudioPlaying && isMiniPlayerHidden;
 
     let offsetPx = 0;
     if (isMiniVisible) {
@@ -837,22 +837,15 @@
 
     document.documentElement.style.setProperty('--xu-mini-player-offset', `${offsetPx}px`);
     document.documentElement.setAttribute('data-xu-music-mini', isMiniVisible ? (musicState.isMiniCollapsed ? 'compact' : 'expanded') : 'hidden');
-    document.documentElement.setAttribute('data-xu-music-playing', isActivelyPlaying ? 'true' : 'false');
+    document.documentElement.setAttribute('data-xu-music-playing', isAudioPlaying ? 'true' : 'false');
 
     document.querySelectorAll('[data-xu-music-indicator]').forEach((el) => {
-      const shouldShow = isActivelyPlaying || isPlayingWhileHidden;
-      el.classList.toggle('hidden', !shouldShow);
-      el.classList.toggle('inline-flex', shouldShow);
-      el.querySelectorAll('.xu-eq-bar, span').forEach((bar) => {
-        if (bar.classList.contains('xu-eq-b1') || bar.classList.contains('xu-eq-b2') || bar.classList.contains('xu-eq-b3')) {
-          bar.classList.toggle('xu-eq-paused', !isActivelyPlaying);
-        }
-      });
+      el.classList.toggle('hidden', !shouldShowRhythmBadge);
     });
 
     document.querySelectorAll('[data-xu-music-track-badge]').forEach((el) => {
-      if (hasTrack && (isActivelyPlaying || isPlayingWhileHidden)) {
-        el.textContent = isActivelyPlaying ? 'Memutar' : 'Dijeda';
+      if (isAudioPlaying) {
+        el.textContent = 'Memutar';
         el.classList.remove('hidden');
       } else {
         el.classList.add('hidden');
@@ -1041,7 +1034,7 @@
     syncSleepTimerVisuals();
   }
 
-  // bangun dom floating mini-player bergaya referensi & full drawer layar penuh
+  // bangun dom floating mini-player (tombol x hanya tampil saat panel diperluas) dan full drawer layar penuh
   function injectMusicDomContainers() {
     if (document.getElementById('xuMusicDrawerOverlay')) return;
     const isChatPage = window.XU_CORE_PAGE_CONTEXT?.page === 'chat' || window.location.pathname.startsWith('/chat');
@@ -1050,7 +1043,7 @@
     wrapper.id = 'xuCoreMusicRoot';
     wrapper.innerHTML = `
       <div id="xuMusicFloatingMiniBar" class="hidden xu-music-dock-wrap ${isChatPage ? 'xu-music-dock-chat' : ''}">
-        <!-- kartu mini player diperluas seperti gambar referensi -->
+        <!-- kartu kontrol pemutar musik diperluas (memuat tombol x tutup) -->
         <div id="xuMusicMiniExpanded" class="hidden xu-music-dock-card rounded-2xl p-3.5 space-y-3">
           <div class="flex items-start gap-3">
             <button type="button" onclick="window.XuCoreMusic.open('playing')" class="relative w-16 h-16 rounded-xl overflow-hidden bg-slate-900 border border-white/10 shrink-0 group">
@@ -1100,16 +1093,19 @@
           </div>
         </div>
 
-        <!-- bilah mini player ringkas menempel rapi di atas bottom nav seperti gambar referensi -->
+        <!-- bilah mini player ringkas tanpa tombol x (ketuk cover atau judul untuk memperluas panel) -->
         <div id="xuMusicMiniCompactBar" class="xu-music-dock-card rounded-2xl overflow-hidden">
           <div class="h-0.5 w-full bg-white/10">
             <div id="xuMusicMiniProgressFill" class="h-full bg-white transition-all duration-200" style="width: 0%"></div>
           </div>
           <div class="px-3 py-2 flex items-center gap-2.5">
-            <button type="button" onclick="window.XuCoreMusic.toggleMiniCollapse(false)" title="Perluas Mini Player" aria-label="Perluas Mini Player" class="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-end justify-center gap-[2.5px] pb-2 shrink-0 transition-colors">
-              <span class="xu-eq-bar xu-eq-b1 xu-mini-eq-bar xu-eq-paused" style="height: 13px;"></span>
-              <span class="xu-eq-bar xu-eq-b2 xu-mini-eq-bar xu-eq-paused" style="height: 15px;"></span>
-              <span class="xu-eq-bar xu-eq-b3 xu-mini-eq-bar xu-eq-paused" style="height: 11px;"></span>
+            <button type="button" onclick="window.XuCoreMusic.toggleMiniCollapse(false)" title="Perluas Pemutar Musik" aria-label="Perluas Pemutar Musik" class="relative w-9 h-9 rounded-xl overflow-hidden bg-slate-900 border border-white/10 shrink-0">
+              <img id="xuMusicCompactCover" src="" alt="Cover" class="w-full h-full object-cover" />
+              <span class="absolute inset-0 bg-black/40 flex items-end justify-center gap-[2px] pb-2 pointer-events-none">
+                <span class="xu-eq-bar xu-eq-b1 xu-mini-eq-bar xu-eq-paused" style="height: 11px;"></span>
+                <span class="xu-eq-bar xu-eq-b2 xu-mini-eq-bar xu-eq-paused" style="height: 13px;"></span>
+                <span class="xu-eq-bar xu-eq-b3 xu-mini-eq-bar xu-eq-paused" style="height: 9px;"></span>
+              </span>
             </button>
 
             <button type="button" onclick="window.XuCoreMusic.toggleMiniCollapse(false)" class="flex-1 min-w-0 text-left">
@@ -1128,17 +1124,14 @@
               <button type="button" onclick="window.XuCoreMusic.next()" title="Berikutnya" aria-label="Berikutnya" class="w-7 h-7 rounded-full hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center transition-colors">
                 <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
               </button>
-              <button type="button" onclick="window.XuCoreMusic.dismissMini()" title="Sembunyikan (Musik tetap berputar)" aria-label="Sembunyikan Mini Player" class="w-7 h-7 rounded-full hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors ml-0.5">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-              </button>
             </div>
           </div>
         </div>
       </div>
 
       <!-- full music player drawer layar penuh -->
-      <div id="xuMusicDrawerOverlay" onclick="if (event.target === this) window.XuCoreMusic.close()" class="fixed inset-0 z-[75] hidden items-start sm:items-center justify-center bg-[#09090b] sm:bg-black/80 sm:backdrop-blur-md sm:p-4">
-        <div onclick="if (!event.target.closest('#xuMusicSleepTimerWrap')) window.XuCoreMusic.toggleSleepTimerMenu(false)" class="w-full max-w-2xl h-[100dvh] sm:h-[88vh] rounded-none sm:rounded-3xl bg-[#0b0b0e] border-0 sm:border sm:border-slate-800/95 shadow-[0_24px_70px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden">
+      <div id="xuMusicDrawerOverlay" onclick="if (event.target === this) window.XuCoreMusic.close()" class="fixed inset-0 z-[90] hidden items-start sm:items-center justify-center bg-[#070b14] sm:p-4">
+        <div onclick="if (!event.target.closest('#xuMusicSleepTimerWrap')) window.XuCoreMusic.toggleSleepTimerMenu(false)" class="w-full max-w-2xl h-[100dvh] sm:h-[88vh] rounded-none sm:rounded-3xl bg-[#0b0f19] border-0 sm:border sm:border-slate-800/95 shadow-[0_24px_70px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden">
           <div class="shrink-0 px-4 sm:px-5 pt-[max(0.85rem,env(safe-area-inset-top))] pb-3 border-b border-slate-800/85 bg-[#09090b]/95 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2.5 min-w-0">
@@ -1928,7 +1921,7 @@
     });
   }
 
-  // menyinkronkan tampilan full drawer, docked mini player, dan indikator musik bottom nav
+  // menyinkronkan tampilan full drawer, docked mini player (termasuk cover ringkas), dan indikator bottom nav
   function syncPlayerVisualState() {
     const track = musicState.currentTrack;
     const hasAnyVisualTrack = Boolean(track || pendingTrackTarget);
@@ -1950,12 +1943,12 @@
     const fallbackCover = 'https://ui-avatars.com/api/?name=XC&background=18181b&color=fafafa&size=512';
     const resolvedCover = track?.thumbnail || fallbackCover;
 
-    ['xuMusicMiniCover', 'xuMusicFullCover'].forEach((id) => {
+    ['xuMusicMiniCover', 'xuMusicCompactCover', 'xuMusicFullCover'].forEach((id) => {
       const img = document.getElementById(id);
       if (img && img.src !== resolvedCover) img.src = resolvedCover;
     });
 
-    const isEqActive = Boolean(musicState.isPlaying && !isLoadingAudio);
+    const isEqActive = Boolean(musicState.isPlaying && !isLoadingAudio && audioElement && !audioElement.paused);
     document.querySelectorAll('.xu-mini-eq-bar').forEach((bar) => {
       bar.classList.toggle('xu-eq-paused', !isEqActive);
     });
