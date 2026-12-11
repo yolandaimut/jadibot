@@ -1328,11 +1328,125 @@ export function bindDashboardUiSocketListeners() {
   });
 }
 
-// inisialisasi pengaya ui dashboard termasuk sinkronisasi titik indikator carousel paket
+// inisialisasi pengaya ui dashboard: carousel paket, izin tekan-lama edit teks di mobile, dan tombol ikon semua textarea
 export function initDashboardUiEnhancements() {
   setupRestoreDropzoneHandlers();
   bindDashboardUiSocketListeners();
 
+  // izinkan menu edit teks bawaan saat tekan-lama di input/textarea perangkat sentuh tanpa membuka klik kanan desktop
+  if (document.body && document.body.dataset.xuEditableContextBound !== '1') {
+    document.body.dataset.xuEditableContextBound = '1';
+    document.body.addEventListener('contextmenu', (event) => {
+      const targetEl = event.target instanceof Element ? event.target : null;
+      const isEditableField = Boolean(
+        targetEl && targetEl.closest('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="file"])')
+      );
+      const isTouchGesture =
+        event.pointerType === 'touch' ||
+        (!event.pointerType &&
+          Boolean(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches));
+
+      if (isEditableField && isTouchGesture) {
+        event.stopPropagation();
+      }
+    });
+  }
+
+  // pasang tombol ikon salin, tempel, dan hapus di kanan atas setiap textarea form yang belum memilikinya
+  const skippedTextareaIds = new Set(['pluginCodeEditorTextarea', 'sugPluginCodeInput', 'xuCsAiInput']);
+  document.querySelectorAll('main textarea, [id$="Modal"] textarea').forEach((textareaEl) => {
+    if (!textareaEl || skippedTextareaIds.has(textareaEl.id) || textareaEl.dataset.xuTaToolsBound === '1') {
+      return;
+    }
+    textareaEl.dataset.xuTaToolsBound = '1';
+
+    const barEl = document.createElement('div');
+    barEl.className = 'xu-ta-action-bar';
+    barEl.innerHTML = [
+      '<button type="button" data-ta-action="copy" title="Salin Teks" aria-label="Salin Teks" class="xu-ta-action-btn">',
+      '  <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>',
+      '</button>',
+      '<button type="button" data-ta-action="paste" title="Tempel Teks" aria-label="Tempel Teks" class="xu-ta-action-btn">',
+      '  <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>',
+      '</button>',
+      '<button type="button" data-ta-action="clear" title="Hapus Teks" aria-label="Hapus Teks" class="xu-ta-action-btn">',
+      '  <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>',
+      '</button>'
+    ].join('');
+
+    barEl.addEventListener('click', async (ev) => {
+      const btn = ev.target instanceof Element ? ev.target.closest('[data-ta-action]') : null;
+      if (!btn) return;
+      const action = btn.getAttribute('data-ta-action');
+
+      if (action === 'copy') {
+        const textVal = String(textareaEl.value || '');
+        if (!textVal.trim()) {
+          showCyberToast('Teks Kosong', 'Belum ada teks yang bisa disalin.', 'danger');
+          return;
+        }
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(textVal);
+          } else {
+            textareaEl.focus();
+            textareaEl.select();
+            document.execCommand('copy');
+          }
+          showCyberToast('Disalin', 'Isi teks berhasil disalin ke clipboard.', 'info');
+        } catch {
+          showCyberToast('Gagal Menyalin', 'Izin clipboard ditolak browser.', 'danger');
+        }
+        return;
+      }
+
+      if (textareaEl.disabled || textareaEl.readOnly) return;
+
+      if (action === 'paste') {
+        try {
+          if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+            throw new Error('Clipboard tidak didukung');
+          }
+          const clipText = await navigator.clipboard.readText();
+          if (!clipText) {
+            showCyberToast('Clipboard Kosong', 'Tidak ada teks di clipboard untuk ditempel.', 'info');
+            return;
+          }
+          const currentVal = String(textareaEl.value || '');
+          const startPos = typeof textareaEl.selectionStart === 'number' ? textareaEl.selectionStart : currentVal.length;
+          const endPos = typeof textareaEl.selectionEnd === 'number' ? textareaEl.selectionEnd : currentVal.length;
+          let nextVal = currentVal.slice(0, startPos) + clipText + currentVal.slice(endPos);
+          if (textareaEl.maxLength > 0 && nextVal.length > textareaEl.maxLength) {
+            nextVal = nextVal.slice(0, textareaEl.maxLength);
+          }
+          textareaEl.value = nextVal;
+          const nextCursor = Math.min(nextVal.length, startPos + clipText.length);
+          textareaEl.focus();
+          try { textareaEl.setSelectionRange(nextCursor, nextCursor); } catch {}
+          textareaEl.dispatchEvent(new Event('input', { bubbles: true }));
+          showCyberToast('Ditempel', 'Teks dari clipboard berhasil ditempel.', 'success');
+        } catch {
+          showCyberToast('Izin Clipboard', 'Izinkan akses clipboard pada browser agar tombol tempel bekerja.', 'danger');
+        }
+        return;
+      }
+
+      if (action === 'clear') {
+        if (!textareaEl.value) {
+          showCyberToast('Sudah Kosong', 'Kolom teks sudah kosong.', 'info');
+          return;
+        }
+        textareaEl.value = '';
+        textareaEl.focus();
+        textareaEl.dispatchEvent(new Event('input', { bubbles: true }));
+        showCyberToast('Dibersihkan', 'Isi kolom teks telah dihapus.', 'info');
+      }
+    });
+
+    textareaEl.parentNode?.insertBefore(barEl, textareaEl);
+  });
+
+  // sinkronisasi titik indikator carousel paket
   const track = getEl('homePricingTrack');
   const dotsWrap = getEl('homePricingDots');
   if (!track || !dotsWrap || track.dataset.carouselBound === '1') return;
@@ -1342,7 +1456,6 @@ export function initDashboardUiEnhancements() {
   const dots = Array.from(dotsWrap.querySelectorAll('[data-pricing-dot]'));
   let rafId = null;
 
-  // memperbarui titik aktif sesuai indeks paket yang sedang dipilih
   const setActivePricingDot = (activeIndex) => {
     dots.forEach((dotEl, idx) => {
       const isSelected = idx === activeIndex;
@@ -1351,7 +1464,6 @@ export function initDashboardUiEnhancements() {
     });
   };
 
-  // mendeteksi kartu paket terdekat dengan titik tengah track saat digeser
   const syncPricingDotFromScroll = () => {
     rafId = null;
     if (!slides.length) return;
@@ -1376,7 +1488,6 @@ export function initDashboardUiEnhancements() {
     rafId = requestAnimationFrame(syncPricingDotFromScroll);
   }, { passive: true });
 
-  // menggeser carousel ke kartu paket tertentu saat titik indikator diklik
   window.scrollPricingCarouselTo = (targetIndex) => {
     const safeIdx = Math.max(0, Math.min(slides.length - 1, Number(targetIndex) || 0));
     const targetSlide = slides[safeIdx];
