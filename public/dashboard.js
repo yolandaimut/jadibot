@@ -69,7 +69,7 @@ let isVaultStatusFetching = false;
 let vaultStatusPollAttempts = 0;
 let lastVaultStatusFetchAtMs = 0;
 
-// memperbarui durasi aktif bot dan status titik indikator live pada kartu statistik sesi bot
+// memperbarui durasi aktif bot dan memicu glow kartu uptime hanya saat sesi baru terhubung
 export function updateBotUptimeDisplayNow() {
   const uptimeEl = getEl('statBotUptime');
   const liveDotEl = getEl('sessionStatLiveDot');
@@ -79,9 +79,13 @@ export function updateBotUptimeDisplayNow() {
     liveDotEl.setAttribute('data-online', isOnline ? 'true' : 'false');
   }
 
-  if (!uptimeEl) return;
+  if (!uptimeEl) {
+    wasBotSessionConnected = isOnline;
+    return;
+  }
 
   if (!isOnline) {
+    wasBotSessionConnected = false;
     uptimeEl.textContent = '00:00:00';
     return;
   }
@@ -91,6 +95,12 @@ export function updateBotUptimeDisplayNow() {
   const minutes = String(Math.floor((elapsedSeconds % 3600) / 60)).padStart(2, '0');
   const seconds = String(elapsedSeconds % 60).padStart(2, '0');
   uptimeEl.textContent = `${hours}:${minutes}:${seconds}`;
+
+  // pancarkan animasi cahaya satu kali saat status sesi baru beralih menjadi terhubung
+  if (!wasBotSessionConnected) {
+    wasBotSessionConnected = true;
+    triggerSessionMetricGlow('statBotUptime', uptimeEl);
+  }
 }
 
 // memeriksa apakah kartu panduan onboarding sudah ditutup oleh pengguna
@@ -898,39 +908,62 @@ function syncFromGlobalMonitorSnapshot(monitorSnapshot) {
 const sessionCounterValues = new Map();
 const sessionCounterFrames = new Map();
 const sessionCounterGlowTimers = new Map();
-let sessionCardBorderGlowTimer = null;
+const sessionCardGlowTimers = new Map();
+const sessionCardShimmerTimers = new Map();
+let wasBotSessionConnected = false;
 
-// memicu cahaya menyala pada angka sesi bot dan bingkai kartu statistik sesi bot
+// memicu efek border glow, surface bloom, shimmer sweep, dan text-shadow glow pada satu kartu metrik
 function triggerSessionMetricGlow(elementId, targetElement) {
   if (!targetElement) return;
+
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (prefersReducedMotion) return;
 
   const prevGlowTimer = sessionCounterGlowTimers.get(elementId);
   if (prevGlowTimer) clearTimeout(prevGlowTimer);
 
-  targetElement.classList.remove('xu-gw-glow-active');
+  targetElement.classList.remove('xu-session-num-glow');
   void targetElement.offsetWidth;
-  targetElement.classList.add('xu-gw-glow-active');
+  targetElement.classList.add('xu-session-num-glow');
 
   const nextGlowTimer = setTimeout(() => {
-    targetElement.classList.remove('xu-gw-glow-active');
+    targetElement.classList.remove('xu-session-num-glow');
     sessionCounterGlowTimers.delete(elementId);
-  }, 1150);
+  }, 1160);
   sessionCounterGlowTimers.set(elementId, nextGlowTimer);
 
-  const bentoCard = getEl('sessionStatBentoCard');
-  if (bentoCard) {
-    if (sessionCardBorderGlowTimer) clearTimeout(sessionCardBorderGlowTimer);
-    bentoCard.classList.remove('xu-gw-card-glow-active');
-    void bentoCard.offsetWidth;
-    bentoCard.classList.add('xu-gw-card-glow-active');
-    sessionCardBorderGlowTimer = setTimeout(() => {
-      bentoCard.classList.remove('xu-gw-card-glow-active');
-      sessionCardBorderGlowTimer = null;
-    }, 1200);
-  }
+  const metricCard = targetElement.closest('.xu-session-metric-card');
+  if (!metricCard) return;
+
+  const prevCardTimer = sessionCardGlowTimers.get(elementId);
+  if (prevCardTimer) clearTimeout(prevCardTimer);
+
+  const prevShimmerTimer = sessionCardShimmerTimers.get(elementId);
+  if (prevShimmerTimer) clearTimeout(prevShimmerTimer);
+
+  metricCard.classList.remove('xu-session-card-glow', 'xu-session-card-shimmer');
+  void metricCard.offsetWidth;
+  metricCard.classList.add('xu-session-card-glow', 'xu-session-card-shimmer');
+
+  // lepaskan border glow lebih awal agar css transition meredupkannya dengan mulus
+  const nextCardTimer = setTimeout(() => {
+    metricCard.classList.remove('xu-session-card-glow');
+    sessionCardGlowTimers.delete(elementId);
+  }, 560);
+  sessionCardGlowTimers.set(elementId, nextCardTimer);
+
+  // bersihkan kelas shimmer tepat setelah animasi sapuan selesai penuh
+  const nextShimmerTimer = setTimeout(() => {
+    metricCard.classList.remove('xu-session-card-shimmer');
+    sessionCardShimmerTimers.delete(elementId);
+  }, 1160);
+  sessionCardShimmerTimers.set(elementId, nextShimmerTimer);
 }
 
-// menganimasikan lonjakan angka metrik sesi bot dengan count-up mulus dan efek glow
+// menganimasikan lonjakan angka metrik sesi bot dengan count-up mulus, text glow, dan shimmer kartu
 export function animateMetricCounter(elementId, newValue) {
   const targetElement = getEl(elementId);
   if (!targetElement) return;

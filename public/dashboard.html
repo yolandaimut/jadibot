@@ -2570,6 +2570,338 @@
       cursor: not-allowed;
     }
   </style>
+  <style id="xuSessionStatsGridStyles">
+    /* tata letak grid 4 kartu statistik sesi bot dan animasi cahaya kilau */
+    .xu-session-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+
+    @media (min-width: 640px) {
+      .xu-session-grid {
+        gap: 1rem;
+      }
+    }
+
+    .saas-glass-card.xu-session-metric-card,
+    .xu-session-metric-card {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      border-radius: 18px;
+      padding: 1rem 1.05rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-color: rgba(255, 255, 255, 0.09) !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 10px 26px -18px rgba(0, 0, 0, 0.78) !important;
+      transition: border-color 460ms ease, box-shadow 460ms ease !important;
+    }
+
+    @media (min-width: 640px) {
+      .saas-glass-card.xu-session-metric-card,
+      .xu-session-metric-card {
+        padding: 1.15rem 1.25rem;
+      }
+    }
+
+    /* lapisan pendaran tepi atas dan permukaan radial halus di dalam kartu */
+    .xu-session-metric-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      border-radius: inherit;
+      background:
+        linear-gradient(
+          90deg,
+          transparent 6%,
+          rgba(255, 255, 255, 0.24) 28%,
+          rgba(255, 255, 255, 0.6) 50%,
+          rgba(255, 255, 255, 0.24) 72%,
+          transparent 94%
+        ) top center / 100% 1px no-repeat,
+        radial-gradient(
+          ellipse 88% 68% at 50% 0%,
+          rgba(255, 255, 255, 0.14) 0%,
+          rgba(255, 255, 255, 0.04) 50%,
+          transparent 78%
+        );
+      opacity: 0.24;
+    }
+
+    /* lapisan sapuan kilau shimmer diagonal yang melintas saat nilai ter-update */
+    .xu-session-metric-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      border-radius: inherit;
+      background: linear-gradient(
+        112deg,
+        transparent 18%,
+        rgba(255, 255, 255, 0.04) 38%,
+        rgba(255, 255, 255, 0.15) 50%,
+        rgba(255, 255, 255, 0.04) 62%,
+        transparent 82%
+      );
+      opacity: 0;
+      transform: translate3d(-130%, 0, 0);
+      will-change: transform, opacity;
+    }
+
+    /* pastikan seluruh konten kartu berada di atas lapisan pendaran permukaan */
+    .xu-session-metric-card > * {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* nyala bingkai kartu sesaat saat nilai bertambah */
+    .saas-glass-card.xu-session-metric-card.xu-session-card-glow,
+    .xu-session-metric-card.xu-session-card-glow {
+      border-color: rgba(255, 255, 255, 0.34) !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.44),
+        0 0 28px -8px rgba(255, 255, 255, 0.28),
+        0 12px 30px -16px rgba(0, 0, 0, 0.85) !important;
+    }
+
+    .xu-session-metric-card.xu-session-card-shimmer::before {
+      animation: xuSessionSurfacePulse 1120ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .xu-session-metric-card.xu-session-card-shimmer::after {
+      animation: xuSessionShimmerSweep 960ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* penyesuaian efek cahaya dan shimmer untuk tema terang monokrom */
+    :root[data-theme="light"] .saas-glass-card.xu-session-metric-card,
+    :root[data-theme="light"] .xu-session-metric-card {
+      border-color: rgba(9, 9, 11, 0.1) !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 8px 22px -14px rgba(9, 9, 11, 0.1) !important;
+    }
+
+    :root[data-theme="light"] .xu-session-metric-card::before {
+      background:
+        linear-gradient(
+          90deg,
+          transparent 6%,
+          rgba(9, 9, 11, 0.12) 30%,
+          rgba(9, 9, 11, 0.28) 50%,
+          rgba(9, 9, 11, 0.12) 70%,
+          transparent 94%
+        ) top center / 100% 1px no-repeat,
+        radial-gradient(
+          ellipse 88% 68% at 50% 0%,
+          rgba(9, 9, 11, 0.06) 0%,
+          transparent 76%
+        );
+      opacity: 0.22;
+    }
+
+    :root[data-theme="light"] .xu-session-metric-card::after {
+      background: linear-gradient(
+        112deg,
+        transparent 18%,
+        rgba(9, 9, 11, 0.025) 38%,
+        rgba(9, 9, 11, 0.085) 50%,
+        rgba(9, 9, 11, 0.025) 62%,
+        transparent 82%
+      );
+    }
+
+    :root[data-theme="light"] .saas-glass-card.xu-session-metric-card.xu-session-card-glow,
+    :root[data-theme="light"] .xu-session-metric-card.xu-session-card-glow {
+      border-color: rgba(9, 9, 11, 0.28) !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        0 10px 26px -12px rgba(9, 9, 11, 0.2) !important;
+    }
+
+    .xu-session-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .xu-session-card-label {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .xu-session-card-icon {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 9999px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      transition: border-color 420ms ease, color 420ms ease, box-shadow 420ms ease;
+    }
+
+    .xu-session-metric-card.xu-session-card-glow .xu-session-card-icon {
+      border-color: rgba(255, 255, 255, 0.32);
+      color: var(--ink-primary);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.16);
+    }
+
+    :root[data-theme="light"] .xu-session-metric-card.xu-session-card-glow .xu-session-card-icon {
+      border-color: rgba(9, 9, 11, 0.26);
+      color: #09090b;
+      box-shadow: 0 0 10px rgba(9, 9, 11, 0.1);
+    }
+
+    /* angka metrik tanpa background dan overflow visible agar text-shadow berpendar bebas */
+    .xu-session-card-value {
+      display: inline-block;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      overflow: visible;
+      font-size: clamp(1.5rem, 6vw, 1.95rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--ink-primary);
+      line-height: 1.15;
+      text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+      will-change: text-shadow;
+    }
+
+    .xu-session-card-uptime {
+      display: inline-block;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      overflow: visible;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: clamp(1.12rem, 4.7vw, 1.65rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--ink-primary);
+      line-height: 1.2;
+      white-space: nowrap;
+      text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+      will-change: text-shadow;
+    }
+
+    .xu-session-num-glow {
+      animation: xuSessionNumberGlow 1120ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    }
+
+    :root[data-theme="light"] .xu-session-num-glow {
+      animation: xuSessionNumberGlowLight 1020ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    }
+
+    .xu-session-card-caption {
+      margin: 0;
+      font-size: 0.7rem;
+      line-height: 1.35;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .xu-session-footer-status {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      margin-top: 0.9rem;
+      padding: 0 0.5rem;
+    }
+
+    .xu-session-footer-status .xu-gw-status-text {
+      font-size: 0.74rem;
+      text-align: center;
+    }
+
+    @keyframes xuSessionSurfacePulse {
+      0% {
+        opacity: 0.24;
+      }
+      28% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0.24;
+      }
+    }
+
+    @keyframes xuSessionShimmerSweep {
+      0% {
+        opacity: 0;
+        transform: translate3d(-130%, 0, 0);
+      }
+      20% {
+        opacity: 1;
+      }
+      80% {
+        opacity: 0.85;
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(130%, 0, 0);
+      }
+    }
+
+    @keyframes xuSessionNumberGlow {
+      0% {
+        text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+      }
+      26% {
+        text-shadow:
+          0 0 12px rgba(255, 255, 255, 0.78),
+          0 0 26px rgba(255, 255, 255, 0.42),
+          0 0 44px rgba(255, 255, 255, 0.2);
+      }
+      100% {
+        text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+      }
+    }
+
+    @keyframes xuSessionNumberGlowLight {
+      0% {
+        text-shadow: 0 0 0 rgba(9, 9, 11, 0);
+      }
+      26% {
+        text-shadow:
+          0 0 12px rgba(9, 9, 11, 0.3),
+          0 0 24px rgba(9, 9, 11, 0.14);
+      }
+      100% {
+        text-shadow: 0 0 0 rgba(9, 9, 11, 0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .xu-session-metric-card.xu-session-card-shimmer::before,
+      .xu-session-metric-card.xu-session-card-shimmer::after,
+      .xu-session-num-glow {
+        animation: none !important;
+      }
+    }
+  </style>
 </head>
 
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
@@ -2958,7 +3290,7 @@
           </div>
         </section>
 
-        <!-- kartu statistik sesi bot terpadu bergaya bento card seragam dengan statistik gateway -->
+        <!-- bagian statistik sesi bot dengan header rata tengah, 4 kartu grid, dan footer status -->
         <section id="botSessionStatsSection" class="xu-gw-section">
           <div class="xu-gw-header">
             <h2 class="xu-gw-title">Statistik Sesi Bot</h2>
@@ -2967,71 +3299,70 @@
             </p>
           </div>
 
-          <div id="sessionStatBentoCard" class="xu-gw-bento-card">
-            <!-- baris atas: total pesan masuk sesi bot dengan siluet ikon inbox tenggelam di kanan bawah -->
-            <div class="xu-gw-hero-box">
-              <svg class="xu-gw-watermark-hero" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
-                <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
-              </svg>
-
-              <div id="statMessagesReceived" class="xu-gw-counter xu-gw-hero-number">
-                0
+          <div class="xu-session-grid">
+            <!-- kartu 1: pesan masuk sesi bot -->
+            <div class="saas-glass-card xu-session-metric-card border border-slate-800/90">
+              <div class="xu-session-card-head">
+                <span class="xu-session-card-label">Pesan Masuk</span>
+                <span class="xu-session-card-icon" aria-hidden="true">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14m0 0l-5-5m5 5l5-5" />
+                  </svg>
+                </span>
               </div>
-              <p class="xu-gw-hero-label">Pesan Masuk</p>
+              <div id="statMessagesReceived" class="xu-gw-counter xu-gw-sub-number xu-session-card-value">0</div>
+              <p class="xu-session-card-caption">real-time database.json</p>
             </div>
 
-            <!-- baris tengah: 3 kolom sejajar terkirim, user aktif, dan uptime -->
-            <div class="xu-gw-grid-3">
-              <div class="xu-gw-stat-cell">
-                <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M22 2L11 13" />
-                  <path d="M22 2l-7 20-4-9-9-4 20-7z" />
-                </svg>
-
-                <div id="statMessagesSent" class="xu-gw-counter xu-gw-sub-number">
-                  0
-                </div>
-                <p class="xu-gw-sub-label">Terkirim</p>
+            <!-- kartu 2: pesan terkirim sesi bot -->
+            <div class="saas-glass-card xu-session-metric-card border border-slate-800/90">
+              <div class="xu-session-card-head">
+                <span class="xu-session-card-label">Pesan Terkirim</span>
+                <span class="xu-session-card-icon" aria-hidden="true">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19V5m0 0l-5 5m5-5l5 5" />
+                  </svg>
+                </span>
               </div>
-
-              <div class="xu-gw-stat-cell">
-                <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                </svg>
-
-                <div id="statUniqueUsers" class="xu-gw-counter xu-gw-sub-number">
-                  0
-                </div>
-                <p class="xu-gw-sub-label">User Aktif</p>
-              </div>
-
-              <div class="xu-gw-stat-cell">
-                <svg class="xu-gw-watermark-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="13" r="8" />
-                  <path d="M12 9v4l2.5 2.5" />
-                  <path d="M10 2h4" />
-                  <path d="M12 2v3" />
-                </svg>
-
-                <div id="statBotUptime" class="xu-gw-counter xu-gw-sub-number xu-gw-uptime-value">
-                  00:00:00
-                </div>
-                <p class="xu-gw-sub-label">Uptime</p>
-                <p id="statSessionSizeSub" class="xu-gw-sub-meta">sesi: -</p>
-              </div>
+              <div id="statMessagesSent" class="xu-gw-counter xu-gw-sub-number xu-session-card-value">0</div>
+              <p class="xu-session-card-caption">respon otomatis, AI &amp; API</p>
             </div>
 
-            <!-- baris bawah: keterangan status sesi langsung di atas latar kartu utama -->
-            <div class="xu-gw-footer-row">
-              <span id="sessionStatLiveDot" data-online="false" class="xu-gw-live-dot" aria-hidden="true"></span>
-              <p class="xu-gw-status-text">
-                Data sesi diperbarui secara otomatis saat bot terhubung.
-              </p>
+            <!-- kartu 3: user aktif sesi bot -->
+            <div class="saas-glass-card xu-session-metric-card border border-slate-800/90">
+              <div class="xu-session-card-head">
+                <span class="xu-session-card-label">User Aktif</span>
+                <span class="xu-session-card-icon" aria-hidden="true">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                </span>
+              </div>
+              <div id="statUniqueUsers" class="xu-gw-counter xu-gw-sub-number xu-session-card-value">0</div>
+              <p class="xu-session-card-caption">nomor unik terdata</p>
             </div>
+
+            <!-- kartu 4: bot uptime dan ukuran sesi -->
+            <div class="saas-glass-card xu-session-metric-card border border-slate-800/90">
+              <div class="xu-session-card-head">
+                <span class="xu-session-card-label">Bot Uptime</span>
+                <span class="xu-session-card-icon" aria-hidden="true">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </span>
+              </div>
+              <div id="statBotUptime" class="xu-gw-counter xu-session-card-uptime">00:00:00</div>
+              <p id="statSessionSizeSub" class="xu-session-card-caption font-mono-code">sesi: -</p>
+            </div>
+          </div>
+
+          <!-- keterangan status pembaruan sesi di bawah grid 4 kartu -->
+          <div class="xu-session-footer-status">
+            <span id="sessionStatLiveDot" data-online="false" class="xu-gw-live-dot" aria-hidden="true"></span>
+            <p class="xu-gw-status-text">
+              Data sesi diperbarui secara otomatis saat bot terhubung.
+            </p>
           </div>
         </section>
       </div>
