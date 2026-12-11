@@ -1595,6 +1595,435 @@
       letter-spacing: 0.015em;
     }
   </style>
+  <style id="xuCsAiFullscreenStyles">
+    /* kunci warna kanvas root dan backdrop fullscreen menjadi gelap agar tidak ada celah putih di atas keyboard */
+    html.xu-csai-open,
+    html.xu-csai-open body {
+      background-color: #09090b !important;
+    }
+
+    html.xu-csai-open::backdrop,
+    html.xu-csai-open :fullscreen::backdrop {
+      background-color: #09090b !important;
+    }
+
+    /* perpanjang lapis gelap ke bawah viewport untuk menutup celah transisi keyboard di mode fullscreen */
+    body.xu-csai-open::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: -160px;
+      left: 0;
+      z-index: 47;
+      background: #09090b;
+      pointer-events: auto;
+    }
+
+    /* dialog cs ai menempel penuh native ke seluruh tepi viewport mengikuti tinggi keyboard */
+    .xu-csai-chat {
+      position: fixed !important;
+      top: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      left: 0 !important;
+      z-index: 48 !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: auto !important;
+      max-height: none !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      background-color: #09090b !important;
+    }
+
+    .xu-csai-chat[hidden] {
+      display: none !important;
+    }
+
+    .xu-csai-chat:not([hidden]) {
+      display: flex !important;
+      flex-direction: column !important;
+    }
+
+    /* mode penyesuaian visualViewport untuk ios safari dan kompensasi celah keyboard fullscreen android */
+    .xu-csai-chat.xu-csai-vv-mode {
+      top: var(--csai-vp-top, 0px) !important;
+      bottom: auto !important;
+      height: var(--csai-vp-height, 100%) !important;
+      max-height: var(--csai-vp-height, 100%) !important;
+    }
+
+    /* pastikan area daftar pesan mengisi sisa ruang tengah secara fleksibel */
+    .xu-csai-msgs {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+    }
+
+    /* perkecil ukuran header cs ai agar proporsional seperti header utama dashboard */
+    .xu-csai-chat > header {
+      min-height: 52px;
+      padding-top: max(8px, env(safe-area-inset-top));
+      padding-right: max(12px, env(safe-area-inset-right));
+      padding-bottom: 8px;
+      padding-left: max(14px, env(safe-area-inset-left));
+      flex-shrink: 0;
+    }
+
+    .xu-csai-chat > header b {
+      font-size: 14.5px;
+      line-height: 1.2;
+      gap: 8px;
+    }
+
+    .xu-csai-chat > header b .xu-csai-ico {
+      width: 20px;
+      height: 20px;
+    }
+
+    .xu-csai-close {
+      width: 34px;
+      height: 34px;
+    }
+
+    .xu-csai-close .xu-csai-ico {
+      width: 16px;
+      height: 16px;
+    }
+
+    /* rapatkan area input dan footer tombol bawah */
+    .xu-csai-comp {
+      padding: 8px 12px;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .xu-csai-comp textarea {
+      min-height: 42px;
+      padding: 9px 13px;
+    }
+
+    .xu-csai-send {
+      width: 42px;
+      height: 42px;
+    }
+
+    .xu-csai-chat > footer {
+      padding: 6px 12px max(10px, env(safe-area-inset-bottom));
+      gap: 6px;
+      flex-shrink: 0;
+      background-color: #09090b;
+    }
+
+    /* rapatkan posisi 2 tombol aksi tepat di atas keyboard saat keyboard mobile muncul */
+    .xu-csai-chat.xu-csai-kbd-open .xu-csai-comp {
+      padding: 6px 12px;
+    }
+
+    .xu-csai-chat.xu-csai-kbd-open > footer {
+      padding: 5px 12px 6px;
+      gap: 5px;
+    }
+
+    .xu-csai-chat.xu-csai-kbd-open > footer small {
+      font-size: 10.5px;
+      line-height: 1.25;
+    }
+
+    .xu-csai-chat.xu-csai-kbd-open .xu-csai-foot-btn {
+      min-height: 32px;
+      padding: 6px 12px;
+      font-size: 11.5px;
+    }
+
+    /* batasi lebar kolom baca di layar desktop agar tetap proporsional saat layar penuh */
+    @media (min-width: 768px) {
+      .xu-csai-chat > header,
+      .xu-csai-msgs,
+      .xu-csai-chips,
+      .xu-csai-comp,
+      .xu-csai-chat > footer {
+        padding-left: max(20px, calc((100% - 760px) / 2));
+        padding-right: max(20px, calc((100% - 760px) / 2));
+      }
+    }
+
+    /* ubah wadah indikator mengetik menjadi transparan bersih tanpa kotak gelembung */
+    .xu-csai-m.xu-csai-m-typing {
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      padding: 6px 2px !important;
+      max-width: 100% !important;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* baris utama ikon 3 titik dan teks status proses ai */
+    .xu-csai-loader-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 22px;
+    }
+
+    /* panggung berukuran 20x20 tempat 3 titik berayun dan membentuk segitiga */
+    .xu-csai-dot-stage {
+      position: relative;
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    /* lapisan rotasi diam saat fase gelombang lalu berputar penuh saat fase segitiga */
+    .xu-csai-orbit {
+      position: absolute;
+      inset: 0;
+      will-change: transform;
+      animation: xuCsAiOrbit 6.6s linear infinite;
+    }
+
+    /* gaya dasar masing-masing titik putih monokrom */
+    .xu-csai-gdot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 3.6px;
+      height: 3.6px;
+      margin: -1.8px 0 0 -1.8px;
+      border-radius: 9999px;
+      background-color: #f4f4f5;
+      will-change: transform;
+    }
+
+    .xu-csai-gdot-1 {
+      animation: xuCsAiDot1 6.6s linear infinite;
+    }
+
+    .xu-csai-gdot-2 {
+      animation: xuCsAiDot2 6.6s linear infinite;
+    }
+
+    .xu-csai-gdot-3 {
+      animation: xuCsAiDot3 6.6s linear infinite;
+    }
+
+    /* teks status dinamis di samping 3 titik dengan efek sapuan muncul kiri ke kanan */
+    .xu-csai-status-text {
+      font-size: 13.5px;
+      line-height: 1.35;
+      color: #e4e4e7;
+      font-weight: 450;
+      letter-spacing: 0.01em;
+      -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 42%, transparent 58%, transparent 100%);
+      mask-image: linear-gradient(90deg, #000 0%, #000 42%, transparent 58%, transparent 100%);
+      -webkit-mask-size: 260% 100%;
+      mask-size: 260% 100%;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+      animation: xuCsAiTextSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes xuCsAiTextSweep {
+      0% {
+        -webkit-mask-position: 100% 0;
+        mask-position: 100% 0;
+        opacity: 0.25;
+      }
+      100% {
+        -webkit-mask-position: 0% 0;
+        mask-position: 0% 0;
+        opacity: 1;
+      }
+    }
+
+    /* rotasi orbit hanya aktif saat 3 titik memasuki fase segitiga */
+    @keyframes xuCsAiOrbit {
+      0%, 55% {
+        transform: rotate(0deg);
+        animation-timing-function: cubic-bezier(0.3, 0, 0.7, 1);
+      }
+      95%, 100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* titik 1: gelombang sinus vertikal kiri lalu berpindah ke sudut kiri-bawah segitiga */
+    @keyframes xuCsAiDot1 {
+      0% {
+        transform: translate(-5.5px, 0px) scale(1);
+        animation-timing-function: cubic-bezier(0.33, 0.66, 0.66, 1);
+      }
+      4.5% {
+        transform: translate(-5.5px, 3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      13.5% {
+        transform: translate(-5.5px, -3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      22.5% {
+        transform: translate(-5.5px, 3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      31.5% {
+        transform: translate(-5.5px, -3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      40.5% {
+        transform: translate(-5.5px, 3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      49.5% {
+        transform: translate(-5.5px, -3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.34);
+      }
+      54% {
+        transform: translate(-5.5px, 0px) scale(1);
+        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      59% {
+        transform: translate(-4.16px, 2.4px) scale(1);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      66% {
+        transform: translate(-1.38px, 0.8px) scale(1.06);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      73%, 78% {
+        transform: translate(-4.16px, 2.4px) scale(1);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      85% {
+        transform: translate(-1.38px, 0.8px) scale(1.06);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      92% {
+        transform: translate(-4.16px, 2.4px) scale(1);
+        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      100% {
+        transform: translate(-5.5px, 0px) scale(1);
+      }
+    }
+
+    /* titik 2: gelombang sinus vertikal tengah beda fase 90 derajat lalu naik ke puncak segitiga */
+    @keyframes xuCsAiDot2 {
+      0% {
+        transform: translate(0px, -3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      9% {
+        transform: translate(0px, 3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      18% {
+        transform: translate(0px, -3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      27% {
+        transform: translate(0px, 3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      36% {
+        transform: translate(0px, -3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      45% {
+        transform: translate(0px, 3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      54% {
+        transform: translate(0px, -3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      59% {
+        transform: translate(0px, -4.8px) scale(1);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      66% {
+        transform: translate(0px, -1.6px) scale(1.06);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      73%, 78% {
+        transform: translate(0px, -4.8px) scale(1);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      85% {
+        transform: translate(0px, -1.6px) scale(1.06);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      92% {
+        transform: translate(0px, -4.8px) scale(1);
+        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      100% {
+        transform: translate(0px, -3.2px) scale(1);
+      }
+    }
+
+    /* titik 3: gelombang sinus vertikal kanan berlawanan titik 1 lalu berpindah ke sudut kanan-bawah segitiga */
+    @keyframes xuCsAiDot3 {
+      0% {
+        transform: translate(5.5px, 0px) scale(1);
+        animation-timing-function: cubic-bezier(0.33, 0.66, 0.66, 1);
+      }
+      4.5% {
+        transform: translate(5.5px, -3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      13.5% {
+        transform: translate(5.5px, 3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      22.5% {
+        transform: translate(5.5px, -3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      31.5% {
+        transform: translate(5.5px, 3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      40.5% {
+        transform: translate(5.5px, -3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      49.5% {
+        transform: translate(5.5px, 3.2px) scale(1);
+        animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.34);
+      }
+      54% {
+        transform: translate(5.5px, 0px) scale(1);
+        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      59% {
+        transform: translate(4.16px, 2.4px) scale(1);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      66% {
+        transform: translate(1.38px, 0.8px) scale(1.06);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      73%, 78% {
+        transform: translate(4.16px, 2.4px) scale(1);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      85% {
+        transform: translate(1.38px, 0.8px) scale(1.06);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      92% {
+        transform: translate(4.16px, 2.4px) scale(1);
+        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      100% {
+        transform: translate(5.5px, 0px) scale(1);
+      }
+    }
+  </style>
 </head>
 
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
@@ -5092,266 +5521,7 @@
   <script type="module" src="/dashboard.js"></script>
   <script src="/music-player.js" defer></script>
 
-  <!-- kontrol tema monokrom, sinkronisasi warna grafik, dan visibilitas footer khusus tab home -->
-  <script>
-    (function initDashboardMonochromeAndLayout() {
-      'use strict';
-
-      const DASHBOARD_CHART_IDS = ['trafficVelocityChart', 'cpuHeartbeatChart', 'trafficHistoryChart'];
-      let isThemeTransitionRunning = false;
-      let transitionUnlockTimer = null;
-      let isChartPluginRegistered = false;
-
-      function getCurrentMonochromeTheme() {
-        return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-      }
-
-      function updateThemeModeLabels(themeName) {
-        const labelText = themeName === 'light' ? 'Terang' : 'Gelap';
-        ['drawerThemeModeLabel', 'dropdownThemeModeLabel'].forEach((id) => {
-          const el = document.getElementById(id);
-          if (el) el.textContent = labelText;
-        });
-      }
-
-      function applyThemeToChartInstance(chartInstance, themeName) {
-        if (!chartInstance || !chartInstance.canvas) return;
-        const canvasId = chartInstance.canvas.id || '';
-        if (!DASHBOARD_CHART_IDS.includes(canvasId)) return;
-
-        const isLight = themeName === 'light';
-        const tickColor = isLight ? '#52525b' : '#a1a1aa';
-        const gridColor = isLight ? 'rgba(9, 9, 11, 0.08)' : 'rgba(255, 255, 255, 0.07)';
-        const legendColor = isLight ? '#09090b' : '#e4e4e7';
-
-        const scales = chartInstance.options && chartInstance.options.scales;
-        if (scales && typeof scales === 'object') {
-          Object.keys(scales).forEach((scaleKey) => {
-            const scaleObj = scales[scaleKey];
-            if (!scaleObj || typeof scaleObj !== 'object') return;
-            if (scaleObj.ticks && typeof scaleObj.ticks === 'object') scaleObj.ticks.color = tickColor;
-            if (scaleObj.grid && typeof scaleObj.grid === 'object') scaleObj.grid.color = gridColor;
-            if (scaleObj.border && typeof scaleObj.border === 'object') scaleObj.border.color = gridColor;
-          });
-        }
-
-        const plugins = chartInstance.options && chartInstance.options.plugins;
-        if (plugins && typeof plugins === 'object') {
-          if (plugins.legend && plugins.legend.labels) plugins.legend.labels.color = legendColor;
-          if (plugins.tooltip) {
-            plugins.tooltip.backgroundColor = isLight ? 'rgba(255, 255, 255, 0.98)' : 'rgba(17, 17, 20, 0.96)';
-            plugins.tooltip.titleColor = isLight ? '#09090b' : '#fafafa';
-            plugins.tooltip.bodyColor = isLight ? '#52525b' : '#d4d4d8';
-            plugins.tooltip.borderColor = isLight ? 'rgba(9, 9, 11, 0.14)' : 'rgba(255, 255, 255, 0.14)';
-            plugins.tooltip.borderWidth = 1;
-          }
-        }
-
-        const datasets = Array.isArray(chartInstance.data && chartInstance.data.datasets)
-          ? chartInstance.data.datasets
-          : [];
-
-        if (canvasId === 'trafficVelocityChart') {
-          const strokeColor = isLight ? '#059669' : '#34d399';
-          const fillColor = isLight ? 'rgba(5, 150, 105, 0.14)' : 'rgba(52, 211, 153, 0.16)';
-          datasets.forEach((ds) => {
-            ds.borderColor = strokeColor;
-            ds.backgroundColor = fillColor;
-            ds.pointBackgroundColor = strokeColor;
-            ds.pointBorderColor = isLight ? '#ffffff' : '#09090b';
-          });
-        } else if (canvasId === 'cpuHeartbeatChart') {
-          const lineColor = isLight ? '#09090b' : '#fafafa';
-          const fillColor = isLight ? 'rgba(9, 9, 11, 0.08)' : 'rgba(250, 250, 250, 0.1)';
-          datasets.forEach((ds) => {
-            ds.borderColor = lineColor;
-            ds.backgroundColor = fillColor;
-            ds.pointBackgroundColor = lineColor;
-            ds.pointBorderColor = isLight ? '#ffffff' : '#09090b';
-          });
-        } else if (canvasId === 'trafficHistoryChart') {
-          if (datasets[0]) {
-            datasets[0].backgroundColor = isLight ? '#10b981' : '#34d399';
-            datasets[0].borderColor = isLight ? '#059669' : '#10b981';
-          }
-          if (datasets[1]) {
-            datasets[1].backgroundColor = isLight ? '#ef4444' : '#f43f5e';
-            datasets[1].borderColor = isLight ? '#dc2626' : '#e11d48';
-          }
-        }
-      }
-
-      function ensureChartThemePluginRegistered() {
-        if (isChartPluginRegistered || typeof window.Chart === 'undefined' || typeof window.Chart.register !== 'function') {
-          return;
-        }
-        isChartPluginRegistered = true;
-        window.Chart.register({
-          id: 'xuCoreMonochromeThemePlugin',
-          beforeUpdate(chart) {
-            try {
-              applyThemeToChartInstance(chart, getCurrentMonochromeTheme());
-            } catch {}
-          }
-        });
-      }
-
-      function syncDashboardChartsTheme(themeName, shouldResize) {
-        if (typeof window.Chart === 'undefined') return;
-        ensureChartThemePluginRegistered();
-        const isLight = themeName === 'light';
-        window.Chart.defaults.color = isLight ? '#52525b' : '#a1a1aa';
-        window.Chart.defaults.borderColor = isLight ? 'rgba(9, 9, 11, 0.08)' : 'rgba(255, 255, 255, 0.07)';
-
-        DASHBOARD_CHART_IDS.forEach((canvasId) => {
-          try {
-            const canvasEl = document.getElementById(canvasId);
-            if (!canvasEl || typeof window.Chart.getChart !== 'function') return;
-            const chartInstance = window.Chart.getChart(canvasEl);
-            if (!chartInstance) return;
-            applyThemeToChartInstance(chartInstance, themeName);
-            if (canvasEl.offsetParent === null || canvasEl.clientWidth <= 0) return;
-            if (shouldResize) chartInstance.resize();
-            chartInstance.update('none');
-          } catch {}
-        });
-      }
-
-      function releaseThemeTransitionLock() {
-        isThemeTransitionRunning = false;
-        if (transitionUnlockTimer) {
-          clearTimeout(transitionUnlockTimer);
-          transitionUnlockTimer = null;
-        }
-      }
-
-      function applyMonochromeTheme(requestedTheme) {
-        const resolvedTheme = requestedTheme === 'light' ? 'light' : 'dark';
-        const rootEl = document.documentElement;
-        rootEl.setAttribute('data-theme', resolvedTheme);
-        rootEl.classList.toggle('dark', resolvedTheme === 'dark');
-        try { localStorage.setItem('xucore_theme_pref', resolvedTheme); } catch {}
-        updateThemeModeLabels(resolvedTheme);
-        if (window.XuCoreSplash && typeof window.XuCoreSplash.syncTheme === 'function') {
-          window.XuCoreSplash.syncTheme();
-        }
-        try { syncDashboardChartsTheme(resolvedTheme, false); } catch {}
-      }
-
-      function syncBottomNavActiveState() {
-        ['navTabDashboard', 'navTabManage', 'navTabCommands', 'navTabGateway'].forEach((id) => {
-          const btnEl = document.getElementById(id);
-          if (!btnEl) return;
-          btnEl.setAttribute('data-active', btnEl.classList.contains('accent-bg') ? 'true' : 'false');
-        });
-      }
-
-      function syncHomeFooterVisibility() {
-        const footerEl = document.getElementById('dashboardHomeFooter');
-        const dashViewEl = document.getElementById('workspaceDashboardView');
-        const mainEl = document.querySelector('main');
-        if (!footerEl || !dashViewEl) return;
-
-        const isHomeActive = !dashViewEl.classList.contains('hidden');
-        footerEl.classList.toggle('hidden', !isHomeActive);
-        if (mainEl) mainEl.classList.toggle('xu-main-no-footer', !isHomeActive);
-      }
-
-      window.toggleMonochromeTheme = function toggleMonochromeTheme(ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        if (isThemeTransitionRunning) return;
-
-        const nextTheme = getCurrentMonochromeTheme() === 'dark' ? 'light' : 'dark';
-        const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-        if (typeof document.startViewTransition !== 'function' || prefersReducedMotion) {
-          applyMonochromeTheme(nextTheme);
-          return;
-        }
-
-        isThemeTransitionRunning = true;
-        let hasApplied = false;
-        const applyOnce = () => {
-          if (hasApplied) return;
-          hasApplied = true;
-          applyMonochromeTheme(nextTheme);
-        };
-
-        transitionUnlockTimer = setTimeout(() => {
-          applyOnce();
-          releaseThemeTransitionLock();
-        }, 700);
-
-        const cx = window.innerWidth / 2;
-        const cy = window.innerHeight / 2;
-        const endRadius = Math.hypot(cx, cy) + 2;
-
-        try {
-          const transition = document.startViewTransition(() => applyOnce());
-          transition.ready
-            .then(() => {
-              document.documentElement.animate(
-                { clipPath: [`circle(0px at ${cx}px ${cy}px)`, `circle(${endRadius}px at ${cx}px ${cy}px)`] },
-                { duration: 480, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' }
-              );
-            })
-            .catch(() => applyOnce());
-
-          transition.finished
-            .catch(() => {})
-            .finally(() => {
-              applyOnce();
-              releaseThemeTransitionLock();
-              syncDashboardChartsTheme(nextTheme, false);
-            });
-        } catch {
-          applyOnce();
-          releaseThemeTransitionLock();
-        }
-      };
-
-      window.applyAccentTheme = function applyAccentTheme(requested) {
-        applyMonochromeTheme(requested === 'light' || requested === 'dark' ? requested : getCurrentMonochromeTheme());
-      };
-
-      function bootObservers() {
-        ensureChartThemePluginRegistered();
-        applyMonochromeTheme(getCurrentMonochromeTheme());
-        syncBottomNavActiveState();
-        syncHomeFooterVisibility();
-
-        if (typeof MutationObserver !== 'undefined') {
-          const dashViewEl = document.getElementById('workspaceDashboardView');
-          if (dashViewEl) {
-            new MutationObserver(syncHomeFooterVisibility).observe(dashViewEl, { attributes: true, attributeFilter: ['class'] });
-          }
-
-          const liveAppEl = document.getElementById('liveApplicationContainer');
-          if (liveAppEl) {
-            new MutationObserver(() => {
-              if (!liveAppEl.classList.contains('hidden')) {
-                const activeTheme = getCurrentMonochromeTheme();
-                syncHomeFooterVisibility();
-                setTimeout(() => syncDashboardChartsTheme(activeTheme, true), 150);
-              }
-            }).observe(liveAppEl, { attributes: true, attributeFilter: ['class'] });
-          }
-
-          const bottomNavEl = document.getElementById('bottomWorkspaceNav');
-          if (bottomNavEl) {
-            new MutationObserver(syncBottomNavActiveState).observe(bottomNavEl, { subtree: true, attributes: true, attributeFilter: ['class'] });
-          }
-        }
-      }
-
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', bootObservers);
-      } else {
-        bootObservers();
-      }
-    })();
-  </script>
-
+  <!-- kontrol tema monokrom, saklar drawer, sinkronisasi warna grafik, dan visibilitas footer -->
   <script>
     (function initDashboardMonochromeAndLayout() {
       'use strict';

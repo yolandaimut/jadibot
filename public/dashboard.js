@@ -1099,6 +1099,50 @@ export function confirmSessionLogout() {
   showTopToast('Menghapus sesi bot Anda...');
 }
 
+// membentuk elemen satu baris log konsol berwarna sesuai level log
+function buildTerminalLineElement(logEntry) {
+  if (!logEntry?.message) return null;
+  const level = String(logEntry.level || 'info').toLowerCase();
+  const timestamp = String(logEntry.timestamp || formatWibTimeOnly(Date.now()));
+  const colorMap = {
+    success: 'text-emerald-400',
+    msg: 'text-cyan-400',
+    warn: 'text-amber-300',
+    error: 'text-rose-400',
+    info: 'text-slate-300'
+  };
+
+  const lineEl = document.createElement('div');
+  lineEl.className = 'whitespace-pre-wrap break-words';
+  lineEl.innerHTML = `<span class="text-slate-500">[${escapeHtmlString(timestamp)}]</span> <span class="${colorMap[level] || colorMap.info}">${escapeHtmlString(logEntry.message)}</span>`;
+  return lineEl;
+}
+
+// mengganti filter level log aktif pada konsol dan merender ulang daftar log
+export function setTerminalFilter(levelKey) {
+  const normalized = String(levelKey || 'all').toLowerCase();
+  appState.activeLogFilter = normalized;
+
+  const inactiveColorMap = {
+    all: 'text-slate-400 hover:text-white',
+    info: 'text-slate-400 hover:text-white',
+    success: 'text-emerald-400/80 hover:text-emerald-300',
+    msg: 'text-cyan-400/80 hover:text-cyan-300',
+    warn: 'text-amber-300/80 hover:text-amber-200',
+    error: 'text-rose-400/80 hover:text-rose-300'
+  };
+
+  document.querySelectorAll('.log-filter-btn').forEach((btn) => {
+    const btnKey = String(btn.getAttribute('data-log-filter') || 'all').toLowerCase();
+    const isSelected = btnKey === normalized;
+    btn.className = isSelected
+      ? 'log-filter-btn px-2.5 py-0.5 rounded-md accent-bg font-bold'
+      : `log-filter-btn px-2.5 py-0.5 rounded-md bg-slate-950 border border-slate-800 ${inactiveColorMap[btnKey] || inactiveColorMap.info}`;
+  });
+
+  renderFilteredTerminalLogs();
+}
+
 // memantau posisi scroll konsol terminal untuk menjeda dan melanjutkan auto-scroll otomatis
 function setupTerminalScrollWatcher() {
   const terminalBox = getEl('terminalLogOutput');
