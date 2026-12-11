@@ -2127,15 +2127,23 @@
       padding-bottom: 0.65rem !important;
     }
 
-    /* tombol melayang cs ai lebih ramping dan naik ke area kosong kanan di samping menu footer */
+    /* tombol cs ai ramping: pas tepat di atas garis footer dan otomatis menyesuaikan tinggi music controller */
     #xuCsAiFab.xu-csai-fab {
       right: 12px;
-      bottom: calc(9.8rem + env(safe-area-inset-bottom));
+      bottom: max(
+        7.95rem + env(safe-area-inset-bottom),
+        4.15rem + var(--xu-mini-player-offset, 0px) + env(safe-area-inset-bottom)
+      );
       min-height: 34px;
       padding: 0 11px;
       gap: 5px;
       border-radius: 9999px;
       font-size: 11px;
+      transform: none !important;
+      transition: bottom 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, transform 0.15s ease !important;
+    }
+    #xuCsAiFab.xu-csai-fab:active {
+      transform: scale(0.95) !important;
     }
     #xuCsAiFab.xu-csai-fab .xu-csai-ico {
       width: 16px;
