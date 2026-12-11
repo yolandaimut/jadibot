@@ -2,7 +2,6 @@
 import { jidNormalizedUser } from '@whiskeysockets/baileys';
 import func from './functions.js';
 import utils from './utils.js';
-import mapping from './mapping.js';
 import store from './store.js';
 import lid from './lid.js';
 import models from './models.js';
