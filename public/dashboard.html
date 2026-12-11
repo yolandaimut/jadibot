@@ -2050,7 +2050,7 @@
       margin-top: 0 !important;
     }
 
-    /* tata letak ramping kartu profil: id terpotong ellipsis di kiri email dalam 1 baris */
+    /* tata letak ramping kartu profil: email tampil utuh dan hanya id yang menyusut dengan ellipsis */
     #homeUserProfileCard {
       padding: 1.15rem 1rem !important;
     }
@@ -2065,36 +2065,36 @@
       align-items: center;
       gap: 0.45rem;
       width: 100%;
-      max-width: 24rem;
+      max-width: 28rem;
     }
     .xu-profile-id-email-row {
       display: flex;
       flex-wrap: nowrap;
       align-items: center;
       justify-content: center;
-      gap: 0.4rem;
+      gap: 0.35rem;
       width: 100%;
       min-width: 0;
     }
     #homeProfileIdBtn {
       display: inline-flex;
       align-items: center;
-      gap: 0.3rem;
+      gap: 0.25rem;
       flex: 0 1 auto;
-      max-width: 39%;
-      min-width: 0;
-      padding: 0.3rem 0.55rem;
-      font-size: 10.5px;
+      min-width: 74px;
+      max-width: 116px;
+      padding: 0.28rem 0.5rem;
+      font-size: 10px;
     }
     #homeProfileEmail {
       display: inline-flex;
       align-items: center;
-      gap: 0.35rem;
-      flex: 0 1 auto;
-      max-width: 61%;
+      gap: 0.3rem;
+      flex: 0 0 auto;
+      max-width: calc(100% - 82px);
       min-width: 0;
-      padding: 0.3rem 0.6rem;
-      font-size: 10.5px;
+      padding: 0.28rem 0.55rem;
+      font-size: 10px;
     }
     .xu-profile-ellipsis {
       display: block;
