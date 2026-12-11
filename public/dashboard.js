@@ -1143,16 +1143,25 @@ export function setTerminalFilter(levelKey) {
   renderFilteredTerminalLogs();
 }
 
-// memantau posisi scroll konsol terminal untuk menjeda dan melanjutkan auto-scroll otomatis
+// memantau posisi scroll dan sentuhan pada konsol agar scroll halaman luar tidak terganggu
 function setupTerminalScrollWatcher() {
   const terminalBox = getEl('terminalLogOutput');
   const resumeBtn = getEl('resumeAutoScrollBtn');
   if (!terminalBox || !resumeBtn || terminalBox.dataset.scrollBound === '1') return;
   terminalBox.dataset.scrollBound = '1';
 
+  const setTouchActive = (isActive) => {
+    window._xuTerminalTouching = isActive;
+  };
+
+  terminalBox.addEventListener('touchstart', () => setTouchActive(true), { passive: true });
+  terminalBox.addEventListener('touchend', () => setTouchActive(false), { passive: true });
+  terminalBox.addEventListener('touchcancel', () => setTouchActive(false), { passive: true });
+
   terminalBox.addEventListener('scroll', () => {
+    const hasOverflow = terminalBox.scrollHeight > terminalBox.clientHeight + 6;
     const distanceFromBottom = terminalBox.scrollHeight - terminalBox.scrollTop - terminalBox.clientHeight;
-    const isAtBottom = distanceFromBottom <= 20;
+    const isAtBottom = !hasOverflow || distanceFromBottom <= 20;
     appState.isTerminalAutoScrollEnabled = isAtBottom;
     resumeBtn.classList.toggle('hidden', isAtBottom);
   }, { passive: true });
@@ -1168,14 +1177,19 @@ export function resumeTerminalAutoScroll() {
   }
 }
 
-// merender ulang seluruh log konsol sesuai filter level aktif
+// merender ulang seluruh log konsol dan menampilkan tombol hapus hanya jika ada log
 function renderFilteredTerminalLogs() {
   const terminalBox = getEl('terminalLogOutput');
+  const clearBtn = getEl('clearTerminalLogsBtn');
+  const hasLogs = appState.terminalLogsBuffer.length > 0;
+  if (clearBtn) clearBtn.classList.toggle('hidden', !hasLogs);
   if (!terminalBox) return;
+
   terminalBox.innerHTML = '';
 
-  if (appState.terminalLogsBuffer.length === 0) {
+  if (!hasLogs) {
     terminalBox.innerHTML = '<div class="text-slate-500">Welcome to the Xu Core Console!</div>';
+    getEl('resumeAutoScrollBtn')?.classList.add('hidden');
     return;
   }
 
@@ -1185,18 +1199,21 @@ function renderFilteredTerminalLogs() {
     const lineEl = buildTerminalLineElement(entry);
     if (lineEl) terminalBox.appendChild(lineEl);
   }
-  if (appState.isTerminalAutoScrollEnabled) {
+  if (appState.isTerminalAutoScrollEnabled && !window._xuTerminalTouching) {
     requestAnimationFrame(() => {
       terminalBox.scrollTop = terminalBox.scrollHeight;
     });
   }
 }
 
-// menambahkan satu baris log baru ke buffer dan tampilan konsol
+// menambahkan satu baris log baru ke konsol dan memunculkan tombol hapus secara dinamis
 function appendTerminalLine(logEntry) {
   if (!logEntry?.message) return;
   appState.terminalLogsBuffer.push(logEntry);
   if (appState.terminalLogsBuffer.length > 200) appState.terminalLogsBuffer.shift();
+
+  const clearBtn = getEl('clearTerminalLogsBtn');
+  if (clearBtn) clearBtn.classList.toggle('hidden', appState.terminalLogsBuffer.length === 0);
 
   const entryLevel = String(logEntry?.level || 'info').toLowerCase();
   if (appState.activeLogFilter !== 'all' && entryLevel !== appState.activeLogFilter) return;
@@ -1209,7 +1226,7 @@ function appendTerminalLine(logEntry) {
   if (!lineElement) return;
 
   terminalBox.appendChild(lineElement);
-  if (appState.isTerminalAutoScrollEnabled) {
+  if (appState.isTerminalAutoScrollEnabled && !window._xuTerminalTouching) {
     requestAnimationFrame(() => {
       terminalBox.scrollTop = terminalBox.scrollHeight;
     });

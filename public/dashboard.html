@@ -2073,6 +2073,42 @@
       padding-bottom: 0.65rem !important;
     }
 
+    /* konsol ramping 1 baris dan scroll chaining mulus ke halaman luar */
+    #botConsoleCard {
+      padding: 0.875rem !important;
+      gap: 0.75rem !important;
+    }
+    @media (min-width: 640px) {
+      #botConsoleCard {
+        padding: 1.125rem !important;
+      }
+    }
+    #terminalLogOutput {
+      height: 17.5rem !important;
+      max-height: 300px !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      overscroll-behavior: auto !important;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+    #terminalLogOutput.xu-console-nowrap {
+      overflow-x: auto !important;
+      touch-action: pan-x pan-y;
+    }
+    #consoleWrapToggle.xu-console-wrap-switch {
+      width: 32px !important;
+      height: 18px !important;
+      padding: 2px !important;
+    }
+    #consoleWrapToggle.xu-console-wrap-switch .ios-switch-thumb {
+      width: 12px !important;
+      height: 12px !important;
+    }
+    #consoleWrapToggle.xu-console-wrap-switch[data-checked="true"] .ios-switch-thumb {
+      transform: translateX(14px) !important;
+    }
+
     /* tampilan tombol terkunci pada foto profil bot dan backup/restore */
     #backupCreateBtn:disabled,
     #backupRestoreBtn:disabled,
@@ -2722,7 +2758,7 @@
           </div>
         </div>
 
-        <!-- 3. kartu konsol (tinggi tetap & scroll) + panel status koneksi (otomatis sembunyi saat online) -->
+        <!-- 3. kartu konsol ramping + panel status koneksi (otomatis sembunyi saat online) -->
         <section id="botConsoleSection" class="xu-gw-section">
           <div class="xu-gw-header">
             <h2 class="xu-gw-title">Konsol Bot</h2>
@@ -2730,60 +2766,51 @@
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div id="botConsoleCard" class="lg:col-span-7 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 flex flex-col space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
-                <div class="flex items-center gap-2 min-w-0">
+            <div id="botConsoleCard" class="lg:col-span-7 saas-glass-card rounded-2xl border border-slate-800/90 flex flex-col">
+              <div class="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
+                <div class="flex items-center gap-1.5 min-w-0">
                   <span class="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0"></span>
                   <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
                   <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
                   <h3 class="ml-1 text-xs sm:text-sm font-bold text-white truncate">Konsol</h3>
-                  <span id="consoleSocketBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-mono-code text-[10px] font-semibold">Terhubung</span>
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0">
+                  <span id="consoleSocketBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-mono-code text-[10px] font-semibold">Terhubung</span>
+
                   <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
-                    <button id="consoleWrapToggle" type="button" role="switch" aria-checked="true" data-checked="true" onclick="toggleConsoleLineWrap()" class="ios-switch !w-9 !h-5">
-                      <span class="ios-switch-thumb !w-3.5 !h-3.5"></span>
+                    <button id="consoleWrapToggle" type="button" role="switch" aria-checked="true" data-checked="true" onclick="toggleConsoleLineWrap()" class="ios-switch xu-console-wrap-switch">
+                      <span class="ios-switch-thumb"></span>
                     </button>
                     <span>Bungkus</span>
                   </label>
 
-                  <button id="resumeAutoScrollBtn" type="button" onclick="resumeTerminalAutoScroll()" class="hidden px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[10px] font-mono-code font-bold transition-colors">
-                    Paused &darr;
-                  </button>
-                  <button type="button" onclick="copyTerminalLogs()" title="Salin Log" class="p-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white transition-all active:scale-95">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                  </button>
-                  <button type="button" onclick="clearTerminalLogs()" title="Bersihkan Log" class="p-1.5 rounded-lg bg-slate-950 hover:bg-rose-500/15 border border-slate-800 text-slate-400 hover:text-rose-400 transition-all active:scale-95">
+                  <button id="clearTerminalLogsBtn" type="button" onclick="clearTerminalLogs()" title="Bersihkan Log" aria-label="Bersihkan Log" class="hidden p-1 rounded-lg bg-slate-950 hover:bg-rose-500/15 border border-slate-800 text-slate-400 hover:text-rose-400 transition-all active:scale-95">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                   </button>
                 </div>
               </div>
 
-              <div class="flex flex-wrap items-center gap-1.5 font-mono-code text-[10px]">
-                <button type="button" data-log-filter="all" onclick="setTerminalFilter('all')" class="log-filter-btn px-2.5 py-0.5 rounded-md accent-bg font-bold">ALL</button>
-                <button type="button" data-log-filter="info" onclick="setTerminalFilter('info')" class="log-filter-btn px-2.5 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-400 hover:text-white">INFO</button>
-                <button type="button" data-log-filter="success" onclick="setTerminalFilter('success')" class="log-filter-btn px-2.5 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-emerald-400/80 hover:text-emerald-300">OK</button>
-                <button type="button" data-log-filter="msg" onclick="setTerminalFilter('msg')" class="log-filter-btn px-2.5 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-cyan-400/80 hover:text-cyan-300">MSG</button>
-                <button type="button" data-log-filter="warn" onclick="setTerminalFilter('warn')" class="log-filter-btn px-2.5 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-amber-300/80 hover:text-amber-200">WARN</button>
-                <button type="button" data-log-filter="error" onclick="setTerminalFilter('error')" class="log-filter-btn px-2.5 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-rose-400/80 hover:text-rose-300">ERR</button>
+              <div class="relative">
+                <div id="terminalLogOutput" class="rounded-lg bg-black/95 border border-slate-800/90 px-3 py-2.5 font-mono-code text-[11px] sm:text-xs space-y-0.5 leading-relaxed"></div>
+                <button id="resumeAutoScrollBtn" type="button" onclick="resumeTerminalAutoScroll()" class="hidden absolute bottom-2 right-2 z-10 px-2 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[10px] font-mono-code font-bold backdrop-blur-sm transition-colors">
+                  Paused &darr;
+                </button>
               </div>
 
-              <div id="terminalLogOutput" class="h-64 sm:h-72 max-h-[280px] overflow-y-auto overflow-x-auto rounded-xl bg-black/95 border border-slate-800/90 px-3 py-2.5 font-mono-code text-[11px] sm:text-xs space-y-0.5 leading-relaxed"></div>
-
               <!-- 3 tombol kontrol koneksi: start, stop, keluar -->
-              <div class="grid grid-cols-3 gap-2 pt-1">
-                <button id="consoleStartBtn" type="button" onclick="handleConsoleStartBot()" class="py-2.5 px-3 rounded-xl accent-bg font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed">
+              <div class="grid grid-cols-3 gap-2">
+                <button id="consoleStartBtn" type="button" onclick="handleConsoleStartBot()" class="py-2 px-2.5 rounded-lg accent-bg font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed">
                   <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 5v14l11-7z"/></svg>
                   <span>Start</span>
                 </button>
 
-                <button id="consoleStopBtn" type="button" onclick="handleConsoleStopBot()" class="py-2.5 px-3 rounded-xl bg-amber-500/85 hover:bg-amber-500 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed">
+                <button id="consoleStopBtn" type="button" onclick="handleConsoleStopBot()" class="py-2 px-2.5 rounded-lg bg-amber-500/85 hover:bg-amber-500 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed">
                   <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
                   <span>Stop</span>
                 </button>
 
-                <button id="logoutSessionBtn" type="button" onclick="openLogoutConfirmationModal()" class="py-2.5 px-3 rounded-xl bg-rose-600/85 hover:bg-rose-600 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed">
+                <button id="logoutSessionBtn" type="button" onclick="openLogoutConfirmationModal()" class="py-2 px-2.5 rounded-lg bg-rose-600/85 hover:bg-rose-600 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed">
                   <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 3v9m6.364-5.364a9 9 0 11-12.728 0"/></svg>
                   <span>Keluar</span>
                 </button>
