@@ -2073,19 +2073,37 @@
       padding-bottom: 0.65rem !important;
     }
 
-    /* konsol ramping 1 baris dan scroll chaining mulus ke halaman luar */
+    /* konsol ramping 1 baris, filter log mini, dan scroll chaining mulus ke halaman luar */
     #botConsoleCard {
       padding: 0.875rem !important;
-      gap: 0.75rem !important;
+      gap: 0.6rem !important;
     }
     @media (min-width: 640px) {
       #botConsoleCard {
         padding: 1.125rem !important;
       }
     }
+    #botConsoleCard .xu-log-filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    #botConsoleCard .xu-log-filter-bar::-webkit-scrollbar {
+      display: none;
+    }
+    #botConsoleCard .log-filter-btn {
+      padding: 2px 7px !important;
+      font-size: 9px !important;
+      line-height: 1.25 !important;
+      border-radius: 6px !important;
+      flex: none;
+    }
     #terminalLogOutput {
-      height: 17.5rem !important;
-      max-height: 300px !important;
+      height: 17rem !important;
+      max-height: 290px !important;
       overflow-y: auto !important;
       overflow-x: hidden !important;
       overscroll-behavior: auto !important;
@@ -2758,7 +2776,7 @@
           </div>
         </div>
 
-        <!-- 3. kartu konsol ramping + panel status koneksi (otomatis sembunyi saat online) -->
+        <!-- 3. kartu konsol ramping + filter mini + panel status koneksi (otomatis sembunyi saat online) -->
         <section id="botConsoleSection" class="xu-gw-section">
           <div class="xu-gw-header">
             <h2 class="xu-gw-title">Konsol Bot</h2>
@@ -2767,7 +2785,7 @@
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div id="botConsoleCard" class="lg:col-span-7 saas-glass-card rounded-2xl border border-slate-800/90 flex flex-col">
-              <div class="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
+              <div class="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0"></span>
                   <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
@@ -2789,6 +2807,15 @@
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                   </button>
                 </div>
+              </div>
+
+              <div class="xu-log-filter-bar font-mono-code">
+                <button type="button" data-log-filter="all" onclick="setTerminalFilter('all')" class="log-filter-btn px-2 py-0.5 rounded-md accent-bg font-bold">ALL</button>
+                <button type="button" data-log-filter="info" onclick="setTerminalFilter('info')" class="log-filter-btn px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-400 hover:text-white">INFO</button>
+                <button type="button" data-log-filter="success" onclick="setTerminalFilter('success')" class="log-filter-btn px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-emerald-400/80 hover:text-emerald-300">OK</button>
+                <button type="button" data-log-filter="msg" onclick="setTerminalFilter('msg')" class="log-filter-btn px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-cyan-400/80 hover:text-cyan-300">MSG</button>
+                <button type="button" data-log-filter="warn" onclick="setTerminalFilter('warn')" class="log-filter-btn px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-amber-300/80 hover:text-amber-200">WARN</button>
+                <button type="button" data-log-filter="error" onclick="setTerminalFilter('error')" class="log-filter-btn px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-rose-400/80 hover:text-rose-300">ERR</button>
               </div>
 
               <div class="relative">
