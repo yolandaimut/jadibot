@@ -2565,37 +2565,35 @@
 
       <!-- wadah eksklusif info sesi, onboarding, dan 4 kartu metrik khusus tab dashboard -->
       <div id="dashboardExclusiveOverview" class="space-y-3.5 sm:space-y-4">
-        <!-- strip informasi sesi, masa aktif, voucher, dan status vault admin -->
-        <div class="account-info-flush-bar -mx-3 sm:mx-0 px-3.5 py-2.5 sm:rounded-b-2xl sm:border-x border-slate-800/90 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-          <div class="flex items-center justify-between sm:justify-start gap-2 font-mono-code text-slate-300 min-w-0">
-            <div class="flex items-center gap-2 min-w-0">
-              <span id="sessionMonitorLiveDot" class="w-2 h-2 rounded-full accent-bg shadow-[0_0_8px_var(--accent-main)] shrink-0"></span>
-              <span id="volumeStoragePathText" class="truncate text-[11px] sm:text-xs font-medium">session: /sessions/qr_user</span>
+        <!-- kartu status workspace ringkas berisi path sesi, status ai, paket aktif, dan vault -->
+        <div id="workspaceStatusCard" class="xu-ws-status-card">
+          <div class="xu-ws-top-row">
+            <div class="xu-ws-session-wrap">
+              <span id="sessionMonitorLiveDot" class="xu-ws-status-dot" aria-hidden="true"></span>
+              <span id="volumeStoragePathText" class="xu-ws-session-path">/sessions/qr_user</span>
             </div>
-            <span id="aiStatusStripBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950 border border-slate-800 text-[10px] text-slate-400 shrink-0">AI: OFF</span>
+            <span id="aiStatusStripBadge" data-enabled="false" class="xu-ws-ai-badge">AI: OFF</span>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-slate-400 font-mono-code text-[11px]">
-            <span id="subscriptionCountdownPill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-semibold">masa aktif: -</span>
-            <!--
-            <button type="button" onclick="openVoucherRedeemModal()" class="px-2.5 py-0.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold transition-all active:scale-95">voucher</button>
-            -->
-            <button type="button" onclick="openRenewModal()" class="px-2.5 py-0.5 rounded-full accent-bg font-bold hover:opacity-90 transition-all active:scale-95">perpanjang</button>
-
-            <!-- indikator sinkronisasi supabase vault khusus admin -->
-            <div id="adminVaultStatusWrap" class="hidden inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-slate-950/90 border border-slate-800 text-[10px]">
-              <span id="adminVaultStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
-              <span id="adminVaultStatusLabel" class="text-slate-300 whitespace-nowrap">Vault: -</span>
-              <button id="adminVaultSyncNowBtn" type="button" onclick="triggerAdminVaultSyncNow()" title="Force Sync Vault Now" class="ml-0.5 px-1.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-[9px] font-bold text-slate-200 transition-all active:scale-95 disabled:opacity-50">Sync</button>
+          <div class="xu-ws-bottom-row">
+            <div class="xu-ws-plan-col">
+              <span id="subscriptionCountdownPill" data-tier-state="active" class="xu-ws-plan-pill">Active Plan • 1 Slot • -</span>
+              <button type="button" onclick="openRenewModal()" class="xu-ws-btn-primary">Perpanjang</button>
             </div>
 
-            <span class="hidden md:inline-flex items-center gap-1 text-slate-400">
-              online: <strong id="globalActiveBotsCount" class="text-emerald-400">0</strong>
-              <span id="globalMonitorConnectingWrap" class="hidden text-amber-300">/<span id="globalConnectingBotsCount">0</span></span>
-            </span>
-            <span class="hidden md:inline-flex items-center gap-1 text-slate-400">
-              trafik: <strong id="globalTotalTrafficCount" class="accent-text">0</strong>
-            </span>
+            <div id="adminVaultStatusWrap" class="xu-ws-vault-col hidden">
+              <div class="xu-ws-vault-meta">
+                <span id="adminVaultStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true"></span>
+                <span id="adminVaultStatusLabel">Vault • Ready</span>
+              </div>
+              <button id="adminVaultSyncNowBtn" type="button" onclick="triggerAdminVaultSyncNow()" title="Force Sync Vault Now" class="xu-ws-btn-sync">Sync</button>
+            </div>
+          </div>
+
+          <div class="hidden" aria-hidden="true">
+            <strong id="globalActiveBotsCount">0</strong>
+            <span id="globalMonitorConnectingWrap"><span id="globalConnectingBotsCount">0</span></span>
+            <strong id="globalTotalTrafficCount">0</strong>
           </div>
         </div>
 
