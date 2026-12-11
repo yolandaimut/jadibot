@@ -2050,6 +2050,60 @@
       margin-top: 0 !important;
     }
 
+    /* tata letak ramping kartu profil: id terpotong ellipsis di kiri email dalam 1 baris */
+    #homeUserProfileCard {
+      padding: 1.15rem 1rem !important;
+    }
+    @media (min-width: 640px) {
+      #homeUserProfileCard {
+        padding: 1.4rem 1.5rem !important;
+      }
+    }
+    .xu-profile-meta-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.45rem;
+      width: 100%;
+      max-width: 24rem;
+    }
+    .xu-profile-id-email-row {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      width: 100%;
+      min-width: 0;
+    }
+    #homeProfileIdBtn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex: 0 1 auto;
+      max-width: 39%;
+      min-width: 0;
+      padding: 0.3rem 0.55rem;
+      font-size: 10.5px;
+    }
+    #homeProfileEmail {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex: 0 1 auto;
+      max-width: 61%;
+      min-width: 0;
+      padding: 0.3rem 0.6rem;
+      font-size: 10.5px;
+    }
+    .xu-profile-ellipsis {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     /* rapatkan jarak antara statistik gateway dan analitik grafik serta antara faq dan footer */
     #realtimeSystemAnalyticsSection {
       padding-top: 0 !important;
@@ -2606,7 +2660,7 @@
       <section id="workspaceDashboardView" class="grid grid-cols-1 gap-5">
 
         <!-- 1. kartu profil user -->
-        <div id="homeUserProfileCard" class="saas-glass-card rounded-2xl border border-slate-800/90 p-5 sm:p-6 flex flex-col items-center text-center space-y-3.5 relative overflow-hidden">
+        <div id="homeUserProfileCard" class="saas-glass-card rounded-2xl border border-slate-800/90 p-5 sm:p-6 flex flex-col items-center text-center space-y-3 relative overflow-hidden">
           <div class="xu-avatar-stage">
             <img id="homeProfileAvatar" src="https://ui-avatars.com/api/?name=U&background=18181b&color=fff" alt="Avatar Profil" class="w-20 h-20 rounded-full object-cover border-2 border-slate-700 bg-slate-950 shadow-lg block" />
             <button type="button" onclick="openProfileSettingsModal()" title="Ubah Foto Profil" aria-label="Ubah Foto Profil" class="xu-avatar-edit-btn accent-bg shadow transition-transform active:scale-90">
@@ -2615,7 +2669,7 @@
             <span id="homeProfileStatusDot" data-conn-status="offline" class="xu-avatar-status-dot"></span>
           </div>
 
-          <div class="space-y-1.5 max-w-md w-full">
+          <div class="space-y-1 max-w-md w-full">
             <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-slate-400">
               <span>Selamat datang,</span>
               <span id="subscriptionCountdownPill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 font-mono-code text-[10px] font-bold text-emerald-300">Free • Aktif Selamanya</span>
@@ -2628,16 +2682,19 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center justify-center gap-2 text-[11px] font-mono-code">
-            <span id="homeProfileEmail" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-950/90 border border-slate-800 text-slate-300 max-w-full truncate">
-              <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-              <span id="homeProfileEmailText" class="truncate">-</span>
-            </span>
+          <div class="xu-profile-meta-stack font-mono-code">
+            <div class="xu-profile-id-email-row">
+              <button id="homeProfileIdBtn" type="button" onclick="copyCurrentGoogleId()" title="Salin User ID" class="rounded-xl bg-slate-950/90 hover:bg-slate-800 border border-slate-800 text-slate-300 transition-colors active:scale-95">
+                <span class="shrink-0">ID:</span>
+                <strong id="homeProfileUserIdText" class="xu-profile-ellipsis text-white">-</strong>
+                <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+              </button>
 
-            <button type="button" onclick="copyCurrentGoogleId()" title="Salin User ID" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-950/90 hover:bg-slate-800 border border-slate-800 text-slate-300 transition-colors active:scale-95">
-              <span>ID: <strong id="homeProfileUserIdText" class="text-white">-</strong></span>
-              <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-            </button>
+              <span id="homeProfileEmail" class="rounded-xl bg-slate-950/90 border border-slate-800 text-slate-300">
+                <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                <span id="homeProfileEmailText" class="xu-profile-ellipsis">-</span>
+              </span>
+            </div>
 
             <div id="adminVaultStatusWrap" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-950/90 border border-slate-800 text-[10px] text-slate-300">
               <span id="adminVaultStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
@@ -2646,7 +2703,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2.5 w-full max-w-sm pt-1">
+          <div class="grid grid-cols-2 gap-2.5 w-full max-w-sm pt-0.5">
             <button id="homePrimaryBotActionBtn" type="button" onclick="handleHomePrimaryBotAction()" class="py-2.5 px-4 rounded-xl accent-bg font-bold text-xs inline-flex items-center justify-center gap-2 transition-all active:scale-95 accent-shadow">
               <svg id="homePrimaryBotActionIcon" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
               <span id="homePrimaryBotActionLabel">Buat Bot</span>
