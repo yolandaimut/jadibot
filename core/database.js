@@ -2842,6 +2842,7 @@ export function readBotDatabase(googleUserId) {
   const defaultUserRecord = {
     googleUserId,
     botType: 'xu_bot',
+    hasEverConnected: false,
     phoneNumber: null,
     sessionName: null,
     apiKey: null,
@@ -2958,17 +2959,10 @@ export function readBotDatabase(googleUserId) {
   const rawSetupMeta = existingUserRecord.setupMeta && typeof existingUserRecord.setupMeta === 'object'
     ? existingUserRecord.setupMeta
     : {};
-  const inferredCompleted = Boolean(
-    rawSetupMeta.completed ||
-    existingUserRecord.phoneNumber ||
-    existingUserRecord.sessionName ||
-    Number(existingUserRecord.totalMessagesReceived || 0) > 0 ||
-    Number(existingUserRecord.totalMessagesSent || 0) > 0
-  );
   const mergedSetupMeta = {
     ...defaultSetupMeta,
     ...rawSetupMeta,
-    completed: inferredCompleted,
+    completed: Boolean(rawSetupMeta.completed),
     ownerName: String(rawSetupMeta.ownerName || mergedPrivateSettings.aiOwnerName || '').trim().slice(0, 60),
     ownerNumber: String(rawSetupMeta.ownerNumber || mergedSettings.owners[0] || '').replace(/\D/g, '').slice(0, 18),
     botNumber: String(rawSetupMeta.botNumber || existingUserRecord.phoneNumber || '').replace(/\D/g, '').slice(0, 18),
@@ -2980,6 +2974,7 @@ export function readBotDatabase(googleUserId) {
     ...defaultUserRecord,
     ...existingUserRecord,
     botType: resolvedBotType,
+    hasEverConnected: Boolean(existingUserRecord.hasEverConnected),
     apiKey: existingUserRecord.apiKey || null,
     apiKeyStats: mergedApiKeyStats,
     uniqueUsers: Array.isArray(existingUserRecord.uniqueUsers) ? existingUserRecord.uniqueUsers : [],

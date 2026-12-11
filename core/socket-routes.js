@@ -145,7 +145,8 @@ import {
   startWhatsAppSession,
   syncBotSettingsToGlobalDb,
   syncSessionStateToSocket,
-  updateBotWhatsappProfile
+  updateBotWhatsappProfile,
+  stopBotSessionTemporary
 } from './session-manager.js';
 import {
   PACKAGE_CATALOG,
@@ -2994,9 +2995,12 @@ export function registerSocketHandlers(io, coreModules) {
       await startWhatsAppSession(io, coreModules, authenticatedGoogleId, method, phoneNumber, 1, true);
     });
 
-    // memulai atau menyambungkan ulang sesi bot sesuai metode & nomor tersimpan
+    // memulai atau menyambungkan ulang sesi bot sesuai kredensial tersimpan tanpa pairing ulang
     clientSocket.on('session:start', async (payload = {}) => {
       const currentDb = readBotDatabase(authenticatedGoogleId);
+      currentDb.isStoppedByUser = false;
+      writeBotDatabaseAtomic(authenticatedGoogleId, currentDb);
+
       const validSession = findValidUserSession(authenticatedGoogleId);
       const forceNewAuth = Boolean(payload?.forceNewAuth);
 
@@ -3028,9 +3032,9 @@ export function registerSocketHandlers(io, coreModules) {
       await startWhatsAppSession(io, coreModules, authenticatedGoogleId, method, phoneNumber, 1, true);
     });
 
-    // menghentikan koneksi bot sementara tanpa menghapus berkas kredensial sesi
+    // menghentikan koneksi bot sementara tanpa menghapus kredensial sesi maupun sessionName
     clientSocket.on('session:stop', async () => {
-      await destroyBotSession(io, coreModules, authenticatedGoogleId, false, 'STOPPED_BY_USER');
+      await stopBotSessionTemporary(io, authenticatedGoogleId);
     });
 
     clientSocket.on('session:restart', async () => {
