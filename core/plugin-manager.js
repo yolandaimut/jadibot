@@ -867,6 +867,157 @@ export function deletePluginFile(googleUserId, rawFileName, emitLog) {
   return true;
 }
 
+// memformat sisa waktu bila helper expireTime atau timeReverse belum tersedia di modul fungsi
+function formatRemainingDurationFallback(targetMsOrSec) {
+  const rawNum = Number(targetMsOrSec || 0);
+  if (!rawNum) return '-';
+  const targetMs = rawNum < 1e12 ? rawNum * 1000 : rawNum;
+  const diffMs = Math.max(0, targetMs - Date.now());
+  if (diffMs <= 0) return 'Kedaluwarsa';
+
+  const totalMinutes = Math.floor(diffMs / 60000);
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  return `${days}h ${hours}j ${minutes}m`;
+}
+
+// menormalisasi groups, users, dan helper waktu berbasis googleUserId agar plugin lama minim perubahan
+export function applyScopedOwnerDataToContext({
+  googleUserId = '',
+  m,
+  botDatabase = null,
+  coreModules = {},
+  baseContext = {}
+} = {}) {
+  const ownerId = String(googleUserId || '').trim();
+  const chatJid = String(m?.chat || '').trim();
+  const senderJid = String(m?.sender || '').trim();
+  const dbSettings = botDatabase?.settings || {};
+  const defaultLimit = Number(dbSettings.limitConfig?.defaultLimit ?? 25);
+  const sessionExpiresAt = Number(botDatabase?.subscription?.expiresAt || 0);
+
+  let scopedGroups = baseContext.groups ?? null;
+  if (chatJid && chatJid.endsWith('@g.us')) {
+    global.db = global.db || {};
+    global.db.groups = global.db.groups || {};
+    const rawGroup = global.db.groups[chatJid] || (scopedGroups && typeof scopedGroups === 'object' ? scopedGroups : {});
+    global.db.groups[chatJid] = rawGroup;
+
+    const groupCfg = dbSettings.groupConfigs?.[chatJid] || {};
+    const groupFieldFallbacks = {
+      welcome: groupCfg.welcomeEnabled ?? false,
+      goodbye: groupCfg.goodbyeEnabled ?? false,
+      detect: groupCfg.detect ?? false,
+      antitoxic: groupCfg.antiToxic ?? false,
+      antilink: groupCfg.antiLink ?? false,
+      antivirtex: groupCfg.antivirtex ?? false,
+      antibot: groupCfg.antibot ?? false,
+      antiluar: groupCfg.antiluar ?? false,
+      antihidetag: groupCfg.antihidetag ?? false,
+      antidelete: groupCfg.antidelete ?? false,
+      antiedited: groupCfg.antiedited ?? false,
+      antiporn: groupCfg.antiporn ?? false,
+      antihacked: groupCfg.antihacked ?? false,
+      antigsm: groupCfg.antigsm ?? false,
+      autosholat: groupCfg.autosholat ?? false,
+      autokicksider: groupCfg.autokicksider ?? false,
+      mute: groupCfg.mute ?? false
+    };
+
+    scopedGroups = new Proxy(rawGroup, {
+      get(target, prop, receiver) {
+        if (prop === 'sewa') {
+          const baseSewa = target.sewa && typeof target.sewa === 'object' ? target.sewa : { expired: 0 };
+          return {
+            ...baseSewa,
+            expired: baseSewa.expired || sessionExpiresAt || 0
+          };
+        }
+        const currentVal = Reflect.get(target, prop, receiver);
+        if (currentVal === undefined && Object.prototype.hasOwnProperty.call(groupFieldFallbacks, prop)) {
+          return groupFieldFallbacks[prop];
+        }
+        return currentVal;
+      },
+      set(target, prop, value, receiver) {
+        return Reflect.set(target, prop, value, receiver);
+      }
+    });
+  }
+
+  let scopedUsers = baseContext.users ?? null;
+  const rawUser = (senderJid && global.db?.users?.[senderJid]) || scopedUsers;
+  if (rawUser && typeof rawUser === 'object') {
+    const ensureScopedStatusBucket = () => {
+      if (!ownerId) return null;
+      if (!rawUser.status_per_bot || typeof rawUser.status_per_bot !== 'object') {
+        rawUser.status_per_bot = {};
+      }
+      if (!rawUser.status_per_bot[ownerId] || typeof rawUser.status_per_bot[ownerId] !== 'object') {
+        rawUser.status_per_bot[ownerId] = {
+          limit: Number(rawUser.limit ?? defaultLimit),
+          premium: Boolean(rawUser.premium),
+          banned: Boolean(rawUser.banned),
+          updatedAt: Date.now()
+        };
+      }
+      return rawUser.status_per_bot[ownerId];
+    };
+
+    scopedUsers = new Proxy(rawUser, {
+      get(target, prop, receiver) {
+        const scopedBucket = ownerId && target.status_per_bot?.[ownerId] ? target.status_per_bot[ownerId] : null;
+        if (prop === 'jid') return target.jid || senderJid;
+        if (prop === 'premium') return scopedBucket ? Boolean(scopedBucket.premium) : Boolean(target.premium);
+        if (prop === 'banned') return scopedBucket ? Boolean(scopedBucket.banned) : Boolean(target.banned);
+        if (prop === 'limit') {
+          return scopedBucket
+            ? Number(scopedBucket.limit ?? defaultLimit)
+            : Number(target.limit ?? defaultLimit);
+        }
+        if (prop === 'expired') {
+          return {
+            ...(target.expired && typeof target.expired === 'object' ? target.expired : {}),
+            ...(scopedBucket?.expired && typeof scopedBucket.expired === 'object' ? scopedBucket.expired : {})
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+      set(target, prop, value, receiver) {
+        if (ownerId && (prop === 'premium' || prop === 'banned' || prop === 'limit')) {
+          const bucket = ensureScopedStatusBucket();
+          if (bucket) {
+            bucket[prop] = prop === 'limit' ? Number(value) : Boolean(value);
+            bucket.updatedAt = Date.now();
+            return true;
+          }
+        }
+        return Reflect.set(target, prop, value, receiver);
+      }
+    });
+  }
+
+  const rawFunc = coreModules?.functions || baseContext.func || {};
+  const enhancedFunc = {
+    ...rawFunc,
+    expireTime: typeof rawFunc.expireTime === 'function'
+      ? rawFunc.expireTime
+      : (v) => formatRemainingDurationFallback(v),
+    timeReverse: typeof rawFunc.timeReverse === 'function'
+      ? rawFunc.timeReverse
+      : (v) => formatRemainingDurationFallback(v)
+  };
+
+  return {
+    ...baseContext,
+    func: enhancedFunc,
+    groups: scopedGroups,
+    users: scopedUsers,
+    googleUserId: ownerId
+  };
+}
+
 // menjalankan plugin tipe event (main) dan cmd (run) dengan context plugins, commands, events, serta isolasi per bot
 export async function executeDynamicPlugins({
   googleUserId,
@@ -1003,11 +1154,20 @@ export async function executeDynamicPlugins({
       replyMessage: m.reply
     };
 
+    const scopedExecutionContext = applyScopedOwnerDataToContext({
+      googleUserId,
+      m,
+      botDatabase,
+      coreModules,
+      baseContext: executionContext
+    });
+
     // eksekusi seluruh plugin tipe event (main dan before) terurut sesuai priority
     for (const [eventPath, eventObj] of Object.entries(activeEvents)) {
       try {
         const basename = path.basename(eventPath);
         const isExceptedEvent = EXCEPT_EVENT_FILES.has(basename);
+        const isHybridPlugin = Boolean(eventObj.cmd && typeof eventObj.run === 'function');
 
         if (
           !isExceptedEvent &&
@@ -1027,13 +1187,13 @@ export async function executeDynamicPlugins({
         if (eventObj.private && isGc) continue;
         if (eventObj.botAdmin && !isBotAdmin) continue;
         if (eventObj.admin && !isAdmin && !isOwner && !isDevs) continue;
-        if (eventObj.limit && !isPremiumReseller && !isOwner && !isDevs && currentLimit < 1) continue;
+        if (eventObj.limit && !isHybridPlugin && !isPremiumReseller && !isOwner && !isDevs && currentLimit < 1) continue;
 
         let eventResult;
         if (typeof eventObj.main === 'function') {
-          eventResult = await eventObj.main(m, client, executionContext);
+          eventResult = await eventObj.main(m, client, scopedExecutionContext);
         } else if (typeof eventObj.before === 'function') {
-          eventResult = await eventObj.before(m, client, executionContext);
+          eventResult = await eventObj.before(m, client, scopedExecutionContext);
         }
 
         if (eventResult === 'BLOCK' || eventResult === true) {
@@ -1097,35 +1257,35 @@ export async function executeDynamicPlugins({
         }
 
         if (pluginObj.devs && !isDevs) {
-          await m.reply(executionContext.cfg.mess.devs || '✗ Khusus Developer.');
+          await m.reply(scopedExecutionContext.cfg.mess.devs || '✗ Khusus Developer.');
           continue;
         }
         if (pluginObj.owner && !isOwner && !isDevs) {
-          await m.reply(executionContext.cfg.mess.owner || '✗ Khusus Owner.');
+          await m.reply(scopedExecutionContext.cfg.mess.owner || '✗ Khusus Owner.');
           continue;
         }
         if ((pluginObj.premium || pluginObj.prem) && !isOwner && !isDevs && !isPremiumReseller) {
-          await m.reply(executionContext.cfg.mess.premium || '✗ Khusus pengguna Premium.');
+          await m.reply(scopedExecutionContext.cfg.mess.premium || '✗ Khusus pengguna Premium.');
           continue;
         }
         if (pluginObj.register && users && !users.register && !isOwner && !isDevs) {
-          await m.reply((executionContext.cfg.mess.notverified || '✗ Silakan verifikasi terlebih dahulu.').replace('@command', `${m.prefix || '.'}register`));
+          await m.reply((scopedExecutionContext.cfg.mess.notverified || '✗ Silakan verifikasi terlebih dahulu.').replace('@command', `${m.prefix || '.'}register`));
           continue;
         }
         if (pluginObj.group && !isGc) {
-          await m.reply(executionContext.cfg.mess.group || '✗ Perintah ini hanya untuk grup.');
+          await m.reply(scopedExecutionContext.cfg.mess.group || '✗ Perintah ini hanya untuk grup.');
           continue;
         }
         if (pluginObj.botAdmin && !isBotAdmin) {
-          await m.reply(executionContext.cfg.mess.botAdmin || '✗ Bot harus menjadi admin grup.');
+          await m.reply(scopedExecutionContext.cfg.mess.botAdmin || '✗ Bot harus menjadi admin grup.');
           continue;
         }
         if (pluginObj.admin && !isAdmin && !isOwner && !isDevs) {
-          await m.reply(executionContext.cfg.mess.admin || '✗ Khusus admin grup.');
+          await m.reply(scopedExecutionContext.cfg.mess.admin || '✗ Khusus admin grup.');
           continue;
         }
         if (pluginObj.private && isGc) {
-          await m.reply(executionContext.cfg.mess.private || '✗ Perintah ini hanya untuk chat pribadi.');
+          await m.reply(scopedExecutionContext.cfg.mess.private || '✗ Perintah ini hanya untuk chat pribadi.');
           continue;
         }
 
@@ -1152,7 +1312,7 @@ export async function executeDynamicPlugins({
           coreModules.functions.addcommand(incomingCommand);
         }
 
-        await pluginObj.run(m, client, executionContext);
+        await pluginObj.run(m, client, scopedExecutionContext);
       } catch (runtimeError) {
         const fullPluginPath = path.join(PLUGINS_ROOT_DIR, relativeFilePath);
         const parsedDetails = extractErrorLineDetails(runtimeError.stack || runtimeError.message, fullPluginPath);
@@ -1166,8 +1326,8 @@ export async function executeDynamicPlugins({
         reportRuntimeError(`plugins/${relativeFilePath}`, runtimeError);
       }
     }
-  } catch (fatalPluginErr) {
-    reportRuntimeError('core/plugin-manager.js', fatalPluginErr);
+  } catch (err) {
+    reportRuntimeError('core/plugin-manager.js', err);
   }
 }
 
