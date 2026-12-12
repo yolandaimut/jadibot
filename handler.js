@@ -3,6 +3,7 @@ import path from 'node:path';
 import { CONFIG } from './core/config.js';
 import { GLOBAL_MESSAGES, formatMsg } from './core/messages.js';
 import {
+  applyScopedOwnerDataToContext,
   filterAndSortEventPlugins,
   getActivePluginsRegistry,
   getCombinedCommandsArray
@@ -520,45 +521,51 @@ const handler = async (client, ctx = {}) => {
       return targetSock.sendMessage(DEVELOPER_JID, { text: errorText, mentions: [sender] }).catch(() => null);
     };
 
-    const destructuring = {
-      func,
-      cfg: {
-        ...effectiveCfg,
-        botName: mergedSetting.botName,
-        header: sessionSettings.menuConfig?.header || mergedSetting.header || effectiveCfg.header || CONFIG.header,
-        footer: sessionSettings.menuConfig?.footer || mergedSetting.footer || effectiveCfg.footer || CONFIG.footer,
-        isNoPrefix: mergedSetting.isNoPrefix,
-        allowedPc: mergedSetting.allowedPc,
-        mess
-      },
-      extra: coreModules.extra,
-      socket: coreModules.socket || socket,
-      utils: coreModules.utils || utils,
-      mapping: coreModules.mapping || mapping,
-      plugins: activePlugins,
-      commands: activeCommands,
-      events: activeEvents,
-      database,
-      multidb: coreModules.multidb || database,
-      store: store || coreModules.store,
-      users,
-      groups,
-      setting: mergedSetting,
-      date,
-      time,
-      packname,
-      author,
-      isBot,
-      isBanned: effectiveBanned,
-      quoted: m.quoted || m,
-      froms: utils.resolveQuoted(m.quoted?.sender) || utils.normalizeJid(text) || '',
-      errorMessage: sendDeveloperErrorReport,
-      lid: coreModules.lid || lid,
-      botDatabase,
+    const destructuring = applyScopedOwnerDataToContext({
       googleUserId: ownerUserId,
-      isFromMe: fromMe,
-      replyMessage: reply
-    };
+      m,
+      botDatabase,
+      coreModules,
+      baseContext: {
+        func,
+        cfg: {
+          ...effectiveCfg,
+          botName: mergedSetting.botName,
+          header: sessionSettings.menuConfig?.header || mergedSetting.header || effectiveCfg.header || CONFIG.header,
+          footer: sessionSettings.menuConfig?.footer || mergedSetting.footer || effectiveCfg.footer || CONFIG.footer,
+          isNoPrefix: mergedSetting.isNoPrefix,
+          allowedPc: mergedSetting.allowedPc,
+          mess
+        },
+        extra: coreModules.extra,
+        socket: coreModules.socket || socket,
+        utils: coreModules.utils || utils,
+        mapping: coreModules.mapping || mapping,
+        plugins: activePlugins,
+        commands: activeCommands,
+        events: activeEvents,
+        database,
+        multidb: coreModules.multidb || database,
+        store: store || coreModules.store,
+        users,
+        groups,
+        setting: mergedSetting,
+        date,
+        time,
+        packname,
+        author,
+        isBot,
+        isBanned: effectiveBanned,
+        quoted: m.quoted || m,
+        froms: utils.resolveQuoted(m.quoted?.sender) || utils.normalizeJid(text) || '',
+        errorMessage: sendDeveloperErrorReport,
+        lid: coreModules.lid || lid,
+        botDatabase,
+        googleUserId: ownerUserId,
+        isFromMe: fromMe,
+        replyMessage: reply
+      }
+    });
 
     // menjalankan seluruh plugin tipe event (main atau before) terurut sesuai priority
     for (const [name, eventPlugin] of Object.entries(activeEvents || {})) {
