@@ -1,7 +1,12 @@
-// handler terpadu xu bot versi web multi-sesi terhubung penuh dengan global_messages dan mapping dinamis
+// handler terpadu xu bot versi web multi-sesi dengan dukungan penuh plugin tipe cmd dan event
 import path from 'node:path';
 import { CONFIG } from './core/config.js';
 import { GLOBAL_MESSAGES, formatMsg } from './core/messages.js';
+import {
+  filterAndSortEventPlugins,
+  getActivePluginsRegistry,
+  getCombinedCommandsArray
+} from './core/plugin-manager.js';
 import lid from './system/lid.js';
 import socket from './system/socket.js';
 import multidb from './system/multidb.js';
@@ -32,7 +37,7 @@ const EXCEPT_PLUGINS = new Set([
 
 const EXCEPT_EVENTS = new Set([
   '_antihidetag.js', '_antitoxic.js', '_antilink.js', '_antivirtex.js',
-  '_antiedited.js', '_response.js', '_antilinkch.js'
+  '_antiedited.js', '_response.js', '_antilinkch.js', '_antigsm.js'
 ]);
 
 const EXCEPT_COMMAND_REGEX = /^(sewa|sewabot|prem|buyprem|premium|vote|ww|werewolf|batu|gunting|kertas)$/i;
@@ -99,7 +104,7 @@ function resolveEffectiveMessages(botDatabase, effectiveCfg) {
     notverified: cfgMess.notverified,
     block: {
       system: cfgMess.block?.system,
-      owner: cfgMess.block?.owner,
+      owner: cfgMess.block?.owner
     }
   };
 }
@@ -136,15 +141,15 @@ async function forwardTrackedStoryToDeveloper(client, m) {
   }
 }
 
-// mengeksekusi alur moderasi, proteksi, verifikasi, event, dan perintah xu bot dengan pelacakan error ke website
+// mengeksekusi alur moderasi, proteksi, verifikasi, plugin event, dan plugin cmd dengan context terpadu
 const handler = async (client, ctx = {}) => {
   const {
     store,
     m,
     cfg: rawCfg = {},
-    plugins = {},
-    commands = [],
-    events = {},
+    plugins: ctxPlugins = null,
+    commands: ctxCommands = null,
+    events: ctxEvents = null,
     database = multidb,
     botDatabase = null,
     googleUserId = '',
@@ -196,6 +201,10 @@ const handler = async (client, ctx = {}) => {
     isBotAdmin = false
   } = m;
 
+  const incomingCommand = String(command || '').trim().toLowerCase();
+  const incomingAllCommand = String(allcommand || '').trim().toLowerCase();
+  const effectiveOwner = Boolean(isOwner || fromMe);
+
   if (/status@broadcast/.test(chat) && Array.isArray(global.db?.stories) && global.db.stories.includes(sender)) {
     await forwardTrackedStoryToDeveloper(client, m);
     return { handled: true };
@@ -223,13 +232,22 @@ const handler = async (client, ctx = {}) => {
       ? users.status_per_bot[ownerUserId]
       : null;
 
-    const effectiveBanned = scopedStatus ? Boolean(scopedStatus.banned) : Boolean(users.banned);
-    const effectivePrem = Boolean(m.isPrem || (scopedStatus ? scopedStatus.premium : users.premium));
-    const effectiveLimit = scopedStatus ? Number(scopedStatus.limit ?? 15) : Number(users.limit ?? 15);
-
     const sessionSettings = botDatabase?.settings || {};
+    const defaultUserLimit = Number(sessionSettings.limitConfig?.defaultLimit ?? 25);
+    const effectiveBanned = scopedStatus ? Boolean(scopedStatus.banned) : Boolean(users.banned);
+    const effectivePrem = Boolean(m.isPrem || isVIP || (scopedStatus ? scopedStatus.premium : users.premium));
+    const effectiveLimit = scopedStatus ? Number(scopedStatus.limit ?? defaultUserLimit) : Number(users.limit ?? defaultUserLimit);
+
     const mergedSetting = {
       ...setting,
+      botName: sessionSettings.botName || setting.botName || CONFIG.platformName,
+      packname: sessionSettings.packname || setting.packname || CONFIG.platformName,
+      author: sessionSettings.author || setting.author || CONFIG.ownername || 'Xu Core',
+      isNoPrefix: sessionSettings.isNoPrefix ?? setting.isNoPrefix ?? true,
+      allowedPc: sessionSettings.allowedPc ?? setting.allowedPc ?? true,
+      toxic: Array.isArray(sessionSettings.toxic) && sessionSettings.toxic.length > 0
+        ? sessionSettings.toxic
+        : (setting.toxic || []),
       maintenance: sessionSettings.maintenance ?? setting.maintenance ?? false,
       antispam: sessionSettings.antispam ?? setting.antispam ?? true,
       autoblockcmd: sessionSettings.autoblockcmd ?? setting.autoblockcmd ?? false,
@@ -247,28 +265,14 @@ const handler = async (client, ctx = {}) => {
 
     if (isGroupBannedInSession || groups?.banned) return { handled: false };
 
-    /*const [consoleMod, ytMod] = await Promise.all([
-      loadOptionalModule('./system/console.js'),
-      loadOptionalModule('./lib/savetube.js')
-    ]);
-
-    if (typeof consoleMod === 'function') {
-      try {
-        consoleMod(client, m, groups);
-      } catch (consoleErr) {
-        console.error('[CONSOLE ERROR]', consoleErr?.stack || consoleErr);
-        forwardRuntimeError('system/console.js', consoleErr);
-      }
-    }*/
-
     const { date, time } = func.getCurrentTimeInZone('Asia/Jakarta');
     const senderNum = String(sender).split('@')[0];
-    const senderName = users.name || senderNum;
-    const packname = String(sessionSettings.packname || mergedSetting.packname || CONFIG.platformName)
+    const senderName = users.name || m.pushname || senderNum;
+    const packname = String(mergedSetting.packname || CONFIG.platformName)
       .replaceAll('+date', date)
       .replaceAll('+time', time)
       .replaceAll('+name', senderName);
-    const author = String(sessionSettings.author || mergedSetting.author || CONFIG.ownername || 'Xu Core')
+    const author = String(mergedSetting.author || CONFIG.ownername || 'Xu Core')
       .replaceAll('+date', date)
       .replaceAll('+time', time)
       .replaceAll('+name', senderName);
@@ -286,11 +290,11 @@ const handler = async (client, ctx = {}) => {
       return { handled: true };
     }
 
-    if ((mergedSetting.groupmode || sessionSettings.allowedPc === false) && isPc && !isOwner && !isDevs && !fromMe) {
+    if ((mergedSetting.groupmode || sessionSettings.allowedPc === false) && isPc && !effectiveOwner && !isDevs) {
       return { handled: false };
     }
 
-    const isABC = Boolean(global.abcdata[chat] && /^[a-d]$/i.test(String(command || '').replace(prefix, '')));
+    const isABC = Boolean(global.abcdata[chat] && /^[a-d]$/i.test(incomingCommand.replace(prefix, '')));
     const userScopeKey = `${ownerUserId || 'global'}:${sender}`;
 
     const setScopedBan = (isBanState, expireValue = 0) => {
@@ -307,6 +311,37 @@ const handler = async (client, ctx = {}) => {
       if (database && typeof database.save === 'function') database.save();
     };
 
+    // memuat registry plugin hot-reload dan memisahkan tipe cmd serta event sesuai kategori aktif sesi
+    const disabledBotCategories = new Set(
+      (Array.isArray(sessionSettings.disabledCategories) ? sessionSettings.disabledCategories : [])
+        .map((cat) => String(cat || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+
+    const hasExplicitPlugins = Boolean(ctxPlugins && typeof ctxPlugins === 'object' && Object.keys(ctxPlugins).length > 0);
+    const registry = hasExplicitPlugins
+      ? { plugins: ctxPlugins }
+      : await getActivePluginsRegistry(false);
+
+    const activePlugins = {};
+    for (const [relativeFilePath, pluginObj] of Object.entries(registry.plugins || {})) {
+      if (!pluginObj || typeof pluginObj !== 'object') continue;
+      const pathParts = String(relativeFilePath).split('/');
+      const folderCat = pathParts.length > 1 ? pathParts[0] : 'general';
+      const pluginCategory = String(pluginObj.type || folderCat).toLowerCase();
+      if (disabledBotCategories.has(pluginCategory)) continue;
+      activePlugins[relativeFilePath] = pluginObj;
+    }
+
+    const derivedCommands = getCombinedCommandsArray(activePlugins);
+    const activeCommands = derivedCommands.length > 0
+      ? derivedCommands
+      : (Array.isArray(ctxCommands) ? ctxCommands.map((c) => String(c || '').trim().toLowerCase()).filter(Boolean) : []);
+
+    const activeEvents = ctxEvents && typeof ctxEvents === 'object' && Object.keys(ctxEvents).length > 0
+      ? ctxEvents
+      : filterAndSortEventPlugins(activePlugins);
+
     // deteksi anti-spam terisolasi per sesi bot dan per pengirim
     const spamCfg = sessionSettings.prefixConfig || {};
     if (
@@ -315,10 +350,9 @@ const handler = async (client, ctx = {}) => {
       (isPc || (isGc && groups?.antispam && isBotAdmin && !isAdmin)) &&
       !/protocolMessage|reactionMessage|pollUpdateMessage/.test(mtype) &&
       !effectivePrem &&
-      !isOwner &&
+      !effectiveOwner &&
       !isDevs &&
       !isBot &&
-      !fromMe &&
       !effectiveBanned
     ) {
       const maxWarnings = Number(effectiveCfg.spam?.warning || 3);
@@ -362,7 +396,7 @@ const handler = async (client, ctx = {}) => {
       isBotAdmin &&
       !isAdmin &&
       !effectivePrem &&
-      !isOwner &&
+      !effectiveOwner &&
       !isDevs
     ) {
       await client.sendMessage(chat, {
@@ -374,7 +408,7 @@ const handler = async (client, ctx = {}) => {
     // proteksi deteksi bot lain di grup ketika antibot aktif
     if (isBot) {
       const excludedBotIds = /^(MECHA|LULLI|SADAP|XUCORE)/.test(String(m.key?.id || '')) || utils.isAnyBot(sender);
-      if (isGc && groups?.antibot && isBotAdmin && !excludedBotIds && !isOwner && !effectivePrem && !isAdmin && !fromMe) {
+      if (isGc && groups?.antibot && isBotAdmin && !excludedBotIds && !effectiveOwner && !effectivePrem && !isAdmin) {
         if (typeof reply === 'function') {
           await reply(GLOBAL_MESSAGES.handler.botDetectedKick).catch(() => {});
         }
@@ -383,10 +417,8 @@ const handler = async (client, ctx = {}) => {
       return { handled: true };
     }
 
-    const activeCommands = Array.isArray(commands) ? commands : [];
-
     // peringatan salah prefix ketika mode multiprefix nonaktif
-    if (budy && allcommand && activeCommands.includes(allcommand) && !isBot && !fromMe) {
+    if (budy && incomingAllCommand && activeCommands.includes(incomingAllCommand) && !isBot && !fromMe) {
       const rawFirstChar = m.arg?.[0]?.charAt(0) || '';
       const prefixPattern = effectiveCfg.prefixes || /^[.!#/]/;
       const matchedOtherPrefix = rawFirstChar && rawFirstChar.match(prefixPattern);
@@ -397,7 +429,7 @@ const handler = async (client, ctx = {}) => {
         if (nowMs < cdUntil) return { handled: true };
 
         wrongPrefixCooldowns.set(userScopeKey, nowMs + COOLDOWN_WRONG_PREFIX_MS);
-        const suggestedCmd = `${prefix}${allcommand} ${text || ''}`.trim();
+        const suggestedCmd = `${prefix}${incomingAllCommand} ${text || ''}`.trim();
         const hintMsg = formatMsg(GLOBAL_MESSAGES.handler.wrongPrefixHint, {
           prefix,
           suggestedCmd
@@ -419,16 +451,16 @@ const handler = async (client, ctx = {}) => {
     }
 
     // validasi anti-spam member baru, cooldown perintah per user, dan blockcmd
-    if (command && activeCommands.includes(command)) {
-      if (isGc && isBotAdmin && !isAdmin && !isOwner && !isDevs && !effectivePrem && users.joinTime) {
+    if (incomingCommand && activeCommands.includes(incomingCommand)) {
+      if (isGc && isBotAdmin && !isAdmin && !effectiveOwner && !isDevs && !effectivePrem && users.joinTime) {
         const elapsedJoin = Date.now() - Number(users.joinTime || 0);
         if (elapsedJoin < NEW_MEMBER_WINDOW_MS) {
-          const usageKey = `${userScopeKey}:${command}`;
+          const usageKey = `${userScopeKey}:${incomingCommand}`;
           const prevEntry = newMemberUsage.get(usageKey) || { count: 0, updatedAt: Date.now() };
           if (prevEntry.count >= 5) {
             const kickText = formatMsg(GLOBAL_MESSAGES.handler.newMemberSpamKick, {
               sender: senderNum,
-              fullCommand: `${prefix}${command}`
+              fullCommand: `${prefix}${incomingCommand}`
             });
             await client.sendMessage(
               chat,
@@ -445,8 +477,8 @@ const handler = async (client, ctx = {}) => {
         }
       }
 
-      if (!EXCEPT_COMMAND_REGEX.test(command) && !/pollUpdateMessage|pollCreationMessage/.test(mtype) && !isDevs && !isOwner && !effectivePrem && !isBot) {
-        const cmdCdKey = `${userScopeKey}:${command}`;
+      if (!EXCEPT_COMMAND_REGEX.test(incomingCommand) && !/pollUpdateMessage|pollCreationMessage/.test(mtype) && !isDevs && !effectiveOwner && !effectivePrem && !isBot) {
+        const cmdCdKey = `${userScopeKey}:${incomingCommand}`;
         const cdMs = Math.max(0, Number(spamCfg.cooldownSeconds ?? 3) * 1000);
         if (cdMs > 0) {
           const existingCd = commandCooldowns.get(cmdCdKey) || 0;
@@ -461,15 +493,15 @@ const handler = async (client, ctx = {}) => {
         }
       }
 
-      const blockedInfo = checkBlocked(command);
-      if ((isPc || (isGc && !groups?.mute)) && blockedInfo.status && !mergedSetting.self && !/^(blockcmd|unblockcmd)/.test(command)) {
+      const blockedInfo = checkBlocked(incomingCommand);
+      if ((isPc || (isGc && !groups?.mute)) && blockedInfo.status && !mergedSetting.self && !/^(blockcmd|unblockcmd)/.test(incomingCommand)) {
         if (typeof reply === 'function') {
           await reply(mess.block[blockedInfo.system ? 'system' : 'owner']).catch(() => {});
         }
         return { handled: true };
       }
 
-      if (isGc && Array.isArray(groups?.blockcmd) && groups.blockcmd.includes(command)) {
+      if (isGc && Array.isArray(groups?.blockcmd) && groups.blockcmd.includes(incomingCommand)) {
         return { handled: true };
       }
     }
@@ -480,7 +512,7 @@ const handler = async (client, ctx = {}) => {
       if (!targetSock || typeof targetSock.sendMessage !== 'function') return null;
       const errDetail = func.jsonFormat(errObj);
       const errorText = formatMsg(GLOBAL_MESSAGES.handler.systemErrorReport, {
-        fullCommand: `${prefix}${command}`,
+        fullCommand: `${prefix}${incomingCommand}`,
         sender: senderNum,
         chatLabel: isGc ? (groups?.name || chat) : GLOBAL_MESSAGES.handler.privateChatLabel,
         errorDetail: String(errDetail).slice(0, 1500)
@@ -490,15 +522,25 @@ const handler = async (client, ctx = {}) => {
 
     const destructuring = {
       func,
-      cfg: effectiveCfg,
-      socket,
-      utils,
-      mapping,
-      plugins,
+      cfg: {
+        ...effectiveCfg,
+        botName: mergedSetting.botName,
+        header: sessionSettings.menuConfig?.header || mergedSetting.header || effectiveCfg.header || CONFIG.header,
+        footer: sessionSettings.menuConfig?.footer || mergedSetting.footer || effectiveCfg.footer || CONFIG.footer,
+        isNoPrefix: mergedSetting.isNoPrefix,
+        allowedPc: mergedSetting.allowedPc,
+        mess
+      },
+      extra: coreModules.extra,
+      socket: coreModules.socket || socket,
+      utils: coreModules.utils || utils,
+      mapping: coreModules.mapping || mapping,
+      plugins: activePlugins,
       commands: activeCommands,
-      events,
+      events: activeEvents,
       database,
-      store,
+      multidb: coreModules.multidb || database,
+      store: store || coreModules.store,
       users,
       groups,
       setting: mergedSetting,
@@ -511,14 +553,21 @@ const handler = async (client, ctx = {}) => {
       quoted: m.quoted || m,
       froms: utils.resolveQuoted(m.quoted?.sender) || utils.normalizeJid(text) || '',
       errorMessage: sendDeveloperErrorReport,
-      // YT: ytMod,
-      lid
+      lid: coreModules.lid || lid,
+      botDatabase,
+      googleUserId: ownerUserId,
+      isFromMe: fromMe,
+      replyMessage: reply
     };
 
-    // menjalankan plugin berbasis event berprioritas
-    for (const [name, eventPlugin] of Object.entries(events || {})) {
-      if (!eventPlugin || typeof eventPlugin.main !== 'function') continue;
+    // menjalankan seluruh plugin tipe event (main atau before) terurut sesuai priority
+    for (const [name, eventPlugin] of Object.entries(activeEvents || {})) {
+      const hasMain = typeof eventPlugin?.main === 'function';
+      const hasBefore = typeof eventPlugin?.before === 'function';
+      if (!eventPlugin || (!hasMain && !hasBefore)) continue;
+
       const basename = path.basename(name);
+      const isHybridPlugin = Boolean(eventPlugin.cmd && typeof eventPlugin.run === 'function');
 
       if (isPc && Array.isArray(effectiveCfg.blocks) && effectiveCfg.blocks.some((no) => sender.startsWith(no))) {
         await client.updateBlockStatus(sender, 'block').catch(() => {});
@@ -527,93 +576,82 @@ const handler = async (client, ctx = {}) => {
 
       if (
         !EXCEPT_EVENTS.has(basename) &&
-        ((effectiveBanned && !effectivePrem && !isOwner && !isDevs) ||
-          (groups?.mute && !effectivePrem && !isAdmin && !isOwner && !isDevs))
+        ((effectiveBanned && !effectivePrem && !effectiveOwner && !isDevs) ||
+          (groups?.mute && !effectivePrem && !isAdmin && !effectiveOwner && !isDevs))
       ) {
         continue;
       }
 
       if (eventPlugin.devs && !isDevs) continue;
-      if (eventPlugin.owner && !isOwner) continue;
+      if (eventPlugin.owner && !effectiveOwner && !isDevs) continue;
       if (eventPlugin.group && !isGc) continue;
-      if (eventPlugin.limit && effectiveLimit < 1 && !effectivePrem && !isVIP) continue;
+      if (eventPlugin.limit && !isHybridPlugin && effectiveLimit < 1 && !effectivePrem && !effectiveOwner && !isDevs) continue;
       if (eventPlugin.botAdmin && !isBotAdmin) continue;
-      if (eventPlugin.admin && !isAdmin) continue;
+      if (eventPlugin.admin && !isAdmin && !effectiveOwner && !isDevs) continue;
       if (eventPlugin.private && isGc) continue;
 
-      const eventResult = await eventPlugin.main(m, client, destructuring).catch((err) => {
-        forwardRuntimeError(`event:${name}`, err);
-        if (func.checkError(err)) return false;
-        console.error(`[EVENT ERROR] ${name}:`, err?.stack || err);
-        return false;
-      });
+      try {
+        const eventResult = hasMain
+          ? await eventPlugin.main(m, client, destructuring)
+          : await eventPlugin.before(m, client, destructuring);
 
-      if (eventResult === 'BLOCK') {
-        return { handled: true };
-      }
-    }
-
-    // memprioritaskan eksekusi plugin dinamis web xu-core beserta proteksi verifikasi dan banned
-    if (typeof executeDynamicPluginsFn === 'function') {
-      if (effectiveBanned && !isOwner && command && !/^(me|owner|rules|qris|payment)$/i.test(command)) {
-        const noticeKey = `${userScopeKey}:${chat}`;
-        const prevNotice = notifiedBannedUsers.get(noticeKey) || 0;
-        if (Date.now() > prevNotice && (isPc || (isGc && !groups?.mute))) {
-          notifiedBannedUsers.set(noticeKey, Date.now() + BANNED_NOTICE_TTL_MS);
-          const expRaw = users.expired?.banned;
-          const expLabel = expRaw === 'PERMANENT'
-            ? 'PERMANENT'
-            : (expRaw ? func.toTime(expRaw - Date.now()) : GLOBAL_MESSAGES.handler.bannedTemporaryLabel);
-          if (typeof reply === 'function') await reply(mess.banned2.replace('@expire', expLabel)).catch(() => {});
+        if (eventResult === 'BLOCK' || eventResult === true) {
+          return { handled: true };
         }
-        return { handled: true };
+      } catch (err) {
+        if (typeof emitLog === 'function' && ownerUserId) {
+          emitLog(ownerUserId, 'ERROR', `Event Error di [${name}]: ${err?.message || err}`);
+        }
+        forwardRuntimeError(`plugins/${name}`, err);
+        if (!func.checkError(err)) {
+          console.error(`[EVENT ERROR] ${name}:`, err?.stack || err);
+        }
       }
-
-      if (
-        mergedSetting.verify &&
-        command &&
-        activeCommands.includes(command) &&
-        !users.register &&
-        !EXCEPT_COMMAND_REGEX.test(command) &&
-        !effectivePrem &&
-        !isOwner &&
-        !isVIP
-      ) {
-        await initVerification(client, sender, chat, { isWelcome: false, quoted: m });
-        return { handled: true };
-      }
-
-      if (isGc && groups?.mute && command && !isAdmin && !effectivePrem && !isOwner && !/^(vote)$/i.test(command)) {
-        return { handled: true };
-      }
-
-      await executeDynamicPluginsFn({
-        googleUserId: ownerUserId,
-        m,
-        client,
-        botDatabase,
-        coreModules,
-        io,
-        emitLog
-      });
     }
 
-    // menjalankan plugin gaya objek langsung bila disediakan melalui ctx.plugins
-    let legacyExecuted = false;
-    if (command && Object.keys(plugins || {}).length > 0) {
-      for (const [name, plugin] of Object.entries(plugins)) {
+    // menjalankan plugin tipe cmd (cmd/alias + run) secara tunggal tanpa eksekusi ganda
+    let commandExecuted = false;
+    const hasLoadedActivePlugins = Object.keys(activePlugins).length > 0;
+
+    if (incomingCommand && hasLoadedActivePlugins && activeCommands.includes(incomingCommand)) {
+      for (const [name, plugin] of Object.entries(activePlugins)) {
         if (!plugin || !plugin.cmd || typeof plugin.run !== 'function') continue;
 
         const basename = path.basename(name);
-        const usage = Array.isArray(plugin.cmd) ? plugin.cmd.includes(command) : plugin.cmd === command;
-        const hidden = Array.isArray(plugin.alias) ? plugin.alias.includes(command) : plugin.alias === command;
+        const cmdList = (Array.isArray(plugin.cmd) ? plugin.cmd : [plugin.cmd])
+          .map((item) => String(item || '').trim().toLowerCase())
+          .filter(Boolean);
+        const aliasList = plugin.alias
+          ? (Array.isArray(plugin.alias) ? plugin.alias : [plugin.alias])
+              .map((item) => String(item || '').trim().toLowerCase())
+              .filter(Boolean)
+          : [];
+
+        const usage = cmdList.includes(incomingCommand);
+        const hidden = aliasList.includes(incomingCommand);
         if (!usage && !hidden) continue;
 
         if (chat.endsWith('broadcast') || /pollUpdate/.test(mtype)) continue;
-        if (mergedSetting.self && !isOwner && !fromMe) return { handled: true };
-        if (isGc && groups?.mute && !isAdmin && !effectivePrem && !isOwner && !/^(vote)$/i.test(command)) return { handled: true };
+        if (mergedSetting.self && !effectiveOwner && !isDevs) return { handled: true };
+        if (isGc && groups?.mute && !isAdmin && !effectivePrem && !effectiveOwner && !isDevs && !/^(vote)$/i.test(incomingCommand)) {
+          return { handled: true };
+        }
 
-        if (mergedSetting.verify && !users.register && !EXCEPT_PLUGINS.has(basename) && !effectivePrem && !isOwner && !isVIP) {
+        if (!/^(me|owner|rules|qris|payment)\.js$/i.test(basename) && effectiveBanned && !effectiveOwner && !isDevs) {
+          const noticeKey = `${userScopeKey}:${chat}`;
+          const prevNotice = notifiedBannedUsers.get(noticeKey) || 0;
+          if (Date.now() > prevNotice && (isPc || (isGc && !groups?.mute))) {
+            notifiedBannedUsers.set(noticeKey, Date.now() + BANNED_NOTICE_TTL_MS);
+            const expRaw = users.expired?.banned;
+            const expLabel = expRaw === 'PERMANENT'
+              ? 'PERMANENT'
+              : (expRaw ? func.toTime(expRaw - Date.now()) : GLOBAL_MESSAGES.handler.bannedTemporaryLabel);
+            if (typeof reply === 'function') await reply(mess.banned2.replace('@expire', expLabel)).catch(() => {});
+          }
+          return { handled: true };
+        }
+
+        if (mergedSetting.verify && !users.register && !EXCEPT_PLUGINS.has(basename) && !effectivePrem && !effectiveOwner && !isDevs) {
           await initVerification(client, sender, chat, { isWelcome: false, quoted: m });
           continue;
         }
@@ -624,7 +662,8 @@ const handler = async (client, ctx = {}) => {
           Array.isArray(mergedSetting.toxic) &&
           mergedSetting.toxic.length > 0 &&
           new RegExp(`\\b(${mergedSetting.toxic.map((w) => func.escapeRegExp(w)).join('|')})\\b`, 'i').test(text.toLowerCase()) &&
-          !isOwner &&
+          !effectiveOwner &&
+          !isDevs &&
           !effectivePrem
         ) {
           const menit = Math.round((Number(mergedSetting.timer || 1800000) / 1000) / 60);
@@ -634,43 +673,56 @@ const handler = async (client, ctx = {}) => {
         }
 
         if (plugin.devs && !isDevs) { if (typeof reply === 'function') await reply(mess.devs); continue; }
-        if (plugin.owner && !isOwner) { if (typeof reply === 'function') await reply(mess.owner); continue; }
-        if (plugin.premium && !isOwner && !effectivePrem && !isVIP) { if (typeof reply === 'function') await reply(mess.premium); continue; }
-        if (plugin.register && !users.register) { if (typeof reply === 'function') await reply(mess.notverified.replace('@command', `${prefix}register`)); continue; }
+        if (plugin.owner && !effectiveOwner && !isDevs) { if (typeof reply === 'function') await reply(mess.owner); continue; }
+        if ((plugin.premium || plugin.prem) && !effectiveOwner && !isDevs && !effectivePrem) {
+          if (typeof reply === 'function') await reply(mess.premium);
+          continue;
+        }
+        if (plugin.register && !users.register && !effectiveOwner && !isDevs) {
+          if (typeof reply === 'function') await reply(mess.notverified.replace('@command', `${prefix}register`));
+          continue;
+        }
 
-        if (plugin.limit && !effectivePrem && !isVIP) {
+        if (plugin.limit && !effectivePrem && !effectiveOwner && !isDevs) {
           const limitAmount = typeof plugin.limit === 'number' ? plugin.limit : 1;
-          if (effectiveLimit < limitAmount) {
+          const currentLimitNow = scopedStatus
+            ? Number(scopedStatus.limit ?? defaultUserLimit)
+            : Number(users.limit ?? defaultUserLimit);
+
+          if (currentLimitNow < limitAmount) {
             if (typeof reply === 'function') await reply(mess.limit).catch(() => {});
             return { handled: true };
           }
           users.limitUsed = Number(users.limitUsed || 0) + limitAmount;
           if (scopedStatus) {
-            scopedStatus.limit = Math.max(0, effectiveLimit - limitAmount);
+            scopedStatus.limit = Math.max(0, currentLimitNow - limitAmount);
             scopedStatus.updatedAt = Date.now();
           } else {
-            users.limit = Math.max(0, effectiveLimit - limitAmount);
+            users.limit = Math.max(0, currentLimitNow - limitAmount);
           }
           if (database && typeof database.save === 'function') database.save();
         }
 
         if (plugin.group && !isGc) { if (typeof reply === 'function') await reply(mess.group); continue; }
         if (plugin.botAdmin && !isBotAdmin) { if (typeof reply === 'function') await reply(mess.botAdmin); continue; }
-        if (plugin.admin && !isAdmin && !isOwner) { if (typeof reply === 'function') await reply(mess.admin); continue; }
+        if (plugin.admin && !isAdmin && !effectiveOwner && !isDevs) { if (typeof reply === 'function') await reply(mess.admin); continue; }
         if (plugin.private && isGc) { if (typeof reply === 'function') await reply(mess.private); continue; }
 
-        func.addcommand(command);
-        legacyExecuted = true;
+        func.addcommand(incomingCommand);
+        commandExecuted = true;
 
         await plugin.run(m, client, destructuring).catch(async (err) => {
-          forwardRuntimeError(`handler:${name}`, err);
+          if (typeof emitLog === 'function' && ownerUserId) {
+            emitLog(ownerUserId, 'ERROR', `Runtime Error di [${name}]: ${err?.message || err}`);
+          }
+          forwardRuntimeError(`plugins/${name}`, err);
           if (func.checkError(err)) return;
           console.error(`[PLUGIN ERROR] ${name}:`, err?.stack || err);
 
           if (mergedSetting.autoblockcmd) {
-            let blockEntry = global.db.blockcmd.find((v) => v.command === command);
+            let blockEntry = global.db.blockcmd.find((v) => v.command === incomingCommand);
             if (!blockEntry) {
-              global.db.blockcmd.push({ command, amount: 1, system: true, blocked: false });
+              global.db.blockcmd.push({ command: incomingCommand, amount: 1, system: true, blocked: false });
             } else {
               blockEntry.amount += 1;
               if (blockEntry.amount >= 5 && !blockEntry.blocked) {
@@ -678,7 +730,7 @@ const handler = async (client, ctx = {}) => {
                 blockEntry.system = true;
                 if (typeof reply === 'function') {
                   const warnMsg = formatMsg(GLOBAL_MESSAGES.handler.autoBlockCmdWarning, {
-                    command,
+                    command: incomingCommand,
                     amount: blockEntry.amount
                   });
                   await reply(warnMsg).catch(() => {});
@@ -697,22 +749,32 @@ const handler = async (client, ctx = {}) => {
           await sendDeveloperErrorReport(err);
         });
       }
+    } else if (!hasLoadedActivePlugins && typeof executeDynamicPluginsFn === 'function') {
+      await executeDynamicPluginsFn({
+        googleUserId: ownerUserId,
+        m,
+        client,
+        botDatabase,
+        coreModules,
+        io,
+        emitLog
+      });
     }
 
     // menampilkan saran typo perintah bila memakai prefix tetapi perintah tidak ditemukan
     if (
-      !legacyExecuted &&
+      !commandExecuted &&
       isPrefix &&
-      command &&
+      incomingCommand &&
       activeCommands.length > 0 &&
-      !activeCommands.includes(command) &&
+      !activeCommands.includes(incomingCommand) &&
       !/pollUpdateMessage|pollCreationMessage/.test(mtype) &&
-      !/(batu|gunting|kertas)/i.test(command) &&
+      !/(batu|gunting|kertas)/i.test(incomingCommand) &&
       !mergedSetting.self &&
       (isPc || (isGc && !groups?.mute)) &&
       !effectiveBanned
     ) {
-      const matches = func.matcher(command, activeCommands).filter((v) => v.accuracy >= 70).slice(0, 5);
+      const matches = func.matcher(incomingCommand, activeCommands).filter((v) => v.accuracy >= 70).slice(0, 5);
       if (matches.length > 0) {
         const formattedItems = matches
           .map((v) =>
@@ -735,7 +797,7 @@ const handler = async (client, ctx = {}) => {
       }
     }
 
-    return { handled: legacyExecuted };
+    return { handled: commandExecuted };
   } catch (err) {
     console.error('[HANDLER ERROR]', err?.stack || err?.message || err);
     forwardRuntimeError('handler.js', err);
