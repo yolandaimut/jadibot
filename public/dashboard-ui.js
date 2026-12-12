@@ -1373,10 +1373,150 @@ export function bindDashboardUiSocketListeners() {
   });
 }
 
-// inisialisasi pengaya ui dashboard: carousel paket, izin tekan-lama edit teks di mobile, dan tombol ikon semua textarea
+// inisialisasi pengaya ui dashboard: overlay chat seamless, carousel paket, izin tekan-lama mobile, dan tombol ikon textarea
 export function initDashboardUiEnhancements() {
   setupRestoreDropzoneHandlers();
   bindDashboardUiSocketListeners();
+
+  // siapkan pengelola overlay chat seamless agar perpindahan dashboard dan chat tetap fullscreen
+  if (!window._xuSeamlessChatControllerBound) {
+    window._xuSeamlessChatControllerBound = true;
+
+    const syncParentStateToChatFrame = () => {
+      const frameEl = getEl('xuSeamlessChatFrame');
+      if (!frameEl || frameEl.dataset.loaded !== '1' || !frameEl.contentWindow) return;
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      const activeTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      try {
+        frameEl.contentWindow.postMessage(
+          { type: 'xu:parent:sync', theme: activeTheme, isFullscreen: isFs },
+          window.location.origin
+        );
+      } catch {}
+    };
+
+    window.openSeamlessChatOverlay = (defaultMode = 'community') => {
+      const overlayEl = getEl('xuSeamlessChatOverlay');
+      const frameEl = getEl('xuSeamlessChatFrame');
+      if (!overlayEl || !frameEl) {
+        window.location.href = defaultMode === 'inbox' ? '/chat?tab=inbox' : '/chat';
+        return;
+      }
+
+      if (uiState.isDrawerOpen) toggleHamburgerDrawer(false);
+
+      const normalizedMode = defaultMode === 'inbox' ? 'inbox' : 'community';
+      const targetEmbedUrl = normalizedMode === 'inbox' ? '/chat?embed=1&tab=inbox' : '/chat?embed=1';
+      const visibleUrl = normalizedMode === 'inbox' ? '/chat?tab=inbox' : '/chat';
+
+      if (frameEl.dataset.loaded !== '1') {
+        frameEl.dataset.loaded = '1';
+        frameEl.src = targetEmbedUrl;
+      } else if (frameEl.contentWindow) {
+        try {
+          frameEl.contentWindow.postMessage(
+            {
+              type: 'xu:chat:activate',
+              mode: normalizedMode,
+              theme: document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark',
+              isFullscreen: Boolean(document.fullscreenElement || document.webkitFullscreenElement)
+            },
+            window.location.origin
+          );
+        } catch {}
+      }
+
+      overlayEl.classList.remove('hidden');
+      document.documentElement.classList.add('xu-seamless-chat-open');
+      document.body.classList.add('xu-seamless-chat-open');
+
+      try {
+        if (!window.history.state?.xuSeamlessChat) {
+          window.history.pushState({ xuSeamlessChat: true, mode: normalizedMode }, '', visibleUrl);
+        } else {
+          window.history.replaceState({ xuSeamlessChat: true, mode: normalizedMode }, '', visibleUrl);
+        }
+      } catch {}
+
+      syncParentStateToChatFrame();
+    };
+
+    window.closeSeamlessChatOverlay = (useHistoryBack = false) => {
+      const overlayEl = getEl('xuSeamlessChatOverlay');
+      if (!overlayEl || overlayEl.classList.contains('hidden')) return;
+
+      if (useHistoryBack && window.history.state?.xuSeamlessChat) {
+        window.history.back();
+        return;
+      }
+
+      overlayEl.classList.add('hidden');
+      document.documentElement.classList.remove('xu-seamless-chat-open');
+      document.body.classList.remove('xu-seamless-chat-open');
+      syncBodyScrollLockState();
+
+      if (window.location.pathname === '/chat') {
+        try {
+          window.history.replaceState(null, '', '/dashboard');
+        } catch {}
+      }
+
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+    };
+
+    // cegat semua tautan menuju /chat di dashboard agar dibuka secara seamless tanpa reload
+    document.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      const anchorEl = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!anchorEl || anchorEl.target === '_blank') return;
+
+      const rawHref = String(anchorEl.getAttribute('href') || '').trim();
+      if (rawHref !== '/chat' && !rawHref.startsWith('/chat?')) return;
+
+      event.preventDefault();
+      const mode = rawHref.includes('tab=inbox') ? 'inbox' : 'community';
+      window.openSeamlessChatOverlay(mode);
+    });
+
+    window.addEventListener('popstate', () => {
+      const overlayEl = getEl('xuSeamlessChatOverlay');
+      if (overlayEl && !overlayEl.classList.contains('hidden') && !window.history.state?.xuSeamlessChat) {
+        window.closeSeamlessChatOverlay(false);
+      }
+    });
+
+    document.addEventListener('fullscreenchange', syncParentStateToChatFrame);
+    document.addEventListener('webkitfullscreenchange', syncParentStateToChatFrame);
+
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver(syncParentStateToChatFrame).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme']
+      });
+    }
+
+    window.addEventListener('message', (event) => {
+      if (event.origin !== window.location.origin) return;
+      const msg = event.data || {};
+      if (msg.type === 'xu:chat:ready') {
+        syncParentStateToChatFrame();
+      } else if (msg.type === 'xu:chat:close') {
+        window.closeSeamlessChatOverlay(true);
+      } else if (msg.type === 'xu:chat:theme' && (msg.theme === 'dark' || msg.theme === 'light')) {
+        const currentTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+        if (currentTheme !== msg.theme) {
+          document.documentElement.setAttribute('data-theme', msg.theme);
+          document.documentElement.classList.toggle('dark', msg.theme === 'dark');
+          try { localStorage.setItem('xucore_theme_pref', msg.theme); } catch {}
+          if (typeof window.applyAccentTheme === 'function') window.applyAccentTheme(msg.theme);
+        }
+      }
+    });
+  }
 
   // izinkan menu edit teks bawaan saat tekan-lama di input/textarea perangkat sentuh tanpa membuka klik kanan desktop
   if (document.body && document.body.dataset.xuEditableContextBound !== '1') {

@@ -2419,6 +2419,41 @@
       opacity: 1;
     }
   </style>
+  <style id="xuSeamlessChatStyles">
+    /* overlay chat seamless di atas dashboard agar mode fullscreen tidak pernah terputus */
+    #xuSeamlessChatOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 65;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background-color: var(--bg-page);
+      transform: translate3d(0, 0, 0);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    #xuSeamlessChatOverlay.hidden {
+      display: none !important;
+    }
+    #xuSeamlessChatFrame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background-color: var(--bg-page);
+    }
+    html.xu-seamless-chat-open,
+    body.xu-seamless-chat-open {
+      overflow: hidden !important;
+      overscroll-behavior: none !important;
+    }
+    html.xu-seamless-chat-open #xuCoreMusicRoot {
+      z-index: 90 !important;
+    }
+  </style>
 </head>
 
 <body class="bg-animated-cyber-grid min-h-screen flex flex-col selection:bg-slate-700 selection:text-white antialiased">
@@ -5987,6 +6022,10 @@
       </div>
     </footer>
   </section>
+
+  <div id="xuSeamlessChatOverlay" class="hidden" aria-label="Xu Core Community Chat">
+    <iframe id="xuSeamlessChatFrame" title="Xu Core Community Chat" allow="fullscreen; microphone; clipboard-read; clipboard-write; autoplay"></iframe>
+  </div>
 
   <!-- toast notifikasi kompak di bawah header -->
   <div id="cyberToastContainer" class="fixed top-14 sm:top-16 right-3 left-3 sm:left-auto sm:w-80 z-50 flex flex-col gap-2 pointer-events-none"></div>
