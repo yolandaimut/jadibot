@@ -198,6 +198,10 @@ import {
 import { askUnifiedAI } from './neosoft.js';
 import { setSessionConfig } from '../system/mapping.js';
 import {
+  getTenantBucket,
+  scheduleTenantRuntimeSave
+} from '../system/tenant-context.js';
+import {
   getGlobalGatewayStatsSnapshot,
   refreshGlobalFeaturesCount
 } from './gateway-stats.js';
@@ -405,64 +409,38 @@ function isLikelyLidNumber(cleanDigits, rawJid = '', globalUsers = {}) {
   return false;
 }
 
-// membaca status user per bot dengan fallback aman untuk entri lama
-function resolveUserBotStatus(dbEntry, ownerUserId, defaultLimit = 25) {
-  const hasRelationalMap = Boolean(dbEntry?.status_per_bot && typeof dbEntry.status_per_bot === 'object');
-  const scoped = hasRelationalMap ? dbEntry.status_per_bot[ownerUserId] : null;
+// memastikan entri user tersedia langsung pada bucket terisolasi milik googleUserId tanpa status_per_bot
+function ensureTenantUserRecord(targetJid, ownerUserId, defaultLimit = 25) {
+  const tenantBucket = getTenantBucket(ownerUserId);
+  if (!tenantBucket) return null;
 
-  if (scoped && typeof scoped === 'object') {
-    return {
-      limit: Number(scoped.limit ?? defaultLimit),
-      premium: Boolean(scoped.premium),
-      banned: Boolean(scoped.banned)
-    };
+  const existingUser = tenantBucket.users[targetJid] && typeof tenantBucket.users[targetJid] === 'object'
+    ? tenantBucket.users[targetJid]
+    : {
+        id: targetJid,
+        jid: targetJid,
+        name: targetJid.split('@')[0],
+        limit: defaultLimit,
+        premium: false,
+        banned: false
+      };
+
+  delete existingUser.status_per_bot;
+  if (typeof existingUser.limit !== 'number' || Number.isNaN(existingUser.limit)) {
+    existingUser.limit = defaultLimit;
   }
+  existingUser.premium = Boolean(existingUser.premium);
+  existingUser.banned = Boolean(existingUser.banned);
 
-  if (!hasRelationalMap && dbEntry && typeof dbEntry === 'object') {
-    return {
-      limit: Number(dbEntry.limit ?? defaultLimit),
-      premium: Boolean(dbEntry.premium),
-      banned: Boolean(dbEntry.banned)
-    };
-  }
-
-  return {
-    limit: defaultLimit,
-    premium: false,
-    banned: false
-  };
-}
-
-// memastikan sub-dokumen status_per_bot tersedia pada entri user global tunggal
-function ensureUserBotStatusMap(targetJid, ownerUserId, defaultLimit = 25) {
-  global.db = global.db || {};
-  global.db.users = global.db.users || {};
-
-  const existingUser = global.db.users[targetJid] || {
-    name: targetJid.split('@')[0]
-  };
-  const resolved = resolveUserBotStatus(existingUser, ownerUserId, defaultLimit);
-
-  if (!existingUser.status_per_bot || typeof existingUser.status_per_bot !== 'object') {
-    existingUser.status_per_bot = {};
-  }
-  if (!existingUser.status_per_bot[ownerUserId]) {
-    existingUser.status_per_bot[ownerUserId] = {
-      limit: resolved.limit,
-      premium: resolved.premium,
-      banned: resolved.banned,
-      updatedAt: Date.now()
-    };
-  }
-
-  global.db.users[targetJid] = existingUser;
+  tenantBucket.users[targetJid] = existingUser;
   return existingUser;
 }
 
-// menyusun daftar user relasional, grup terisolasi, dan groupConfigs aktif per tipe mesin bot
+// menyusun daftar user, grup, dan groupConfigs terisolasi langsung dari bucket googleUserId
 async function buildManagedEntitiesPayload(googleUserId, { forceGroupRefresh = false, botType = '' } = {}) {
   const botDb = readBotDatabase(googleUserId);
-  const globalUsers = global.db?.users || {};
+  const tenantBucket = getTenantBucket(googleUserId);
+  const tenantUsers = tenantBucket?.users || {};
   const globalMetadata = global.db?.metadata || {};
   const defaultLimit = botDb.settings?.limitConfig?.defaultLimit ?? 25;
 
@@ -495,51 +473,39 @@ async function buildManagedEntitiesPayload(googleUserId, { forceGroupRefresh = f
 
   const usersByNumberMap = new Map();
 
-  for (const [jid, dbEntry] of Object.entries(globalUsers)) {
-    if (!/(@s\.whatsapp\.net|@lid)$/i.test(jid)) continue;
+  for (const [jid, dbEntry] of Object.entries(tenantUsers)) {
+    if (!/(@s\.whatsapp\.net|@lid)$/i.test(jid) || !dbEntry || typeof dbEntry !== 'object') continue;
     const cleanNum = jid.split('@')[0].split(':')[0].replace(/\D/g, '');
     if (!cleanNum) continue;
 
-    const hasOwnStatus = Boolean(dbEntry?.status_per_bot?.[googleUserId]);
-    if (!botUniqueNumbersSet.has(cleanNum) && !hasOwnStatus) continue;
-
-    const isLid = isLikelyLidNumber(cleanNum, jid, globalUsers);
+    const isLid = isLikelyLidNumber(cleanNum, jid, tenantUsers);
     const resolvedJid = isLid ? `${cleanNum}@lid` : `${cleanNum}@s.whatsapp.net`;
-    const scopedStatus = resolveUserBotStatus(dbEntry, googleUserId, defaultLimit);
 
     usersByNumberMap.set(cleanNum, {
       jid: resolvedJid,
       rawJid: jid,
       number: cleanNum,
-      name: dbEntry?.name || cleanNum,
-      limit: scopedStatus.limit,
-      premium: scopedStatus.premium,
-      banned: scopedStatus.banned,
-      status_per_bot: {
-        [googleUserId]: scopedStatus
-      },
+      name: dbEntry.name || cleanNum,
+      limit: Number(dbEntry.limit ?? defaultLimit),
+      premium: Boolean(dbEntry.premium),
+      banned: Boolean(dbEntry.banned),
       isLid
     });
   }
 
   for (const cleanNum of botUniqueNumbersSet) {
     if (usersByNumberMap.has(cleanNum)) continue;
-    const isLid = isLikelyLidNumber(cleanNum, '', globalUsers);
+    const isLid = isLikelyLidNumber(cleanNum, '', tenantUsers);
     const resolvedJid = isLid ? `${cleanNum}@lid` : `${cleanNum}@s.whatsapp.net`;
-    const dbEntry = globalUsers[resolvedJid] || globalUsers[`${cleanNum}@s.whatsapp.net`] || globalUsers[`${cleanNum}@lid`] || {};
-    const scopedStatus = resolveUserBotStatus(dbEntry, googleUserId, defaultLimit);
 
     usersByNumberMap.set(cleanNum, {
       jid: resolvedJid,
       rawJid: resolvedJid,
       number: cleanNum,
-      name: dbEntry?.name || cleanNum,
-      limit: scopedStatus.limit,
-      premium: scopedStatus.premium,
-      banned: scopedStatus.banned,
-      status_per_bot: {
-        [googleUserId]: scopedStatus
-      },
+      name: cleanNum,
+      limit: defaultLimit,
+      premium: false,
+      banned: false,
       isLid
     });
   }
@@ -570,7 +536,7 @@ async function buildManagedEntitiesPayload(googleUserId, { forceGroupRefresh = f
   if (participatingMap && typeof participatingMap === 'object') {
     for (const [groupId, grpMeta] of Object.entries(participatingMap)) {
       if (!groupId || !groupId.endsWith('@g.us')) continue;
-      const isBanned = scopedBannedGroupsSet.has(groupId);
+      const isBanned = scopedBannedGroupsSet.has(groupId) || Boolean(tenantBucket?.groups?.[groupId]?.banned);
       const participants = Array.isArray(grpMeta?.participants) ? grpMeta.participants : [];
 
       global.db = global.db || {};
@@ -605,7 +571,7 @@ async function buildManagedEntitiesPayload(googleUserId, { forceGroupRefresh = f
 
       if (!isBotMember) continue;
 
-      const isBanned = scopedBannedGroupsSet.has(groupId);
+      const isBanned = scopedBannedGroupsSet.has(groupId) || Boolean(tenantBucket?.groups?.[groupId]?.banned);
       groupsMap.set(groupId, {
         jid: groupId,
         ownerUserId: googleUserId,
@@ -622,7 +588,7 @@ async function buildManagedEntitiesPayload(googleUserId, { forceGroupRefresh = f
   for (const groupId of groupsMap.keys()) {
     expandedGroupConfigs[groupId] = getScopedGroupConfigForBot(googleUserId, groupId);
   }
-  for (const groupId of Object.keys(botDb.settings?.groupConfigs || {})) {
+  for (const groupId of Object.keys(tenantBucket?.groups || {})) {
     if (!expandedGroupConfigs[groupId] && groupId.endsWith('@g.us')) {
       expandedGroupConfigs[groupId] = getScopedGroupConfigForBot(googleUserId, groupId);
     }
@@ -4588,49 +4554,43 @@ export function registerSocketHandlers(io, coreModules) {
       clientSocket.emit('manage:data', managedPayload);
     });
 
-    // memperbarui limit, status premium reseller, dan banned di sub-dokumen status_per_bot
+    // memperbarui limit, status premium, dan banned langsung pada bucket googleUserId milik akun ini
     clientSocket.on('manage:user:update', async (payload) => {
       const targetJid = String(payload?.jid || '').trim();
       if (!/(@s\.whatsapp\.net|@lid)$/i.test(targetJid)) return;
 
       const botDb = readBotDatabase(authenticatedGoogleId);
       const defaultLimit = botDb.settings?.limitConfig?.defaultLimit ?? 25;
-      const existingUser = ensureUserBotStatusMap(targetJid, authenticatedGoogleId, defaultLimit);
-      const botStatus = existingUser.status_per_bot[authenticatedGoogleId];
+      const existingUser = ensureTenantUserRecord(targetJid, authenticatedGoogleId, defaultLimit);
+      if (!existingUser) return;
 
       if (payload?.limit !== undefined && !Number.isNaN(Number(payload.limit))) {
-        botStatus.limit = Math.max(0, parseInt(payload.limit, 10));
+        existingUser.limit = Math.max(0, parseInt(payload.limit, 10));
       }
       if (typeof payload?.premium === 'boolean') {
-        botStatus.premium = payload.premium;
+        existingUser.premium = payload.premium;
       }
       if (typeof payload?.banned === 'boolean') {
-        botStatus.banned = payload.banned;
+        existingUser.banned = payload.banned;
       }
-      botStatus.updatedAt = Date.now();
 
-      existingUser.status_per_bot[authenticatedGoogleId] = botStatus;
-      global.db.users[targetJid] = existingUser;
-
-      if (coreModules.multidb && typeof coreModules.multidb.save === 'function') {
-        coreModules.multidb.save();
-      }
+      scheduleTenantRuntimeSave(authenticatedGoogleId);
 
       emitLog(
         authenticatedGoogleId,
         'INFO',
         formatMsg(GLOBAL_MESSAGES.logs.userUpdated, {
           number: targetJid.split('@')[0],
-          limit: botStatus.limit,
-          premium: botStatus.premium ? 'Ya' : 'Tidak',
-          banned: botStatus.banned ? 'Ya' : 'Tidak'
+          limit: existingUser.limit,
+          premium: existingUser.premium ? 'Ya' : 'Tidak',
+          banned: existingUser.banned ? 'Ya' : 'Tidak'
         })
       );
       const managedPayload = await buildManagedEntitiesPayload(authenticatedGoogleId);
       io.to(`user_${authenticatedGoogleId}`).emit('manage:data', managedPayload);
     });
 
-    // memperbarui massal pada sub-dokumen status_per_bot milik bot aktif
+    // memperbarui massal data user langsung pada bucket googleUserId milik akun ini
     clientSocket.on('manage:users:bulkUpdate', async (payload) => {
       const rawJids = Array.isArray(payload?.jids) ? payload.jids : [];
       const validJids = rawJids
@@ -4643,30 +4603,24 @@ export function registerSocketHandlers(io, coreModules) {
       const defaultLimit = botDb.settings?.limitConfig?.defaultLimit ?? 25;
 
       for (const targetJid of validJids) {
-        const existingUser = ensureUserBotStatusMap(targetJid, authenticatedGoogleId, defaultLimit);
-        const botStatus = existingUser.status_per_bot[authenticatedGoogleId];
+        const existingUser = ensureTenantUserRecord(targetJid, authenticatedGoogleId, defaultLimit);
+        if (!existingUser) continue;
 
         if (payload?.addLimit !== undefined && !Number.isNaN(Number(payload.addLimit))) {
-          botStatus.limit = Math.max(0, Number(botStatus.limit || 0) + parseInt(payload.addLimit, 10));
+          existingUser.limit = Math.max(0, Number(existingUser.limit || 0) + parseInt(payload.addLimit, 10));
         }
         if (payload?.setLimit !== undefined && !Number.isNaN(Number(payload.setLimit))) {
-          botStatus.limit = Math.max(0, parseInt(payload.setLimit, 10));
+          existingUser.limit = Math.max(0, parseInt(payload.setLimit, 10));
         }
         if (typeof payload?.premium === 'boolean') {
-          botStatus.premium = payload.premium;
+          existingUser.premium = payload.premium;
         }
         if (typeof payload?.banned === 'boolean') {
-          botStatus.banned = payload.banned;
+          existingUser.banned = payload.banned;
         }
-        botStatus.updatedAt = Date.now();
-
-        existingUser.status_per_bot[authenticatedGoogleId] = botStatus;
-        global.db.users[targetJid] = existingUser;
       }
 
-      if (coreModules.multidb && typeof coreModules.multidb.save === 'function') {
-        coreModules.multidb.save();
-      }
+      scheduleTenantRuntimeSave(authenticatedGoogleId);
 
       emitLog(
         authenticatedGoogleId,
@@ -4678,7 +4632,7 @@ export function registerSocketHandlers(io, coreModules) {
       clientSocket.emit('manage:users:bulkResult', { isSuccess: true, count: validJids.length });
     });
 
-    // menghapus relasi user hanya untuk bot ini dan membersihkan entri global bila tidak dipakai bot lain
+    // menghapus user hanya dari bucket googleUserId milik akun ini tanpa menyentuh akun lain
     clientSocket.on('manage:user:delete', async (payload) => {
       const targetJid = String(payload?.jid || '').trim();
       if (!/(@s\.whatsapp\.net|@lid)$/i.test(targetJid)) return;
@@ -4695,22 +4649,12 @@ export function registerSocketHandlers(io, coreModules) {
           .filter(Boolean)
       );
 
-      if (global.db?.users) {
+      const tenantBucket = getTenantBucket(authenticatedGoogleId);
+      if (tenantBucket?.users) {
         for (const jid of candidateJids) {
-          const entry = global.db.users[jid];
-          if (!entry) continue;
-
-          if (entry.status_per_bot && typeof entry.status_per_bot === 'object') {
-            delete entry.status_per_bot[authenticatedGoogleId];
-            if (Object.keys(entry.status_per_bot).length === 0) {
-              delete global.db.users[jid];
-            } else {
-              global.db.users[jid] = entry;
-            }
-          } else {
-            delete global.db.users[jid];
-          }
+          delete tenantBucket.users[jid];
         }
+        scheduleTenantRuntimeSave(authenticatedGoogleId);
       }
 
       const currentDatabase = readBotDatabase(authenticatedGoogleId);
@@ -4720,10 +4664,6 @@ export function registerSocketHandlers(io, coreModules) {
           return !candidateNumbers.has(cleanEntry);
         });
         writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
-      }
-
-      if (coreModules.multidb && typeof coreModules.multidb.save === 'function') {
-        coreModules.multidb.save();
       }
 
       const labelNumber = [...candidateNumbers][0] || targetJid.split('@')[0];
@@ -4739,7 +4679,7 @@ export function registerSocketHandlers(io, coreModules) {
       clientSocket.emit('manage:user:deleted', { jid: targetJid, number: labelNumber });
     });
 
-    // memperbarui status banned grup secara terpisah antara xu bot dan private bot
+    // memperbarui status banned grup secara terisolasi pada bucket googleUserId milik akun ini
     clientSocket.on('manage:group:update', async (payload) => {
       const targetGroupJid = String(payload?.jid || '').trim();
       if (!targetGroupJid.endsWith('@g.us')) return;
@@ -4766,11 +4706,11 @@ export function registerSocketHandlers(io, coreModules) {
       targetSettings.bannedGroups = Array.from(bannedSet);
       writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
 
-      // bersihkan sisa flag global lama agar tidak memblokir grup lintas tipe bot
-      if (global.db?.groups?.[targetGroupJid]?.banned) {
-        global.db.groups[targetGroupJid].banned = false;
-        if (coreModules.multidb && typeof coreModules.multidb.save === 'function') {
-          coreModules.multidb.save();
+      if (targetBotType === 'xu_bot') {
+        const tenantBucket = getTenantBucket(authenticatedGoogleId);
+        if (tenantBucket?.groups?.[targetGroupJid]) {
+          tenantBucket.groups[targetGroupJid].banned = nextBanned;
+          scheduleTenantRuntimeSave(authenticatedGoogleId);
         }
       }
 

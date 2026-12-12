@@ -25,6 +25,16 @@ import {
   readRawTenantRecord,
   writeRawTenantRecordAtomic
 } from './tenant-db.js';
+import models from '../system/models.js';
+import {
+  clearTenantRuntimeBucket,
+  compactEntityAgainstTemplate,
+  flushTenantRuntimeNow,
+  getCurrentTenantId,
+  getTenantBucket,
+  hydrateEntityWithTemplate,
+  scheduleTenantRuntimeSave
+} from '../system/tenant-context.js';
 
 const ALLOWED_ANNOUNCEMENT_CATEGORIES = ['INFO', 'SUCCESS', 'WARN', 'DANGER'];
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -2536,7 +2546,7 @@ function compactAllGroupConfigsMap(groupConfigsObj = {}) {
   return result;
 }
 
-// mengembangkan seluruh peta groupConfigs ke format lengkap untuk pemakaian di ram, session-manager, dan ui
+// mengembangkan seluruh peta groupConfigs ke format lengkap untuk pemakaian di ram dan dashboard
 function expandAllGroupConfigsMap(groupConfigsObj = {}) {
   const result = {};
   if (!groupConfigsObj || typeof groupConfigsObj !== 'object') return result;
@@ -2548,55 +2558,51 @@ function expandAllGroupConfigsMap(groupConfigsObj = {}) {
   return result;
 }
 
-// membaca state aktif grup dari memori global.db.groups sebagai fallback bila belum ada pengaturan khusus tenant
-function buildGroupConfigFallbackFromGlobalDb(groupJid) {
-  const cleanJid = String(groupJid || '').trim();
-  const rawGlobalGroup = cleanJid && global.db?.groups?.[cleanJid] && typeof global.db.groups[cleanJid] === 'object'
-    ? global.db.groups[cleanJid]
-    : null;
-
-  if (!rawGlobalGroup) {
+// mengubah objek grup runtime milik tenant menjadi format ui modal group control
+function mapTenantRuntimeGroupToUiConfig(runtimeGroupObj = null) {
+  if (!runtimeGroupObj || typeof runtimeGroupObj !== 'object') {
     return { ...GROUP_CONFIG_DEFAULTS };
   }
 
-  const normalizePlaceholderText = (rawText, fallbackText) => {
+  const toUiPlaceholder = (rawText, fallbackText) => {
     const clean = String(rawText || '').trim();
     if (!clean) return fallbackText;
     return clean.replaceAll('+user', '@user').replaceAll('+group', '@group').slice(0, 600);
   };
 
   return expandGroupConfig({
-    welcomeEnabled: Boolean(rawGlobalGroup.welcome),
-    welcomeMessage: normalizePlaceholderText(rawGlobalGroup.welcomeText, GROUP_CONFIG_DEFAULTS.welcomeMessage),
-    goodbyeEnabled: Boolean(rawGlobalGroup.goodbye),
-    goodbyeMessage: normalizePlaceholderText(rawGlobalGroup.goodbyeText, GROUP_CONFIG_DEFAULTS.goodbyeMessage),
-    antiLink: Boolean(rawGlobalGroup.antilink),
-    antiToxic: Boolean(rawGlobalGroup.antitoxic),
-    antidelete: Boolean(rawGlobalGroup.antidelete),
-    antihacked: Boolean(rawGlobalGroup.antihacked),
-    antibot: Boolean(rawGlobalGroup.antibot),
-    antiluar: Boolean(rawGlobalGroup.antiluar),
-    detect: Boolean(rawGlobalGroup.detect),
-    verification: Boolean(rawGlobalGroup.verification),
-    autosholat: Boolean(rawGlobalGroup.autosholat),
-    autokicksider: Boolean(rawGlobalGroup.autokicksider),
-    mute: Boolean(rawGlobalGroup.mute),
-    city: String(rawGlobalGroup.city || 'semarang').trim().slice(0, 48) || 'semarang'
+    welcomeEnabled: Boolean(runtimeGroupObj.welcome),
+    welcomeMessage: toUiPlaceholder(runtimeGroupObj.welcomeText, GROUP_CONFIG_DEFAULTS.welcomeMessage),
+    goodbyeEnabled: Boolean(runtimeGroupObj.goodbye),
+    goodbyeMessage: toUiPlaceholder(runtimeGroupObj.goodbyeText, GROUP_CONFIG_DEFAULTS.goodbyeMessage),
+    antiLink: Boolean(runtimeGroupObj.antilink),
+    antiToxic: Boolean(runtimeGroupObj.antitoxic),
+    antidelete: Boolean(runtimeGroupObj.antidelete),
+    antihacked: Boolean(runtimeGroupObj.antihacked),
+    antibot: Boolean(runtimeGroupObj.antibot),
+    antiluar: Boolean(runtimeGroupObj.antiluar),
+    detect: Boolean(runtimeGroupObj.detect),
+    verification: Boolean(runtimeGroupObj.verification),
+    autosholat: Boolean(runtimeGroupObj.autosholat),
+    autokicksider: Boolean(runtimeGroupObj.autokicksider),
+    mute: Boolean(runtimeGroupObj.mute),
+    city: String(runtimeGroupObj.city || 'semarang').trim().slice(0, 48) || 'semarang'
   });
 }
 
-// menyinkronkan pengaturan grup yang baru disimpan ke global.db.groups agar langsung diterapkan tanpa restart bot
-function syncGroupConfigToRuntimeGlobalDb(groupJid, expandedCfg, coreModules = null) {
-  if (!groupJid || !groupJid.endsWith('@g.us') || !expandedCfg) return;
-  global.db = global.db || {};
-  global.db.groups = global.db.groups || {};
+// menerapkan konfigurasi grup langsung ke bucket runtime terisolasi milik googleUserId tanpa menyentuh bot lain
+function applyGroupConfigToTenantBucket(googleUserId, groupJid, expandedCfg) {
+  const bucket = getTenantBucket(googleUserId);
+  if (!bucket || !groupJid || !groupJid.endsWith('@g.us') || !expandedCfg) return null;
 
-  const existingGlobal = global.db.groups[groupJid] && typeof global.db.groups[groupJid] === 'object'
-    ? global.db.groups[groupJid]
-    : { jid: groupJid };
+  const existingGrp = bucket.groups[groupJid] && typeof bucket.groups[groupJid] === 'object'
+    ? bucket.groups[groupJid]
+    : hydrateEntityWithTemplate({ jid: groupJid }, models.groups);
 
-  global.db.groups[groupJid] = {
-    ...existingGlobal,
+  delete existingGrp.status_per_bot;
+
+  const updatedGrp = {
+    ...existingGrp,
     jid: groupJid,
     welcome: Boolean(expandedCfg.welcomeEnabled),
     welcomeText: String(expandedCfg.welcomeMessage || GROUP_CONFIG_DEFAULTS.welcomeMessage)
@@ -2620,12 +2626,11 @@ function syncGroupConfigToRuntimeGlobalDb(groupJid, expandedCfg, coreModules = n
     city: String(expandedCfg.city || 'semarang').trim().slice(0, 48) || 'semarang'
   };
 
-  if (coreModules?.multidb && typeof coreModules.multidb.save === 'function') {
-    coreModules.multidb.save();
-  }
+  bucket.groups[groupJid] = updatedGrp;
+  return updatedGrp;
 }
 
-// mengambil konfigurasi grup terbaru milik satu akun bot dengan auto-sync dari memori bot jika belum disetel manual
+// mengambil konfigurasi grup terbaru langsung dari bucket terisolasi milik googleUserId
 export function getScopedGroupConfigForBot(googleUserId, groupJid) {
   const cleanUid = String(googleUserId || '').trim();
   const cleanJid = String(groupJid || '').trim();
@@ -2633,10 +2638,9 @@ export function getScopedGroupConfigForBot(googleUserId, groupJid) {
     return { ...GROUP_CONFIG_DEFAULTS };
   }
 
-  const rawTenant = readRawTenantRecord(cleanUid);
-  const rawStoredEntry = rawTenant?.settings?.groupConfigs?.[cleanJid];
-  if (rawStoredEntry && typeof rawStoredEntry === 'object') {
-    return expandGroupConfig(rawStoredEntry);
+  const bucket = getTenantBucket(cleanUid);
+  if (bucket?.groups?.[cleanJid] && typeof bucket.groups[cleanJid] === 'object') {
+    return mapTenantRuntimeGroupToUiConfig(bucket.groups[cleanJid]);
   }
 
   const userDb = readBotDatabase(cleanUid);
@@ -2645,11 +2649,11 @@ export function getScopedGroupConfigForBot(googleUserId, groupJid) {
     return expandGroupConfig(storedEntry);
   }
 
-  return buildGroupConfigFallbackFromGlobalDb(cleanJid);
+  return mapTenantRuntimeGroupToUiConfig(models.groups);
 }
 
-// menyimpan konfigurasi grup secara sparse terisolasi per akun bot dan langsung menerapkan ke sesi aktif
-export function saveScopedGroupConfigForBot(googleUserId, groupJid, incomingPayload = {}, coreModules = null) {
+// menyimpan konfigurasi grup langsung ke bucket terisolasi googleUserId dan file tenants/<id>.json tanpa restart
+export function saveScopedGroupConfigForBot(googleUserId, groupJid, incomingPayload = {}) {
   const cleanUid = String(googleUserId || '').trim();
   const cleanJid = String(groupJid || '').trim();
   if (!cleanUid || !cleanJid.endsWith('@g.us')) return null;
@@ -2667,8 +2671,9 @@ export function saveScopedGroupConfigForBot(googleUserId, groupJid, incomingPayl
     : {};
   userDb.settings.groupConfigs[cleanJid] = mergedExpanded;
 
-  writeBotDatabaseAtomic(cleanUid, userDb, { immediate: true });
-  syncGroupConfigToRuntimeGlobalDb(cleanJid, mergedExpanded, coreModules);
+  applyGroupConfigToTenantBucket(cleanUid, cleanJid, mergedExpanded);
+  writeBotDatabaseAtomic(cleanUid, userDb, { immediate: false });
+  flushTenantRuntimeNow(cleanUid, { immediate: true });
 
   return {
     expanded: mergedExpanded,
@@ -2677,10 +2682,14 @@ export function saveScopedGroupConfigForBot(googleUserId, groupJid, incomingPayl
   };
 }
 
-// mengumpulkan seluruh jid grup yang terikat pada satu akun bot dari config, daftar ban, dan partisipasi aktif
+// mengumpulkan seluruh jid grup yang terikat pada satu akun bot dari bucket tenant, config, dan partisipasi aktif
 function collectBotOwnedGroupJids(googleUserId, userDb, activeBotSessions = null) {
   const groupJidsSet = new Set();
+  const bucket = getTenantBucket(googleUserId);
 
+  for (const jidKey of Object.keys(bucket?.groups || {})) {
+    if (String(jidKey || '').endsWith('@g.us')) groupJidsSet.add(jidKey);
+  }
   for (const jidKey of Object.keys(userDb.settings?.groupConfigs || {})) {
     if (String(jidKey || '').endsWith('@g.us')) groupJidsSet.add(jidKey);
   }
@@ -2725,11 +2734,11 @@ function collectBotOwnedGroupJids(googleUserId, userDb, activeBotSessions = null
   return Array.from(groupJidsSet);
 }
 
-// mengekspor database terisolasi milik akun bot aktif mencakup pengaturan, data grup sparse, jadwal, dan user terkait
+// mengekspor database terisolasi milik akun bot aktif mencakup pengaturan, grup sparse, jadwal, dan user terkait
 export function exportUserBotConfig(googleUserId, activeBotSessions = null) {
   const cleanUid = String(googleUserId || '').trim();
   const userDb = readBotDatabase(cleanUid);
-  const defaultLimit = Number(userDb.settings?.limitConfig?.defaultLimit ?? 25);
+  const bucket = getTenantBucket(cleanUid);
 
   const ownedGroupJids = collectBotOwnedGroupJids(cleanUid, userDb, activeBotSessions);
   const xuBannedSet = new Set(Array.isArray(userDb.settings?.bannedGroups) ? userDb.settings.bannedGroups : []);
@@ -2743,47 +2752,34 @@ export function exportUserBotConfig(googleUserId, activeBotSessions = null) {
     const compactedCfg = compactGroupConfig(expandedCfg, true);
     compactGroupConfigs[jidKey] = compactedCfg;
 
+    const runtimeGrp = bucket?.groups?.[jidKey] || null;
     const metaObj = liveSession?.participatingGroupsCache?.[jidKey] || global.db?.metadata?.[jidKey] || {};
-    const globalGroupObj = global.db?.groups?.[jidKey] || {};
+    const compactRuntimeData = runtimeGrp
+      ? compactEntityAgainstTemplate(runtimeGrp, models.groups, ['jid'])
+      : { jid: jidKey };
+
     const groupRecord = {
-      c: compactedCfg
+      c: compactedCfg,
+      d: compactRuntimeData
     };
-    const subjectName = String(metaObj?.subject || globalGroupObj?.name || '').trim().slice(0, 80);
+    const subjectName = String(metaObj?.subject || runtimeGrp?.name || '').trim().slice(0, 80);
     if (subjectName) groupRecord.n = subjectName;
     if (xuBannedSet.has(jidKey)) groupRecord.bn = 1;
-    if (Number(globalGroupObj?.sewa?.expired || 0) > 0) {
-      groupRecord.sw = Number(globalGroupObj.sewa.expired);
-    }
     scopedGroups[jidKey] = groupRecord;
   }
 
-  const botUniqueNumbers = new Set(
-    (Array.isArray(userDb.uniqueUsers) ? userDb.uniqueUsers : [])
-      .map((num) => String(num || '').split('@')[0].split(':')[0].replace(/\D/g, ''))
-      .filter(Boolean)
-  );
-
   const scopedUsers = {};
-  for (const [jidKey, entry] of Object.entries(global.db?.users || {})) {
+  for (const [jidKey, entry] of Object.entries(bucket?.users || {})) {
     if (!/(@s\.whatsapp\.net|@lid)$/i.test(jidKey) || !entry || typeof entry !== 'object') continue;
-    const cleanNum = jidKey.split('@')[0].split(':')[0].replace(/\D/g, '');
-    const scopedStatus = entry.status_per_bot?.[cleanUid] || null;
-
-    if (!scopedStatus && !botUniqueNumbers.has(cleanNum)) continue;
-
-    const limitVal = scopedStatus ? Number(scopedStatus.limit ?? defaultLimit) : Number(entry.limit ?? defaultLimit);
-    const isPrem = scopedStatus ? Boolean(scopedStatus.premium) : Boolean(entry.premium);
-    const isBanned = scopedStatus ? Boolean(scopedStatus.banned) : Boolean(entry.banned);
-
-    const compactUser = { l: limitVal };
-    if (entry.name && entry.name !== cleanNum) compactUser.n = String(entry.name).slice(0, 60);
-    if (isPrem) compactUser.p = 1;
-    if (isBanned) compactUser.b = 1;
-    scopedUsers[jidKey] = compactUser;
+    const keys = Object.keys(entry);
+    const isMinimalPrivateUser = keys.length > 0 && keys.every((k) => k === 'id' || k === 'jid' || k === 'name');
+    scopedUsers[jidKey] = isMinimalPrivateUser
+      ? { id: entry.id || jidKey, name: String(entry.name || jidKey.split('@')[0]).slice(0, 80) }
+      : compactEntityAgainstTemplate(entry, models.users, ['id', 'jid', 'name']);
   }
 
   return {
-    schemaVersion: 'xu-core-user-backup-v5',
+    schemaVersion: 'xu-core-user-backup-v6',
     exportedAt: new Date().toISOString(),
     ownerUserId: cleanUid,
     botType: userDb.botType || 'xu_bot',
@@ -2799,14 +2795,13 @@ export function exportUserBotConfig(googleUserId, activeBotSessions = null) {
   };
 }
 
-// memvalidasi dan memulihkan backup database secara ketat hanya ke ruang lingkup akun bot pengguna ini
-export function importUserBotConfig(googleUserId, rawConfigObj, coreModules = null) {
+// memvalidasi dan memulihkan backup database secara ketat hanya ke bucket googleUserId milik pengguna ini
+export function importUserBotConfig(googleUserId, rawConfigObj) {
   const cleanUid = String(googleUserId || '').trim();
   if (!cleanUid || !rawConfigObj || typeof rawConfigObj !== 'object' || Array.isArray(rawConfigObj)) {
     throw new Error(GLOBAL_MESSAGES.errors.invalidConfigJson);
   }
 
-  // tolak berkas yang menyerupai dump sistem inti global agar tidak merusak data platform
   const forbiddenCoreKeys = ['authAccounts', 'platformAdmins', 'vouchers', 'passwordOtps', 'dbSnapshots'];
   if (forbiddenCoreKeys.some((key) => Object.prototype.hasOwnProperty.call(rawConfigObj, key))) {
     throw new Error('File backup tidak valid: hanya mendukung file backup terisolasi milik akun bot.');
@@ -2828,6 +2823,7 @@ export function importUserBotConfig(googleUserId, rawConfigObj, coreModules = nu
     : rawConfigObj;
 
   const currentDb = readBotDatabase(cleanUid);
+  const bucket = getTenantBucket(cleanUid);
   const merged = { ...currentDb.settings };
 
   if (typeof sourceSettings.botName === 'string' && sourceSettings.botName.trim()) {
@@ -2946,6 +2942,13 @@ export function importUserBotConfig(googleUserId, rawConfigObj, coreModules = nu
   if (rawConfigObj.scopedGroups && typeof rawConfigObj.scopedGroups === 'object') {
     for (const [jidKey, grpItem] of Object.entries(rawConfigObj.scopedGroups)) {
       if (!String(jidKey || '').endsWith('@g.us') || !grpItem || typeof grpItem !== 'object') continue;
+
+      if (grpItem.d && typeof grpItem.d === 'object' && bucket) {
+        const hydratedGrp = hydrateEntityWithTemplate({ ...grpItem.d, jid: jidKey }, models.groups);
+        delete hydratedGrp.status_per_bot;
+        bucket.groups[jidKey] = hydratedGrp;
+      }
+
       const rawCfg = grpItem.c && typeof grpItem.c === 'object' ? grpItem.c : grpItem;
       restoredExpandedGroupConfigs[jidKey] = expandGroupConfig(rawCfg);
       if (grpItem.bn) bannedGroupsSet.add(jidKey);
@@ -2956,7 +2959,7 @@ export function importUserBotConfig(googleUserId, rawConfigObj, coreModules = nu
     merged.groupConfigs = restoredExpandedGroupConfigs;
     merged.bannedGroups = Array.from(bannedGroupsSet).slice(0, 100);
     for (const [jidKey, expandedCfg] of Object.entries(restoredExpandedGroupConfigs)) {
-      syncGroupConfigToRuntimeGlobalDb(jidKey, expandedCfg, null);
+      applyGroupConfigToTenantBucket(cleanUid, jidKey, expandedCfg);
     }
   }
 
@@ -3038,12 +3041,7 @@ export function importUserBotConfig(googleUserId, rawConfigObj, coreModules = nu
     };
   }
 
-  let shouldSaveMultiDb = Object.keys(restoredExpandedGroupConfigs).length > 0;
-
-  // pulihkan data user whatsapp hanya ke ruang lingkup status_per_bot milik akun bot ini
-  if (rawConfigObj.scopedUsers && typeof rawConfigObj.scopedUsers === 'object') {
-    global.db = global.db || {};
-    global.db.users = global.db.users || {};
+  if (rawConfigObj.scopedUsers && typeof rawConfigObj.scopedUsers === 'object' && bucket) {
     const defaultLimit = Number(merged.limitConfig?.defaultLimit ?? 25);
     const uniqueNumsSet = new Set(Array.isArray(currentDb.uniqueUsers) ? currentDb.uniqueUsers : []);
 
@@ -3052,40 +3050,43 @@ export function importUserBotConfig(googleUserId, rawConfigObj, coreModules = nu
       const cleanNum = jidKey.split('@')[0].split(':')[0].replace(/\D/g, '');
       if (!cleanNum) continue;
 
-      const existingGlobalUser = global.db.users[jidKey] || {
-        id: jidKey,
-        jid: jidKey,
-        name: String(rawUserVal.n || rawUserVal.name || cleanNum).slice(0, 60)
-      };
-
-      if (!existingGlobalUser.status_per_bot || typeof existingGlobalUser.status_per_bot !== 'object') {
-        existingGlobalUser.status_per_bot = {};
+      const isLegacyShortUser = rawUserVal.l !== undefined || rawUserVal.p !== undefined || rawUserVal.b !== undefined;
+      if (isLegacyShortUser) {
+        const hydratedLegacy = hydrateEntityWithTemplate(
+          {
+            id: jidKey,
+            jid: jidKey,
+            name: String(rawUserVal.n || rawUserVal.name || cleanNum).slice(0, 60),
+            limit: rawUserVal.l !== undefined ? Math.max(0, parseInt(rawUserVal.l, 10) || 0) : defaultLimit,
+            premium: Boolean(rawUserVal.p ?? rawUserVal.premium),
+            banned: Boolean(rawUserVal.b ?? rawUserVal.banned)
+          },
+          models.users
+        );
+        delete hydratedLegacy.status_per_bot;
+        bucket.users[jidKey] = hydratedLegacy;
+      } else {
+        const keys = Object.keys(rawUserVal);
+        const isMinimalPrivate = keys.length > 0 && keys.every((k) => k === 'id' || k === 'jid' || k === 'name');
+        if (isMinimalPrivate) {
+          bucket.users[jidKey] = {
+            id: rawUserVal.id || jidKey,
+            name: String(rawUserVal.name || cleanNum).slice(0, 60)
+          };
+        } else {
+          const hydratedFull = hydrateEntityWithTemplate({ ...rawUserVal, id: jidKey, jid: jidKey }, models.users);
+          delete hydratedFull.status_per_bot;
+          bucket.users[jidKey] = hydratedFull;
+        }
       }
-
-      const nextLimit = rawUserVal.l !== undefined
-        ? Math.max(0, parseInt(rawUserVal.l, 10) || 0)
-        : (rawUserVal.limit !== undefined ? Math.max(0, parseInt(rawUserVal.limit, 10) || 0) : defaultLimit);
-
-      existingGlobalUser.status_per_bot[cleanUid] = {
-        limit: nextLimit,
-        premium: Boolean(rawUserVal.p ?? rawUserVal.premium),
-        banned: Boolean(rawUserVal.b ?? rawUserVal.banned),
-        updatedAt: Date.now()
-      };
-
-      global.db.users[jidKey] = existingGlobalUser;
       uniqueNumsSet.add(cleanNum);
-      shouldSaveMultiDb = true;
     }
 
     currentDb.uniqueUsers = Array.from(uniqueNumsSet);
   }
 
-  if (shouldSaveMultiDb && coreModules?.multidb && typeof coreModules.multidb.save === 'function') {
-    coreModules.multidb.save();
-  }
-
-  writeBotDatabaseAtomic(cleanUid, currentDb, { immediate: true });
+  writeBotDatabaseAtomic(cleanUid, currentDb, { immediate: false });
+  flushTenantRuntimeNow(cleanUid, { immediate: true });
   return readBotDatabase(cleanUid);
 }
 
@@ -3665,19 +3666,26 @@ export function readBotDatabase(googleUserId) {
   return normalizedRecord;
 }
 
-// menyimpan perubahan data akun dengan format groupConfigs sparse ringkas di disk dan pointer master
+// menyimpan perubahan data akun ke file tenant terpisah sambil mempertahankan waUsers, waGroups, dan waChats terbaru
 export function writeBotDatabaseAtomic(googleUserId, updatedUserDatabase, options = {}) {
   const currentRecord = readRawTenantRecord(googleUserId) || {};
-  const incomingSettings = updatedUserDatabase?.settings && typeof updatedUserDatabase.settings === 'object'
+  const {
+    waUsers: _skipUsers,
+    waGroups: _skipGroups,
+    waChats: _skipChats,
+    ...safeUpdatedFields
+  } = updatedUserDatabase && typeof updatedUserDatabase === 'object' ? updatedUserDatabase : {};
+
+  const incomingSettings = safeUpdatedFields.settings && typeof safeUpdatedFields.settings === 'object'
     ? {
-        ...updatedUserDatabase.settings,
-        groupConfigs: compactAllGroupConfigsMap(updatedUserDatabase.settings.groupConfigs)
+        ...safeUpdatedFields.settings,
+        groupConfigs: compactAllGroupConfigsMap(safeUpdatedFields.settings.groupConfigs)
       }
     : currentRecord.settings;
 
   const mergedRecord = {
     ...currentRecord,
-    ...updatedUserDatabase,
+    ...safeUpdatedFields,
     settings: incomingSettings,
     googleUserId
   };
@@ -3989,7 +3997,7 @@ export function reviewFeatureSuggestion(suggestionId, { status = 'APPROVED', rea
   return updatedItem;
 }
 
-// menyimpan data user private bot secara minimal (hanya id & name) wajib memakai jid pn @s.whatsapp.net
+// menyimpan data user private bot secara minimal ke bucket googleUserId aktif tanpa skema berat xu bot
 export function upsertPrivateBotMinimalUserRecord(rawJid, pushName = '', coreModules = null) {
   let cleanJid = String(rawJid || '').trim();
   if (!cleanJid) return null;
@@ -4003,15 +4011,15 @@ export function upsertPrivateBotMinimalUserRecord(rawJid, pushName = '', coreMod
 
   if (!/^\d+@s\.whatsapp\.net$/i.test(cleanJid)) return null;
 
-  global.db = global.db || {};
-  global.db.users = global.db.users || {};
-
   const fallbackName = cleanJid.split('@')[0].split(':')[0];
   const resolvedName = String(pushName || '').trim().slice(0, 80) || fallbackName;
-  const existing = global.db.users[cleanJid];
+  const activeTenantId = getCurrentTenantId();
+  const targetUsersMap = activeTenantId ? getTenantBucket(activeTenantId)?.users : global.db?.users;
+  if (!targetUsersMap) return null;
 
+  const existing = targetUsersMap[cleanJid];
   if (!existing || typeof existing !== 'object') {
-    global.db.users[cleanJid] = {
+    targetUsersMap[cleanJid] = {
       id: cleanJid,
       name: resolvedName
     };
@@ -4022,14 +4030,14 @@ export function upsertPrivateBotMinimalUserRecord(rawJid, pushName = '', coreMod
     } else if (!existing.name) {
       existing.name = resolvedName;
     }
-    global.db.users[cleanJid] = existing;
+    targetUsersMap[cleanJid] = existing;
   }
 
-  if (coreModules?.multidb && typeof coreModules.multidb.save === 'function') {
-    coreModules.multidb.save();
+  if (activeTenantId) {
+    scheduleTenantRuntimeSave(activeTenantId);
   }
 
-  return global.db.users[cleanJid];
+  return targetUsersMap[cleanJid];
 }
 
 // menyusun snapshot seluruh user whatsapp terdaftar lintas sesi xu bot dan private bot untuk panel developer

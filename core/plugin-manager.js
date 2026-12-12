@@ -14,8 +14,11 @@ import {
   schedulePluginsVaultSync,
   syncPluginsToVaultImmediate
 } from './supabase-vault.js';
-import { expandGroupConfig, saveScopedGroupConfigForBot } from './database.js';
 import mapping, { reportRuntimeError } from '../system/mapping.js';
+import {
+  runWithTenantContext,
+  scheduleTenantRuntimeSave
+} from '../system/tenant-context.js';
 
 const executeFileAsync = promisify(execFile);
 const pluginModuleCache = new Map();
@@ -883,7 +886,7 @@ function formatRemainingDurationFallback(targetMsOrSec) {
   return `${days}h ${hours}j ${minutes}m`;
 }
 
-// menormalisasi groups, users, dan helper waktu berbasis googleUserId agar terisolasi penuh antar bot
+// melengkapi helper waktu serta menjamin referensi langsung ke objek groups dan users milik googleUserId aktif
 export function applyScopedOwnerDataToContext({
   googleUserId = '',
   m,
@@ -894,114 +897,19 @@ export function applyScopedOwnerDataToContext({
   const ownerId = String(googleUserId || '').trim();
   const chatJid = String(m?.chat || '').trim();
   const senderJid = String(m?.sender || '').trim();
-  const dbSettings = botDatabase?.settings || {};
-  const defaultLimit = Number(dbSettings.limitConfig?.defaultLimit ?? 25);
-  const sessionExpiresAt = Number(botDatabase?.subscription?.expiresAt || 0);
 
-  let scopedGroups = baseContext.groups ?? null;
-  if (chatJid && chatJid.endsWith('@g.us')) {
-    global.db = global.db || {};
-    global.db.groups = global.db.groups || {};
-    const rawGroup = global.db.groups[chatJid] || (scopedGroups && typeof scopedGroups === 'object' ? scopedGroups : {});
-    global.db.groups[chatJid] = rawGroup;
+  const resolvedGroups = chatJid && chatJid.endsWith('@g.us')
+    ? (global.db?.groups?.[chatJid] || baseContext.groups || null)
+    : (baseContext.groups ?? null);
 
-    const expandedCfg = expandGroupConfig(dbSettings.groupConfigs?.[chatJid] || {});
-    const scopedToCfgPropMap = {
-      welcome: 'welcomeEnabled',
-      welcomeText: 'welcomeMessage',
-      goodbye: 'goodbyeEnabled',
-      goodbyeText: 'goodbyeMessage',
-      antilink: 'antiLink',
-      antitoxic: 'antiToxic',
-      antidelete: 'antidelete',
-      antihacked: 'antihacked',
-      antibot: 'antibot',
-      antiluar: 'antiluar',
-      detect: 'detect',
-      verification: 'verification',
-      autosholat: 'autosholat',
-      autokicksider: 'autokicksider',
-      mute: 'mute',
-      city: 'city'
-    };
-
-    scopedGroups = new Proxy(rawGroup, {
-      get(target, prop, receiver) {
-        if (prop === 'sewa') {
-          const baseSewa = target.sewa && typeof target.sewa === 'object' ? target.sewa : { expired: 0 };
-          return {
-            ...baseSewa,
-            expired: baseSewa.expired || sessionExpiresAt || 0
-          };
-        }
-        if (ownerId && Object.prototype.hasOwnProperty.call(scopedToCfgPropMap, prop)) {
-          const mappedKey = scopedToCfgPropMap[prop];
-          return expandedCfg[mappedKey];
-        }
-        return Reflect.get(target, prop, receiver);
-      },
-      set(target, prop, value, receiver) {
-        if (ownerId && Object.prototype.hasOwnProperty.call(scopedToCfgPropMap, prop)) {
-          const mappedKey = scopedToCfgPropMap[prop];
-          expandedCfg[mappedKey] = value;
-          saveScopedGroupConfigForBot(ownerId, chatJid, { [mappedKey]: value });
-          return true;
-        }
-        return Reflect.set(target, prop, value, receiver);
-      }
-    });
+  if (resolvedGroups && typeof resolvedGroups === 'object') {
+    delete resolvedGroups.status_per_bot;
   }
 
-  let scopedUsers = baseContext.users ?? null;
-  const rawUser = (senderJid && global.db?.users?.[senderJid]) || scopedUsers;
-  if (rawUser && typeof rawUser === 'object') {
-    const ensureScopedStatusBucket = () => {
-      if (!ownerId) return null;
-      if (!rawUser.status_per_bot || typeof rawUser.status_per_bot !== 'object') {
-        rawUser.status_per_bot = {};
-      }
-      if (!rawUser.status_per_bot[ownerId] || typeof rawUser.status_per_bot[ownerId] !== 'object') {
-        rawUser.status_per_bot[ownerId] = {
-          limit: Number(rawUser.limit ?? defaultLimit),
-          premium: Boolean(rawUser.premium),
-          banned: Boolean(rawUser.banned),
-          updatedAt: Date.now()
-        };
-      }
-      return rawUser.status_per_bot[ownerId];
-    };
-
-    scopedUsers = new Proxy(rawUser, {
-      get(target, prop, receiver) {
-        const scopedBucket = ownerId && target.status_per_bot?.[ownerId] ? target.status_per_bot[ownerId] : null;
-        if (prop === 'jid') return target.jid || senderJid;
-        if (prop === 'premium') return scopedBucket ? Boolean(scopedBucket.premium) : Boolean(target.premium);
-        if (prop === 'banned') return scopedBucket ? Boolean(scopedBucket.banned) : Boolean(target.banned);
-        if (prop === 'limit') {
-          return scopedBucket
-            ? Number(scopedBucket.limit ?? defaultLimit)
-            : Number(target.limit ?? defaultLimit);
-        }
-        if (prop === 'expired') {
-          return {
-            ...(target.expired && typeof target.expired === 'object' ? target.expired : {}),
-            ...(scopedBucket?.expired && typeof scopedBucket.expired === 'object' ? scopedBucket.expired : {})
-          };
-        }
-        return Reflect.get(target, prop, receiver);
-      },
-      set(target, prop, value, receiver) {
-        if (ownerId && (prop === 'premium' || prop === 'banned' || prop === 'limit')) {
-          const bucket = ensureScopedStatusBucket();
-          if (bucket) {
-            bucket[prop] = prop === 'limit' ? Number(value) : Boolean(value);
-            bucket.updatedAt = Date.now();
-            return true;
-          }
-        }
-        return Reflect.set(target, prop, value, receiver);
-      }
-    });
+  const resolvedUsers = (senderJid && global.db?.users?.[senderJid]) || baseContext.users || null;
+  if (resolvedUsers && typeof resolvedUsers === 'object') {
+    delete resolvedUsers.status_per_bot;
+    if (!resolvedUsers.jid && senderJid) resolvedUsers.jid = senderJid;
   }
 
   const rawFunc = coreModules?.functions || baseContext.func || {};
@@ -1018,13 +926,13 @@ export function applyScopedOwnerDataToContext({
   return {
     ...baseContext,
     func: enhancedFunc,
-    groups: scopedGroups,
-    users: scopedUsers,
+    groups: resolvedGroups,
+    users: resolvedUsers,
     googleUserId: ownerId
   };
 }
 
-// menjalankan plugin tipe event (main) dan cmd (run) dengan context plugins, commands, events, serta isolasi per bot
+// menjalankan plugin tipe event (main) dan cmd (run) dalam konteks AsyncLocalStorage terisolasi per googleUserId
 export async function executeDynamicPlugins({
   googleUserId,
   m,
@@ -1034,307 +942,301 @@ export async function executeDynamicPlugins({
   io,
   emitLog
 }) {
-  try {
-    const incomingCommand = String(m.command || '').toLowerCase();
-    const isGc = Boolean(m.isGc || m.isGroup);
-    const isDevs = Boolean(m.isDevs);
-    const isOwner = Boolean(m.isOwner || m.fromMe);
-    const isAdmin = Boolean(m.isAdmin);
-    const isBotAdmin = Boolean(m.isBotAdmin);
-
-    const users = global.db?.users?.[m.sender] || null;
-    const groups = isGc ? global.db?.groups?.[m.chat] || null : null;
-
-    const scopedUserStatus = users?.status_per_bot?.[googleUserId] || null;
-    const xuBannedGroups = Array.isArray(botDatabase?.settings?.bannedGroups)
-      ? botDatabase.settings.bannedGroups
-      : [];
-    const isUserBanned = scopedUserStatus ? Boolean(scopedUserStatus.banned) : Boolean(users?.banned);
-    const isGroupBanned = Boolean(isGc && xuBannedGroups.includes(m.chat));
-    const isUserPremiumReseller = scopedUserStatus ? Boolean(scopedUserStatus.premium) : Boolean(users?.premium);
-    const isPremiumReseller = Boolean(m.isPrem || m.isVIP || isUserPremiumReseller);
-
-    if (isGroupBanned && !isOwner && !isDevs) return;
-
-    const dbSettings = botDatabase?.settings || {};
-    const customMessages = dbSettings.customMessages || {};
-    const defaultUserLimit = Number(dbSettings.limitConfig?.defaultLimit ?? 25);
-    const disabledBotCategories = new Set(
-      (Array.isArray(dbSettings.disabledCategories) ? dbSettings.disabledCategories : [])
-        .map((cat) => String(cat).toLowerCase())
-    );
-
-    const setting = {
-      ...(m.setting || {}),
-      botName: dbSettings.botName || m.setting?.botName || CONFIG.platformName,
-      packname: dbSettings.packname || m.setting?.packname || CONFIG.platformName,
-      author: dbSettings.author || m.setting?.author || 'Xu Core',
-      isNoPrefix: dbSettings.isNoPrefix ?? m.setting?.isNoPrefix ?? true,
-      allowedPc: dbSettings.allowedPc ?? m.setting?.allowedPc ?? true,
-      toxic: Array.isArray(dbSettings.toxic) && dbSettings.toxic.length > 0
-        ? dbSettings.toxic
-        : (m.setting?.toxic || [])
-    };
-
-    const { date, time } =
-      typeof coreModules.functions?.getCurrentTimeInZone === 'function'
-        ? coreModules.functions.getCurrentTimeInZone('Asia/Jakarta')
-        : { date: '', time: '' };
-
-    const senderName = users?.name || m.pushname || 'User';
-    const botName = setting.botName || CONFIG.platformName;
-    const packname = (setting.packname || botName)
-      .replaceAll('+date', date)
-      .replaceAll('+time', time)
-      .replaceAll('+name', senderName);
-    const author = (setting.author || 'Xu Core')
-      .replaceAll('+date', date)
-      .replaceAll('+time', time)
-      .replaceAll('+name', senderName);
-
-    const registry = await getActivePluginsRegistry(false);
-    const activePlugins = {};
-
-    for (const [relativeFilePath, pluginObj] of Object.entries(registry.plugins)) {
-      const pathParts = relativeFilePath.split('/');
-      const folderCat = pathParts.length > 1 ? pathParts[0] : 'general';
-      const pluginCategory = String(pluginObj.type || folderCat).toLowerCase();
-      if (disabledBotCategories.has(pluginCategory)) continue;
-      activePlugins[relativeFilePath] = pluginObj;
-    }
-
-    const activeCommands = getCombinedCommandsArray(activePlugins);
-    const activeEvents = filterAndSortEventPlugins(activePlugins);
-
-    let resolvedFroms = '';
+  return runWithTenantContext(googleUserId, async () => {
     try {
-      if (typeof coreModules.utils?.resolveQuoted === 'function' && m.quoted?.sender) {
-        resolvedFroms = coreModules.utils.resolveQuoted(m.quoted.sender) || '';
-      }
-      if (!resolvedFroms && typeof coreModules.utils?.normalizeJid === 'function' && m.text) {
-        resolvedFroms = coreModules.utils.normalizeJid(m.text) || '';
-      }
-    } catch {
-      resolvedFroms = '';
-    }
+      const incomingCommand = String(m.command || '').toLowerCase();
+      const isGc = Boolean(m.isGc || m.isGroup);
+      const isDevs = Boolean(m.isDevs);
+      const isOwner = Boolean(m.isOwner || m.fromMe);
+      const isAdmin = Boolean(m.isAdmin);
+      const isBotAdmin = Boolean(m.isBotAdmin);
 
-    const executionContext = {
-      cfg: {
-        ...(coreModules.mapping?.cfg || mapping.cfg || CONFIG),
-        botName,
-        header: dbSettings.menuConfig?.header || setting.header || CONFIG.header,
-        footer: dbSettings.menuConfig?.footer || setting.footer || CONFIG.footer,
-        isNoPrefix: setting.isNoPrefix,
-        allowedPc: setting.allowedPc,
-        mess: {
-          ...CONFIG.mess,
-          ...customMessages
-        }
-      },
-      func: coreModules.functions,
-      extra: coreModules.extra,
-      utils: coreModules.utils,
-      store: coreModules.store,
-      socket: coreModules.socket,
-      mapping: coreModules.mapping || mapping,
-      lid: coreModules.lid,
-      database: coreModules.multidb,
-      multidb: coreModules.multidb,
-      plugins: activePlugins,
-      commands: activeCommands,
-      events: activeEvents,
-      packname,
-      author,
-      users,
-      groups,
-      setting,
-      date,
-      time,
-      isBot: Boolean(m.isBot),
-      isBanned: isUserBanned,
-      quoted: m.quoted || m,
-      froms: resolvedFroms,
-      botDatabase,
-      googleUserId,
-      isFromMe: m.fromMe,
-      replyMessage: m.reply
-    };
+      const users = global.db?.users?.[m.sender] || null;
+      const groups = isGc ? global.db?.groups?.[m.chat] || null : null;
 
-    const scopedExecutionContext = applyScopedOwnerDataToContext({
-      googleUserId,
-      m,
-      botDatabase,
-      coreModules,
-      baseContext: executionContext
-    });
-
-    // eksekusi seluruh plugin tipe event (main dan before) terurut sesuai priority
-    for (const [eventPath, eventObj] of Object.entries(activeEvents)) {
-      try {
-        const basename = path.basename(eventPath);
-        const isExceptedEvent = EXCEPT_EVENT_FILES.has(basename);
-        const isHybridPlugin = Boolean(eventObj.cmd && typeof eventObj.run === 'function');
-
-        if (
-          !isExceptedEvent &&
-          ((isUserBanned && !isPremiumReseller && !isOwner && !isDevs) ||
-            (groups?.mute && !isPremiumReseller && !isAdmin && !isOwner && !isDevs))
-        ) {
-          continue;
-        }
-
-        const currentLimit = scopedUserStatus
-          ? Number(scopedUserStatus.limit ?? defaultUserLimit)
-          : Number(users?.limit ?? defaultUserLimit);
-
-        if (eventObj.devs && !isDevs) continue;
-        if (eventObj.owner && !isOwner && !isDevs) continue;
-        if (eventObj.group && !isGc) continue;
-        if (eventObj.private && isGc) continue;
-        if (eventObj.botAdmin && !isBotAdmin) continue;
-        if (eventObj.admin && !isAdmin && !isOwner && !isDevs) continue;
-        if (eventObj.limit && !isHybridPlugin && !isPremiumReseller && !isOwner && !isDevs && currentLimit < 1) continue;
-
-        let eventResult;
-        if (typeof eventObj.main === 'function') {
-          eventResult = await eventObj.main(m, client, scopedExecutionContext);
-        } else if (typeof eventObj.before === 'function') {
-          eventResult = await eventObj.before(m, client, scopedExecutionContext);
-        }
-
-        if (eventResult === 'BLOCK' || eventResult === true) {
-          return;
-        }
-      } catch (eventError) {
-        const fullEventPath = path.join(PLUGINS_ROOT_DIR, eventPath);
-        const parsedDetails = extractErrorLineDetails(eventError.stack || eventError.message, fullEventPath);
-        emitLog(
-          googleUserId,
-          'ERROR',
-          `Event Error di [${eventPath}]${parsedDetails.lineNumber ? ` baris ${parsedDetails.lineNumber}` : ''}: ${eventError.message}`
-        );
-        reportRuntimeError(`plugins/${eventPath}`, eventError);
-      }
-    }
-
-    // hentikan eksekusi command jika pesan berasal dari user dibanned atau tidak cocok daftar commands
-    if (!incomingCommand || !activeCommands.includes(incomingCommand)) return;
-    if (isUserBanned && !isOwner && !isDevs) return;
-    if (isGc && groups?.mute && !isAdmin && !isPremiumReseller && !isOwner && !isDevs && !/^(vote)$/i.test(incomingCommand)) {
-      return;
-    }
-
-    // eksekusi plugin tipe cmd (run) yang cocok dengan cmd atau alias
-    for (const [relativeFilePath, pluginObj] of Object.entries(activePlugins)) {
-      if (!pluginObj.cmd || typeof pluginObj.run !== 'function') continue;
-
-      const commandsArray = (Array.isArray(pluginObj.cmd) ? pluginObj.cmd : [pluginObj.cmd])
-        .map((item) => String(item || '').trim().toLowerCase())
-        .filter(Boolean);
-      const aliasArray = pluginObj.alias
-        ? (Array.isArray(pluginObj.alias) ? pluginObj.alias : [pluginObj.alias])
-            .map((item) => String(item || '').trim().toLowerCase())
-            .filter(Boolean)
+      const xuBannedGroups = Array.isArray(botDatabase?.settings?.bannedGroups)
+        ? botDatabase.settings.bannedGroups
         : [];
+      const isUserBanned = Boolean(users?.banned);
+      const isGroupBanned = Boolean(isGc && (xuBannedGroups.includes(m.chat) || groups?.banned));
+      const isPremiumReseller = Boolean(m.isPrem || m.isVIP || users?.premium);
 
-      if (!commandsArray.includes(incomingCommand) && !aliasArray.includes(incomingCommand)) {
-        continue;
+      if (isGroupBanned && !isOwner && !isDevs) return;
+
+      const dbSettings = botDatabase?.settings || {};
+      const customMessages = dbSettings.customMessages || {};
+      const defaultUserLimit = Number(dbSettings.limitConfig?.defaultLimit ?? 25);
+      const disabledBotCategories = new Set(
+        (Array.isArray(dbSettings.disabledCategories) ? dbSettings.disabledCategories : [])
+          .map((cat) => String(cat).toLowerCase())
+      );
+
+      const setting = {
+        ...(m.setting || {}),
+        botName: dbSettings.botName || m.setting?.botName || CONFIG.platformName,
+        packname: dbSettings.packname || m.setting?.packname || CONFIG.platformName,
+        author: dbSettings.author || m.setting?.author || 'Xu Core',
+        isNoPrefix: dbSettings.isNoPrefix ?? m.setting?.isNoPrefix ?? true,
+        allowedPc: dbSettings.allowedPc ?? m.setting?.allowedPc ?? true,
+        toxic: Array.isArray(dbSettings.toxic) && dbSettings.toxic.length > 0
+          ? dbSettings.toxic
+          : (m.setting?.toxic || [])
+      };
+
+      const { date, time } =
+        typeof coreModules.functions?.getCurrentTimeInZone === 'function'
+          ? coreModules.functions.getCurrentTimeInZone('Asia/Jakarta')
+          : { date: '', time: '' };
+
+      const senderName = users?.name || m.pushname || 'User';
+      const botName = setting.botName || CONFIG.platformName;
+      const packname = (setting.packname || botName)
+        .replaceAll('+date', date)
+        .replaceAll('+time', time)
+        .replaceAll('+name', senderName);
+      const author = (setting.author || 'Xu Core')
+        .replaceAll('+date', date)
+        .replaceAll('+time', time)
+        .replaceAll('+name', senderName);
+
+      const registry = await getActivePluginsRegistry(false);
+      const activePlugins = {};
+
+      for (const [relativeFilePath, pluginObj] of Object.entries(registry.plugins)) {
+        const pathParts = relativeFilePath.split('/');
+        const folderCat = pathParts.length > 1 ? pathParts[0] : 'general';
+        const pluginCategory = String(pluginObj.type || folderCat).toLowerCase();
+        if (disabledBotCategories.has(pluginCategory)) continue;
+        activePlugins[relativeFilePath] = pluginObj;
       }
 
+      const activeCommands = getCombinedCommandsArray(activePlugins);
+      const activeEvents = filterAndSortEventPlugins(activePlugins);
+
+      let resolvedFroms = '';
       try {
-        if (
-          pluginObj.restrict &&
-          m.text &&
-          Array.isArray(setting.toxic) &&
-          setting.toxic.length > 0 &&
-          !isOwner &&
-          !isDevs &&
-          !isPremiumReseller
-        ) {
-          const escapeFn = coreModules.functions?.escapeRegExp || ((s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-          const toxicPattern = new RegExp(
-            `\\b(${setting.toxic.map((w) => escapeFn(w)).join('|')})\\b`,
-            'i'
+        if (typeof coreModules.utils?.resolveQuoted === 'function' && m.quoted?.sender) {
+          resolvedFroms = coreModules.utils.resolveQuoted(m.quoted.sender) || '';
+        }
+        if (!resolvedFroms && typeof coreModules.utils?.normalizeJid === 'function' && m.text) {
+          resolvedFroms = coreModules.utils.normalizeJid(m.text) || '';
+        }
+      } catch {
+        resolvedFroms = '';
+      }
+
+      const executionContext = {
+        cfg: {
+          ...(coreModules.mapping?.cfg || mapping.cfg || CONFIG),
+          botName,
+          header: dbSettings.menuConfig?.header || setting.header || CONFIG.header,
+          footer: dbSettings.menuConfig?.footer || setting.footer || CONFIG.footer,
+          isNoPrefix: setting.isNoPrefix,
+          allowedPc: setting.allowedPc,
+          mess: {
+            ...CONFIG.mess,
+            ...customMessages
+          }
+        },
+        func: coreModules.functions,
+        extra: coreModules.extra,
+        utils: coreModules.utils,
+        store: coreModules.store,
+        socket: coreModules.socket,
+        mapping: coreModules.mapping || mapping,
+        lid: coreModules.lid,
+        database: coreModules.multidb,
+        multidb: coreModules.multidb,
+        plugins: activePlugins,
+        commands: activeCommands,
+        events: activeEvents,
+        packname,
+        author,
+        users,
+        groups,
+        setting,
+        date,
+        time,
+        isBot: Boolean(m.isBot),
+        isBanned: isUserBanned,
+        quoted: m.quoted || m,
+        froms: resolvedFroms,
+        botDatabase,
+        googleUserId,
+        isFromMe: m.fromMe,
+        replyMessage: m.reply
+      };
+
+      const scopedExecutionContext = applyScopedOwnerDataToContext({
+        googleUserId,
+        m,
+        botDatabase,
+        coreModules,
+        baseContext: executionContext
+      });
+
+      // eksekusi seluruh plugin tipe event (main dan before) terurut sesuai priority
+      for (const [eventPath, eventObj] of Object.entries(activeEvents)) {
+        try {
+          const basename = path.basename(eventPath);
+          const isExceptedEvent = EXCEPT_EVENT_FILES.has(basename);
+          const isHybridPlugin = Boolean(eventObj.cmd && typeof eventObj.run === 'function');
+
+          if (
+            !isExceptedEvent &&
+            ((isUserBanned && !isPremiumReseller && !isOwner && !isDevs) ||
+              (groups?.mute && !isPremiumReseller && !isAdmin && !isOwner && !isDevs))
+          ) {
+            continue;
+          }
+
+          const currentLimit = Number(users?.limit ?? defaultUserLimit);
+
+          if (eventObj.devs && !isDevs) continue;
+          if (eventObj.owner && !isOwner && !isDevs) continue;
+          if (eventObj.group && !isGc) continue;
+          if (eventObj.private && isGc) continue;
+          if (eventObj.botAdmin && !isBotAdmin) continue;
+          if (eventObj.admin && !isAdmin && !isOwner && !isDevs) continue;
+          if (eventObj.limit && !isHybridPlugin && !isPremiumReseller && !isOwner && !isDevs && currentLimit < 1) continue;
+
+          let eventResult;
+          if (typeof eventObj.main === 'function') {
+            eventResult = await eventObj.main(m, client, scopedExecutionContext);
+          } else if (typeof eventObj.before === 'function') {
+            eventResult = await eventObj.before(m, client, scopedExecutionContext);
+          }
+
+          if (eventResult === 'BLOCK' || eventResult === true) {
+            return;
+          }
+        } catch (eventError) {
+          const fullEventPath = path.join(PLUGINS_ROOT_DIR, eventPath);
+          const parsedDetails = extractErrorLineDetails(eventError.stack || eventError.message, fullEventPath);
+          emitLog(
+            googleUserId,
+            'ERROR',
+            `Event Error di [${eventPath}]${parsedDetails.lineNumber ? ` baris ${parsedDetails.lineNumber}` : ''}: ${eventError.message}`
           );
-          if (toxicPattern.test(m.text)) {
-            await m.reply('✗ Teks mengandung kata yang dilarang.');
+          reportRuntimeError(`plugins/${eventPath}`, eventError);
+        }
+      }
+
+      if (!incomingCommand || !activeCommands.includes(incomingCommand)) return;
+      if (isUserBanned && !isOwner && !isDevs) return;
+      if (isGc && groups?.mute && !isAdmin && !isPremiumReseller && !isOwner && !isDevs && !/^(vote)$/i.test(incomingCommand)) {
+        return;
+      }
+
+      // eksekusi plugin tipe cmd (run) yang cocok dengan cmd atau alias
+      for (const [relativeFilePath, pluginObj] of Object.entries(activePlugins)) {
+        if (!pluginObj.cmd || typeof pluginObj.run !== 'function') continue;
+
+        const commandsArray = (Array.isArray(pluginObj.cmd) ? pluginObj.cmd : [pluginObj.cmd])
+          .map((item) => String(item || '').trim().toLowerCase())
+          .filter(Boolean);
+        const aliasArray = pluginObj.alias
+          ? (Array.isArray(pluginObj.alias) ? pluginObj.alias : [pluginObj.alias])
+              .map((item) => String(item || '').trim().toLowerCase())
+              .filter(Boolean)
+          : [];
+
+        if (!commandsArray.includes(incomingCommand) && !aliasArray.includes(incomingCommand)) {
+          continue;
+        }
+
+        try {
+          if (
+            pluginObj.restrict &&
+            m.text &&
+            Array.isArray(setting.toxic) &&
+            setting.toxic.length > 0 &&
+            !isOwner &&
+            !isDevs &&
+            !isPremiumReseller
+          ) {
+            const escapeFn = coreModules.functions?.escapeRegExp || ((s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+            const toxicPattern = new RegExp(
+              `\\b(${setting.toxic.map((w) => escapeFn(w)).join('|')})\\b`,
+              'i'
+            );
+            if (toxicPattern.test(m.text)) {
+              await m.reply('✗ Teks mengandung kata yang dilarang.');
+              continue;
+            }
+          }
+
+          if (pluginObj.devs && !isDevs) {
+            await m.reply(scopedExecutionContext.cfg.mess.devs || '✗ Khusus Developer.');
             continue;
           }
-        }
-
-        if (pluginObj.devs && !isDevs) {
-          await m.reply(scopedExecutionContext.cfg.mess.devs || '✗ Khusus Developer.');
-          continue;
-        }
-        if (pluginObj.owner && !isOwner && !isDevs) {
-          await m.reply(scopedExecutionContext.cfg.mess.owner || '✗ Khusus Owner.');
-          continue;
-        }
-        if ((pluginObj.premium || pluginObj.prem) && !isOwner && !isDevs && !isPremiumReseller) {
-          await m.reply(scopedExecutionContext.cfg.mess.premium || '✗ Khusus pengguna Premium.');
-          continue;
-        }
-        if (pluginObj.register && users && !users.register && !isOwner && !isDevs) {
-          await m.reply((scopedExecutionContext.cfg.mess.notverified || '✗ Silakan verifikasi terlebih dahulu.').replace('@command', `${m.prefix || '.'}register`));
-          continue;
-        }
-        if (pluginObj.group && !isGc) {
-          await m.reply(scopedExecutionContext.cfg.mess.group || '✗ Perintah ini hanya untuk grup.');
-          continue;
-        }
-        if (pluginObj.botAdmin && !isBotAdmin) {
-          await m.reply(scopedExecutionContext.cfg.mess.botAdmin || '✗ Bot harus menjadi admin grup.');
-          continue;
-        }
-        if (pluginObj.admin && !isAdmin && !isOwner && !isDevs) {
-          await m.reply(scopedExecutionContext.cfg.mess.admin || '✗ Khusus admin grup.');
-          continue;
-        }
-        if (pluginObj.private && isGc) {
-          await m.reply(scopedExecutionContext.cfg.mess.private || '✗ Perintah ini hanya untuk chat pribadi.');
-          continue;
-        }
-
-        if (pluginObj.limit && users && !isOwner && !isDevs && !isPremiumReseller) {
-          const limitCost = typeof pluginObj.limit === 'number' ? pluginObj.limit : 1;
-          const activeLimit = scopedUserStatus
-            ? Number(scopedUserStatus.limit ?? defaultUserLimit)
-            : Number(users.limit ?? defaultUserLimit);
-
-          if (activeLimit < limitCost) {
-            await m.reply(customMessages.limit || '✗ Limit kamu habis! Tunggu reset harian atau upgrade premium.');
+          if (pluginObj.owner && !isOwner && !isDevs) {
+            await m.reply(scopedExecutionContext.cfg.mess.owner || '✗ Khusus Owner.');
+            continue;
+          }
+          if ((pluginObj.premium || pluginObj.prem) && !isOwner && !isDevs && !isPremiumReseller) {
+            await m.reply(scopedExecutionContext.cfg.mess.premium || '✗ Khusus pengguna Premium.');
+            continue;
+          }
+          if (pluginObj.register && users && !users.register && !isOwner && !isDevs) {
+            await m.reply((scopedExecutionContext.cfg.mess.notverified || '✗ Silakan verifikasi terlebih dahulu.').replace('@command', `${m.prefix || '.'}register`));
+            continue;
+          }
+          if (pluginObj.group && !isGc) {
+            await m.reply(scopedExecutionContext.cfg.mess.group || '✗ Perintah ini hanya untuk grup.');
+            continue;
+          }
+          if (pluginObj.botAdmin && !isBotAdmin) {
+            await m.reply(scopedExecutionContext.cfg.mess.botAdmin || '✗ Bot harus menjadi admin grup.');
+            continue;
+          }
+          if (pluginObj.admin && !isAdmin && !isOwner && !isDevs) {
+            await m.reply(scopedExecutionContext.cfg.mess.admin || '✗ Khusus admin grup.');
+            continue;
+          }
+          if (pluginObj.private && isGc) {
+            await m.reply(scopedExecutionContext.cfg.mess.private || '✗ Perintah ini hanya untuk chat pribadi.');
             continue;
           }
 
-          if (scopedUserStatus) {
-            scopedUserStatus.limit = activeLimit - limitCost;
-            scopedUserStatus.updatedAt = Date.now();
-          } else {
-            users.limit = activeLimit - limitCost;
+          if (pluginObj.limit && users && !isOwner && !isDevs && !isPremiumReseller) {
+            const limitCost = typeof pluginObj.limit === 'number' ? pluginObj.limit : 1;
+            const activeLimit = Number(users.limit ?? defaultUserLimit);
+
+            if (activeLimit < limitCost) {
+              await m.reply(customMessages.limit || '✗ Limit kamu habis! Tunggu reset harian atau upgrade premium.');
+              continue;
+            }
+
+            users.limit = Math.max(0, activeLimit - limitCost);
           }
+
+          if (typeof coreModules.functions?.addcommand === 'function') {
+            coreModules.functions.addcommand(incomingCommand);
+          }
+
+          await pluginObj.run(m, client, scopedExecutionContext);
+        } catch (runtimeError) {
+          const fullPluginPath = path.join(PLUGINS_ROOT_DIR, relativeFilePath);
+          const parsedDetails = extractErrorLineDetails(runtimeError.stack || runtimeError.message, fullPluginPath);
+
+          emitLog(
+            googleUserId,
+            'ERROR',
+            `Runtime Error di [${relativeFilePath}]${parsedDetails.lineNumber ? ` baris ${parsedDetails.lineNumber}` : ''}: ${runtimeError.message}`
+          );
+
+          reportRuntimeError(`plugins/${relativeFilePath}`, runtimeError);
         }
-
-        if (typeof coreModules.functions?.addcommand === 'function') {
-          coreModules.functions.addcommand(incomingCommand);
-        }
-
-        await pluginObj.run(m, client, scopedExecutionContext);
-      } catch (runtimeError) {
-        const fullPluginPath = path.join(PLUGINS_ROOT_DIR, relativeFilePath);
-        const parsedDetails = extractErrorLineDetails(runtimeError.stack || runtimeError.message, fullPluginPath);
-
-        emitLog(
-          googleUserId,
-          'ERROR',
-          `Runtime Error di [${relativeFilePath}]${parsedDetails.lineNumber ? ` baris ${parsedDetails.lineNumber}` : ''}: ${runtimeError.message}`
-        );
-
-        reportRuntimeError(`plugins/${relativeFilePath}`, runtimeError);
+      }
+    } catch (err) {
+      reportRuntimeError('core/plugin-manager.js', err);
+    } finally {
+      if (googleUserId) {
+        scheduleTenantRuntimeSave(googleUserId);
       }
     }
-  } catch (err) {
-    reportRuntimeError('core/plugin-manager.js', err);
-  }
+  });
 }
 
 // memantau perubahan folder plugins secara rekursif untuk hot-reload registry cmd/event dan sinkronisasi vault
