@@ -108,7 +108,9 @@ import {
   writeBotDatabaseAtomic
 } from './database.js';
 import {
+  bulkImportPlugins,
   deletePluginFile,
+  extractPluginLocationFromCode,
   getActivePluginsRegistry,
   getAvailablePluginsList,
   getFeatureCatalogList,
@@ -1861,6 +1863,63 @@ export function registerHttpRoutes(app) {
       return response.status(500).json({ isSuccess: false, errorMessage: clearError.message });
     }
   });
+
+  // mengunggah massal multi-file plugin .js dan arsip .zip khusus admin dengan ekstraksi location dan laporan error terpusat
+  app.post(
+    '/api/admin/plugins/bulk-upload',
+    requireExclusiveAdminApi,
+    express.json({ limit: '50mb' }),
+    async (request, response) => {
+      try {
+        const filesPayload = Array.isArray(request.body?.files) ? request.body.files : [];
+        if (filesPayload.length === 0) {
+          return response.status(400).json({
+            isSuccess: false,
+            errorMessage: 'Pilih minimal satu file .js atau arsip .zip untuk diimpor.'
+          });
+        }
+
+        const actorId = request.adminSessionUser.googleId;
+        const emitLog = (uid, level, msg) => emitTerminalLog(activeSocketIoServer, uid, level, msg);
+
+        const importResult = await bulkImportPlugins(actorId, filesPayload, emitLog);
+
+        if (importResult.savedCount > 0) {
+          const latestCatalog = await getFeatureCatalogList(true);
+          await refreshGlobalFeaturesCount();
+          if (activeSocketIoServer) {
+            activeSocketIoServer.to('platform_admins').emit('plugin:list', getAvailablePluginsList());
+            activeSocketIoServer.emit('catalog:update', latestCatalog);
+            emitGlobalGatewayStatsUpdate(activeSocketIoServer, { force: true, forceRefreshFeatures: true }).catch(() => {});
+          }
+        }
+
+        if (importResult.failedCount > 0 && activeSocketIoServer) {
+          const summaryErrorText = importResult.failed
+            .map((item, idx) => {
+              const lineText = item.lineNumber ? ` (Baris ${item.lineNumber})` : '';
+              return `[${idx + 1}/${importResult.failedCount}] ${item.targetPath || item.sourceName} [${item.errorType}${lineText}]\nSumber: ${item.sourceName}\nDetail: ${item.errorMessage}`;
+            })
+            .join('\n\n');
+          emitAdminRuntimeError(
+            activeSocketIoServer,
+            `Bulk Import (${importResult.failedCount} Gagal / ${importResult.savedCount} Berhasil)`,
+            summaryErrorText
+          );
+        }
+
+        return response.status(200).json({
+          ...importResult,
+          plugins: getAvailablePluginsList()
+        });
+      } catch (err) {
+        return response.status(500).json({
+          isSuccess: false,
+          errorMessage: err?.message || 'Failed to process plugin bulk upload.'
+        });
+      }
+    }
+  );
 
   // mengunduh arsip backup zip berisi plugins dan database.json khusus admin eksklusif
   app.get('/api/backup/download', async (request, response) => {
@@ -4692,13 +4751,20 @@ export function registerSocketHandlers(io, coreModules) {
         return;
       }
 
-      const { fileName, codeContent } = payload || {};
+      const { fileName, codeContent, preferCodeLocation } = payload || {};
+      const resolvedLabel = String(fileName || '').trim() || extractPluginLocationFromCode(codeContent) || 'auto-location';
       emitLog(
         authenticatedGoogleId,
         'INFO',
-        formatMsg(GLOBAL_MESSAGES.logs.pluginValidating, { fileName })
+        formatMsg(GLOBAL_MESSAGES.logs.pluginValidating, { fileName: resolvedLabel })
       );
-      const validationResult = await validateAndSavePlugin(authenticatedGoogleId, fileName, codeContent, emitLog);
+      const validationResult = await validateAndSavePlugin(
+        authenticatedGoogleId,
+        fileName,
+        codeContent,
+        emitLog,
+        { preferCodeLocation: Boolean(preferCodeLocation) }
+      );
 
       if (validationResult.isSuccess) {
         await getActivePluginsRegistry(true);
@@ -4709,20 +4775,22 @@ export function registerSocketHandlers(io, coreModules) {
         emitGlobalGatewayStatsUpdate(io, { force: true, forceRefreshFeatures: true }).catch(() => {});
         clientSocket.emit('plugin:save:result', {
           isSuccess: true,
-          fileName: validationResult.fileName
+          fileName: validationResult.fileName,
+          detectedFrom: validationResult.detectedFrom || 'path'
         });
       } else {
         emitLog(
           authenticatedGoogleId,
           'ERROR',
           formatMsg(GLOBAL_MESSAGES.logs.pluginValidationFailed, {
-            fileName,
+            fileName: validationResult.fileName || resolvedLabel,
             errorType: validationResult.errorType,
             lineInfo: validationResult.lineNumber ? ` (Baris ${validationResult.lineNumber})` : ''
           })
         );
         clientSocket.emit('plugin:save:result', {
           isSuccess: false,
+          fileName: validationResult.fileName || resolvedLabel,
           errorType: validationResult.errorType,
           lineNumber: validationResult.lineNumber,
           errorMessage: validationResult.errorMessage

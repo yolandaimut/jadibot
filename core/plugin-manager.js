@@ -462,24 +462,84 @@ export async function loadPluginModuleWithHotReload(relativePath, forceReload = 
   return importedModule;
 }
 
-// memvalidasi sintaks plugin tipe cmd atau event, memperbarui cache ram, dan mengunggah instan ke supabase vault
-export async function validateAndSavePlugin(googleUserId, rawFileName, pluginSourceCode, emitLog) {
-  const resolvedTarget = resolveSafePluginPath(rawFileName);
+// mengekstrak path tujuan dari properti location di dalam kode plugin
+export function extractPluginLocationFromCode(pluginSourceCode = '') {
+  const sourceText = String(pluginSourceCode || '');
+  if (!sourceText) return '';
+
+  const locationMatch = sourceText.match(/(?:['"`]?location['"`]?)\s*:\s*['"`]([^'"`\r\n]+)['"`]/);
+  if (!locationMatch || !locationMatch[1]) return '';
+
+  const cleaned = locationMatch[1]
+    .trim()
+    .replaceAll('\\', '/')
+    .replace(/^\.?\//, '')
+    .replace(/^plugins\//i, '')
+    .replace(/\.js$/i, '')
+    .replace(/^\/+|\/+$/g, '');
+
+  return cleaned ? `${cleaned}.js` : '';
+}
+
+// mengekstrak kategori fallback dari properti type di dalam kode plugin
+export function extractPluginTypeFromCode(pluginSourceCode = '') {
+  const sourceText = String(pluginSourceCode || '');
+  if (!sourceText) return '';
+
+  const typeMatch = sourceText.match(/(?:['"`]?type['"`]?)\s*:\s*['"`]([a-zA-Z0-9_-]+)['"`]/);
+  return typeMatch && typeMatch[1] ? typeMatch[1].trim().toLowerCase() : '';
+}
+
+// memvalidasi sintaks plugin tipe cmd atau event, deteksi otomatis location, simpan atomic, dan hot-reload
+export async function validateAndSavePlugin(
+  googleUserId,
+  rawFileName,
+  pluginSourceCode,
+  emitLog,
+  options = {}
+) {
+  const { deferSync = false, preferCodeLocation = false } = options || {};
+  const sourceCode = String(pluginSourceCode || '');
+
+  if (!sourceCode.trim()) {
+    return {
+      isSuccess: false,
+      errorType: 'EmptyContentError',
+      lineNumber: 1,
+      errorMessage: 'Konten kode plugin tidak boleh kosong.'
+    };
+  }
+
+  const detectedLocationPath = extractPluginLocationFromCode(sourceCode);
+  const manualFileName = String(rawFileName || '')
+    .trim()
+    .replaceAll('\\', '/')
+    .replace(/^\.?\//, '')
+    .replace(/^plugins\//i, '');
+
+  const candidatePath = preferCodeLocation
+    ? (detectedLocationPath || manualFileName)
+    : (manualFileName || detectedLocationPath);
+  const detectedFrom = detectedLocationPath && candidatePath === detectedLocationPath
+    ? 'location'
+    : 'path';
+
+  const resolvedTarget = resolveSafePluginPath(candidatePath);
   if (!resolvedTarget) {
     return {
       isSuccess: false,
       errorType: 'ValidationError',
       lineNumber: 1,
-      errorMessage: 'Nama file atau jalur kategori tidak valid. Contoh: maker/brat.js atau event/_antigsm.js'
+      errorMessage: 'Path lokasi plugin tidak ditemukan atau tidak valid. Sertakan properti location di kode atau isi path tujuan (contoh: convert/stcaudio.js).'
     };
   }
 
   fs.mkdirSync(resolvedTarget.dirPath, { recursive: true });
-  const tempValidationName = `.temp_validate_${Date.now()}_${resolvedTarget.baseFileName}`;
+  const tempValidationName = `.temp_validate_${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${resolvedTarget.baseFileName}`;
   const tempValidationPath = path.join(resolvedTarget.dirPath, tempValidationName);
 
   try {
-    fs.writeFileSync(tempValidationPath, pluginSourceCode, 'utf-8');
+    fs.writeFileSync(tempValidationPath, sourceCode, 'utf-8');
 
     try {
       await executeFileAsync(process.execPath, ['--check', tempValidationPath]);
@@ -488,6 +548,7 @@ export async function validateAndSavePlugin(googleUserId, rawFileName, pluginSou
       if (fs.existsSync(tempValidationPath)) fs.unlinkSync(tempValidationPath);
       return {
         isSuccess: false,
+        fileName: resolvedTarget.relativePath,
         errorType: 'SyntaxError',
         lineNumber: parsedDetails.lineNumber,
         errorMessage: parsedDetails.cleanedErrorText
@@ -514,42 +575,256 @@ export async function validateAndSavePlugin(googleUserId, rawFileName, pluginSou
         if (fs.existsSync(tempValidationPath)) fs.unlinkSync(tempValidationPath);
         return {
           isSuccess: false,
+          fileName: resolvedTarget.relativePath,
           errorType: 'StructureError',
           lineNumber: 1,
-          errorMessage: 'Plugin wajib mengekspor tipe cmd ({ cmd, run }) atau tipe event ({ main }) via export default.'
+          errorMessage: 'Format tidak sesuai: wajib mengekspor tipe cmd ({ cmd, run }) atau tipe event ({ main/before }) via export default.'
         };
       }
     } catch (evaluationError) {
-      const parsedDetails = extractErrorLineDetails(evaluationError.stack || evaluationError.message, tempValidationPath);
+      const rawEvalMsg = String(evaluationError?.message || '');
+      const isMissingModule =
+        evaluationError?.code === 'ERR_MODULE_NOT_FOUND' ||
+        /cannot find (package|module)/i.test(rawEvalMsg);
+      const parsedDetails = extractErrorLineDetails(evaluationError?.stack || rawEvalMsg, tempValidationPath);
       if (fs.existsSync(tempValidationPath)) fs.unlinkSync(tempValidationPath);
       return {
         isSuccess: false,
-        errorType: evaluationError.name || 'RuntimeEvaluationError',
+        fileName: resolvedTarget.relativePath,
+        errorType: isMissingModule ? 'MissingModuleError' : (evaluationError?.name || 'RuntimeEvaluationError'),
         lineNumber: parsedDetails.lineNumber,
         errorMessage: parsedDetails.cleanedErrorText
       };
     }
 
     fs.renameSync(tempValidationPath, resolvedTarget.fullPath);
-    invalidatePluginManagerCaches(resolvedTarget.relativePath);
-    await loadPluginModuleWithHotReload(resolvedTarget.relativePath, true);
-    await getActivePluginsRegistry(true);
-    await syncPluginsToVaultImmediate();
-    emitLog(googleUserId, 'SUCCESS', `Plugin [${resolvedTarget.relativePath}] lulus uji & aktif (Hot-Reload).`);
+
+    if (!deferSync) {
+      invalidatePluginManagerCaches(resolvedTarget.relativePath);
+      await loadPluginModuleWithHotReload(resolvedTarget.relativePath, true);
+      await getActivePluginsRegistry(true);
+      await syncPluginsToVaultImmediate();
+      if (typeof emitLog === 'function') {
+        emitLog(googleUserId, 'SUCCESS', `Plugin [${resolvedTarget.relativePath}] lulus uji & aktif (Hot-Reload).`);
+      }
+    }
 
     return {
       isSuccess: true,
-      fileName: resolvedTarget.relativePath
+      fileName: resolvedTarget.relativePath,
+      detectedFrom
     };
   } catch (systemError) {
     if (fs.existsSync(tempValidationPath)) fs.unlinkSync(tempValidationPath);
     return {
       isSuccess: false,
+      fileName: resolvedTarget.relativePath,
       errorType: 'FileSystemError',
       lineNumber: null,
       errorMessage: systemError.message
     };
   }
+}
+
+// menormalisasi fallback path plugin dari struktur file/zip bila properti location tidak ditulis di kode
+function buildFallbackPluginTargetPath(rawEntryPath, archiveCategoryHint, pluginSourceCode) {
+  const normalizedEntry = String(rawEntryPath || '')
+    .trim()
+    .replaceAll('\\', '/')
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/^plugins\//i, '');
+
+  const segments = normalizedEntry.split('/').filter(Boolean);
+  const baseFile = segments[segments.length - 1] || '';
+
+  if (segments.length >= 2) {
+    return segments.join('/');
+  }
+
+  const codeTypeCat = extractPluginTypeFromCode(pluginSourceCode);
+  const cleanHintCat = String(archiveCategoryHint || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\.zip$/i, '')
+    .replace(/[^a-z0-9_-]/g, '');
+
+  const resolvedFolder = codeTypeCat || cleanHintCat || '';
+  return resolvedFolder ? `${resolvedFolder}/${baseFile}` : baseFile;
+}
+
+// memproses unggahan massal multi-file .js dan arsip .zip dengan ekstraksi location otomatis serta isolasi error per file
+export async function bulkImportPlugins(googleUserId, uploadedFiles = [], emitLog = null) {
+  const incomingList = Array.isArray(uploadedFiles) ? uploadedFiles : [];
+  const extractedEntries = [];
+  const succeeded = [];
+  const failed = [];
+  const skipped = [];
+
+  for (const fileItem of incomingList) {
+    const rawName = String(fileItem?.fileName || fileItem?.name || '').trim();
+    const lowerName = rawName.toLowerCase();
+
+    if (!rawName) {
+      skipped.push({ sourceName: 'unknown', reason: 'Nama file kosong.' });
+      continue;
+    }
+
+    if (lowerName.endsWith('.zip')) {
+      try {
+        const rawBase64 = String(fileItem?.base64 || fileItem?.dataUrl || '').trim();
+        const pureBase64 = rawBase64.includes(',') ? rawBase64.split(',').pop() : rawBase64;
+        const zipBytes = new Uint8Array(Buffer.from(String(pureBase64 || '').trim(), 'base64'));
+        if (zipBytes.length === 0) {
+          failed.push({
+            sourceName: rawName,
+            targetPath: rawName,
+            errorType: 'ZipExtractError',
+            lineNumber: null,
+            errorMessage: 'Isi arsip ZIP kosong atau gagal dibaca.'
+          });
+          continue;
+        }
+
+        const { unzipSync, strFromU8 } = await import('fflate');
+        const archiveMap = unzipSync(zipBytes);
+        const archiveHint = path.basename(rawName, '.zip');
+        let jsCountInZip = 0;
+
+        for (const [entryPath, entryBytes] of Object.entries(archiveMap || {})) {
+          const cleanEntry = String(entryPath || '').replaceAll('\\', '/');
+          if (!cleanEntry || cleanEntry.endsWith('/')) continue;
+          if (cleanEntry.includes('__MACOSX/') || path.basename(cleanEntry).startsWith('.')) continue;
+
+          if (!cleanEntry.toLowerCase().endsWith('.js')) {
+            skipped.push({
+              sourceName: `${rawName} -> ${cleanEntry}`,
+              reason: 'Bukan file plugin (.js).'
+            });
+            continue;
+          }
+
+          jsCountInZip += 1;
+          const codeContent = strFromU8(entryBytes);
+          extractedEntries.push({
+            sourceName: `${rawName} -> ${cleanEntry}`,
+            fallbackPath: buildFallbackPluginTargetPath(cleanEntry, archiveHint, codeContent),
+            codeContent
+          });
+        }
+
+        if (jsCountInZip === 0) {
+          skipped.push({
+            sourceName: rawName,
+            reason: 'Tidak ditemukan file .js di dalam arsip ZIP.'
+          });
+        }
+      } catch (zipErr) {
+        failed.push({
+          sourceName: rawName,
+          targetPath: rawName,
+          errorType: 'ZipExtractError',
+          lineNumber: null,
+          errorMessage: `Gagal mengekstrak arsip ZIP: ${zipErr?.message || zipErr}`
+        });
+      }
+      continue;
+    }
+
+    if (lowerName.endsWith('.js')) {
+      let codeContent = typeof fileItem?.codeContent === 'string' ? fileItem.codeContent : '';
+      if (!codeContent && (fileItem?.base64 || fileItem?.dataUrl)) {
+        const rawBase64 = String(fileItem.base64 || fileItem.dataUrl).trim();
+        const pureBase64 = rawBase64.includes(',') ? rawBase64.split(',').pop() : rawBase64;
+        codeContent = Buffer.from(String(pureBase64 || '').trim(), 'base64').toString('utf-8');
+      }
+
+      extractedEntries.push({
+        sourceName: rawName,
+        fallbackPath: buildFallbackPluginTargetPath(rawName, '', codeContent),
+        codeContent
+      });
+      continue;
+    }
+
+    skipped.push({
+      sourceName: rawName,
+      reason: 'Format file tidak didukung (hanya .js atau .zip).'
+    });
+  }
+
+  for (const item of extractedEntries) {
+    try {
+      const result = await validateAndSavePlugin(
+        googleUserId,
+        item.fallbackPath,
+        item.codeContent,
+        emitLog,
+        { deferSync: true, preferCodeLocation: true }
+      );
+
+      if (result.isSuccess) {
+        succeeded.push({
+          sourceName: item.sourceName,
+          fileName: result.fileName,
+          detectedFrom: result.detectedFrom || 'location'
+        });
+      } else {
+        failed.push({
+          sourceName: item.sourceName,
+          targetPath: result.fileName || item.fallbackPath,
+          errorType: result.errorType || 'PluginLoadError',
+          lineNumber: result.lineNumber ?? null,
+          errorMessage: result.errorMessage || 'Plugin gagal divalidasi.'
+        });
+      }
+    } catch (unexpectedErr) {
+      failed.push({
+        sourceName: item.sourceName,
+        targetPath: item.fallbackPath,
+        errorType: unexpectedErr?.name || 'UnexpectedError',
+        lineNumber: null,
+        errorMessage: unexpectedErr?.message || String(unexpectedErr)
+      });
+    }
+  }
+
+  if (succeeded.length > 0) {
+    invalidatePluginManagerCaches();
+    for (const savedItem of succeeded) {
+      pluginModuleCache.delete(savedItem.fileName);
+      reportedPluginLoadErrors.delete(savedItem.fileName);
+    }
+    await getActivePluginsRegistry(true);
+    await syncPluginsToVaultImmediate();
+  }
+
+  if (typeof emitLog === 'function') {
+    if (succeeded.length > 0) {
+      emitLog(
+        googleUserId,
+        'SUCCESS',
+        `Bulk Import selesai: ${succeeded.length} plugin aktif (Hot-Reload)${failed.length > 0 ? `, ${failed.length} gagal` : ''}.`
+      );
+    }
+    if (failed.length > 0) {
+      emitLog(
+        googleUserId,
+        'ERROR',
+        `Bulk Import mendeteksi ${failed.length} plugin bermasalah. Cek detail pada Real-Time Syntax & Runtime Inspector.`
+      );
+    }
+  }
+
+  return {
+    isSuccess: succeeded.length > 0 || (failed.length === 0 && skipped.length === 0),
+    totalProcessed: extractedEntries.length,
+    savedCount: succeeded.length,
+    failedCount: failed.length,
+    skippedCount: skipped.length,
+    succeeded,
+    failed,
+    skipped
+  };
 }
 
 // membersihkan direktori kategori kosong setelah penghapusan plugin
