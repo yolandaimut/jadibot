@@ -2104,6 +2104,23 @@
       white-space: nowrap;
     }
 
+    /* dua tombol pemeliharaan sesi sama lebar 50/50 dengan teks pas tanpa terpotong */
+    #botMaintenanceBtnRow {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+    #softRestartSessionBtn,
+    #clearPreKeysBtn {
+      width: 100%;
+      padding: 0.42rem 0.45rem !important;
+      font-size: clamp(9.5px, 2.8vw, 11px) !important;
+      line-height: 1.25;
+    }
+    #clearPreKeysSizeBadge {
+      font-size: clamp(8.5px, 2.5vw, 10px) !important;
+    }
+
     /* rapatkan jarak antara statistik gateway dan analitik grafik serta antara faq dan footer */
     #realtimeSystemAnalyticsSection {
       padding-top: 0 !important;
@@ -2849,13 +2866,13 @@
               </div>
             </div>
 
-            <div class="flex items-center gap-2">
-              <button id="softRestartSessionBtn" type="button" disabled onclick="openSessionActionConfirmModal('restart')" class="shrink-0 py-1.5 px-3 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold text-[11px] inline-flex items-center justify-center whitespace-nowrap transition-all active:scale-95 disabled:opacity-50">
+            <div id="botMaintenanceBtnRow" class="grid grid-cols-2 gap-2">
+              <button id="softRestartSessionBtn" type="button" disabled onclick="openSessionActionConfirmModal('restart')" class="rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold inline-flex items-center justify-center whitespace-nowrap transition-all active:scale-95 disabled:opacity-50">
                 Restart Bot
               </button>
-              <button id="clearPreKeysBtn" type="button" disabled onclick="openSessionActionConfirmModal('clear_cache')" class="flex-1 min-w-0 py-1.5 px-2.5 rounded-lg bg-slate-950/90 hover:bg-slate-900 border border-slate-800 text-sky-300 font-semibold text-[11px] inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all active:scale-95 disabled:opacity-50">
+              <button id="clearPreKeysBtn" type="button" disabled onclick="openSessionActionConfirmModal('clear_cache')" class="rounded-lg bg-slate-950/90 hover:bg-slate-900 border border-slate-800 text-sky-300 font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all active:scale-95 disabled:opacity-50">
                 <span>Clear Cache</span>
-                <span id="clearPreKeysSizeBadge" class="hidden font-mono-code text-[10px] text-slate-400 shrink-0">(0 B)</span>
+                <span id="clearPreKeysSizeBadge" class="hidden font-mono-code text-slate-400 shrink-0">(0 B)</span>
               </button>
             </div>
           </div>
