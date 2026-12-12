@@ -4876,13 +4876,34 @@
         </div>
       </section>
 
-      <!-- tampilan tab plugin ide khusus admin (tanpa backup zip platform) -->
+      <!-- tampilan tab plugin ide khusus admin dengan auto-location, bulk import .js/.zip, dan detailed error log -->
       <section id="workspaceDeveloperView" class="hidden grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-4 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 flex flex-col justify-between space-y-4">
           <div class="space-y-3">
-            <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
               <h2 class="text-sm font-bold text-white">Daftar Plugins</h2>
-              <button type="button" onclick="prepareNewPluginTemplate()" class="px-2.5 py-1 rounded-lg accent-soft-bg accent-text border accent-border text-xs font-semibold transition-colors">+ Baru</button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="pluginBulkTriggerBtn" type="button" onclick="getEl('pluginBulkUploadInput')?.click()" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors active:scale-95 disabled:opacity-50">
+                  Import .JS / .ZIP
+                </button>
+                <button type="button" onclick="prepareNewPluginTemplate()" class="px-2.5 py-1 rounded-lg accent-soft-bg accent-text border accent-border text-xs font-semibold transition-colors active:scale-95">+ Baru</button>
+              </div>
+            </div>
+
+            <!-- area drag-and-drop bulk upload multi-file .js dan arsip .zip -->
+            <div id="pluginBulkDropzone" onclick="getEl('pluginBulkUploadInput')?.click()" class="rounded-xl bg-slate-950/85 hover:bg-slate-900 border border-dashed border-slate-700 hover:border-slate-500 p-3 text-center space-y-1.5 cursor-pointer transition-colors">
+              <input id="pluginBulkUploadInput" type="file" multiple accept=".js,.zip,application/zip,application/x-zip-compressed,text/javascript,application/javascript" onchange="handleBulkPluginFilesSelect(event)" class="hidden" />
+              <div class="flex items-center justify-center gap-2 text-xs font-semibold text-slate-200">
+                <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                <span id="pluginBulkDropzoneLabel">Seret / Pilih Multi .JS atau .ZIP</span>
+              </div>
+              <p class="text-[10px] font-mono-code text-slate-500">Ekstrak otomatis sesuai properti <span class="text-slate-300">location</span> &amp; langsung hot-reload</p>
+              <div id="pluginBulkProgressWrap" class="hidden pt-1 space-y-1">
+                <div class="w-full h-1 rounded-full bg-slate-900 overflow-hidden">
+                  <div class="h-full rounded-full accent-bg xu-indeterminate-bar"></div>
+                </div>
+                <p id="pluginBulkProgressText" class="text-[10px] font-mono-code text-emerald-300">Memproses &amp; memvalidasi plugin...</p>
+              </div>
             </div>
 
             <div class="flex items-center gap-2">
@@ -4892,23 +4913,26 @@
               </select>
             </div>
 
-            <div id="pluginsFileListContainer" class="space-y-2 max-h-[360px] overflow-y-auto pr-1"></div>
+            <div id="pluginsFileListContainer" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
           </div>
 
           <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-400 space-y-1">
             <p class="font-semibold text-slate-200">Properti Context Tersedia:</p>
-            <p class="font-mono-code text-[11px] text-slate-400 leading-relaxed">cfg, func, extra, utils, store, socket, multidb, packname, author, users, groups, setting, date, time, quoted, botDatabase, replyMessage</p>
+            <p class="font-mono-code text-[11px] text-slate-400 leading-relaxed">cfg, func, extra, utils, store, socket, mapping, lid, plugins, commands, events, database, multidb, packname, author, users, groups, setting, date, time, quoted, froms, botDatabase, replyMessage</p>
           </div>
         </div>
 
         <div class="lg:col-span-8 saas-glass-card rounded-2xl border border-slate-800/90 p-4 sm:p-5 space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
-            <div class="flex-1">
-              <label for="pluginFileNameInput" class="block text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">Nama File Plugin (.js)</label>
-              <input id="pluginFileNameInput" type="text" placeholder="contoh: info/custom-command.js" class="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono-code focus:outline-none" />
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-800/80 pb-4">
+            <div class="flex-1 space-y-1.5 min-w-0">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="pluginFileNameInput" class="block text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Path Plugin (.js) — Auto-Detect location</label>
+                <span id="pluginAutoLocationBadge" class="hidden px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 font-mono-code text-[10px] font-bold text-emerald-300 truncate max-w-[220px]">Auto: -</span>
+              </div>
+              <input id="pluginFileNameInput" type="text" placeholder="Kosongkan untuk auto-detect dari location di kode, atau isi manual..." class="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono-code focus:outline-none" />
             </div>
 
-            <button type="button" onclick="saveAndApplyPlugin()" class="sm:mt-5 px-5 py-2.5 rounded-xl accent-bg font-bold text-xs transition-all active:scale-95 shrink-0 accent-shadow">
+            <button id="pluginSaveApplyBtn" type="button" onclick="saveAndApplyPlugin()" class="px-5 py-2.5 rounded-xl accent-bg font-bold text-xs transition-all active:scale-95 shrink-0 accent-shadow disabled:opacity-50">
               Simpan &amp; Terapkan
             </button>
           </div>
@@ -4946,10 +4970,13 @@
                 <button id="copyInspectorErrorBtn" type="button" onclick="copyInspectorErrorLogs()" title="Salin Log Error" class="hidden items-center justify-center p-1.5 rounded-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 shrink-0">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                 </button>
+                <button id="clearInspectorErrorBtn" type="button" onclick="clearInspectorErrorLogs()" title="Bersihkan Log Error" class="hidden items-center justify-center p-1.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white shrink-0">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
               </div>
             </div>
-            <div id="inspectorTerminalViewport" class="rounded-lg bg-black/80 border border-emerald-500/20 p-3 overflow-x-auto">
-              <pre id="inspectorErrorDetailOutput" class="text-[11px] sm:text-xs font-mono-code text-emerald-300/90 leading-relaxed whitespace-pre-wrap break-words">Belum ada error sintaks maupun runtime yang terdeteksi.</pre>
+            <div id="inspectorTerminalViewport" class="rounded-lg bg-black/80 border border-emerald-500/20 p-3 max-h-72 overflow-auto">
+              <pre id="inspectorErrorDetailOutput" class="text-[11px] sm:text-xs font-mono-code text-emerald-300/90 leading-relaxed whitespace-pre-wrap break-words">No syntax or runtime errors have been detected yet.</pre>
             </div>
           </div>
         </div>
