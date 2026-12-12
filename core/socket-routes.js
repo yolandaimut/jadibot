@@ -459,7 +459,7 @@ function ensureUserBotStatusMap(targetJid, ownerUserId, defaultLimit = 25) {
   return existingUser;
 }
 
-// menyusun daftar user relasional dan grup terisolasi per tipe mesin bot
+// menyusun daftar user relasional, grup terisolasi, dan groupConfigs aktif per tipe mesin bot
 async function buildManagedEntitiesPayload(googleUserId, { forceGroupRefresh = false, botType = '' } = {}) {
   const botDb = readBotDatabase(googleUserId);
   const globalUsers = global.db?.users || {};
@@ -618,12 +618,23 @@ async function buildManagedEntitiesPayload(googleUserId, { forceGroupRefresh = f
     }
   }
 
+  const expandedGroupConfigs = {};
+  for (const groupId of groupsMap.keys()) {
+    expandedGroupConfigs[groupId] = getScopedGroupConfigForBot(googleUserId, groupId);
+  }
+  for (const groupId of Object.keys(botDb.settings?.groupConfigs || {})) {
+    if (!expandedGroupConfigs[groupId] && groupId.endsWith('@g.us')) {
+      expandedGroupConfigs[groupId] = getScopedGroupConfigForBot(googleUserId, groupId);
+    }
+  }
+
   return {
     ownerUserId: googleUserId,
     activeBotJid,
     botType: resolvedBotType,
     users: Array.from(usersByNumberMap.values()).sort((a, b) => Number(b.premium) - Number(a.premium)),
-    groups: Array.from(groupsMap.values())
+    groups: Array.from(groupsMap.values()),
+    groupConfigs: expandedGroupConfigs
   };
 }
 
@@ -1225,6 +1236,61 @@ export function registerHttpRoutes(app) {
       return response.status(400).json(result);
     }
     return response.status(200).json(result);
+  });
+
+  // mengambil konfigurasi grup terbaru khusus milik akun bot aktif secara sinkron untuk modal group control
+  app.get('/api/manage/group-config', requireAuthenticatedUserApi, (request, response) => {
+    try {
+      const groupJid = String(request.query?.jid || '').trim();
+      if (!groupJid.endsWith('@g.us')) {
+        return response.status(400).json({ isSuccess: false, errorMessage: 'JID grup tidak valid.' });
+      }
+      const config = getScopedGroupConfigForBot(request.sessionUser.googleId, groupJid);
+      return response.status(200).json({ isSuccess: true, jid: groupJid, config });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err?.message || 'Gagal memuat kontrol grup.' });
+    }
+  });
+
+  // menyimpan konfigurasi grup terisolasi per akun dan menerapkan langsung ke bot tanpa restart
+  app.post('/api/manage/group-config', requireAuthenticatedUserApi, (request, response) => {
+    try {
+      const userId = request.sessionUser.googleId;
+      const payload = request.body && typeof request.body === 'object' ? request.body : {};
+      const groupJid = String(payload.jid || '').trim();
+      if (!groupJid.endsWith('@g.us')) {
+        return response.status(400).json({ isSuccess: false, errorMessage: 'JID grup tidak valid.' });
+      }
+
+      const saved = saveScopedGroupConfigForBot(userId, groupJid, payload, activeCoreModules);
+      if (!saved) {
+        return response.status(400).json({ isSuccess: false, errorMessage: 'Gagal menyimpan konfigurasi grup.' });
+      }
+
+      setSessionConfig(userId, saved.userDatabase);
+      if (activeSocketIoServer) {
+        emitUserStatsSnapshot(activeSocketIoServer, userId, saved.userDatabase);
+        activeSocketIoServer.to(`user_${userId}`).emit('manage:group:config:saved', {
+          isSuccess: true,
+          jid: groupJid,
+          config: saved.expanded
+        });
+        emitTerminalLog(
+          activeSocketIoServer,
+          userId,
+          'SUCCESS',
+          formatMsg(GLOBAL_MESSAGES.logs.groupConfigSaved, { groupId: groupJid.split('@')[0] })
+        );
+      }
+
+      return response.status(200).json({
+        isSuccess: true,
+        jid: groupJid,
+        config: saved.expanded
+      });
+    } catch (err) {
+      return response.status(500).json({ isSuccess: false, errorMessage: err?.message || 'Gagal menyimpan kontrol grup.' });
+    }
   });
 
   // memperpanjang masa aktif user target oleh admin dengan immediate vault sync dan audit log
@@ -3878,9 +3944,9 @@ export function registerSocketHandlers(io, coreModules) {
       emitLog(authenticatedGoogleId, 'SUCCESS', GLOBAL_MESSAGES.logs.settingsUpdated);
     });
 
-    // mengekspor dan mengimpor database konfigurasi khusus milik akun user yang sedang login
+    // mengekspor database konfigurasi, data grup, dan data user terisolasi khusus milik akun bot ini
     clientSocket.on('config:export', () => {
-      const exported = exportUserBotConfig(authenticatedGoogleId);
+      const exported = exportUserBotConfig(authenticatedGoogleId, activeBotSessions);
       const serialized = JSON.stringify(exported, null, 2);
       const sizeBytes = Buffer.byteLength(serialized, 'utf-8');
       const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -4729,38 +4795,70 @@ export function registerSocketHandlers(io, coreModules) {
     });
 
     // mengambil konfigurasi grup terbaru khusus milik akun bot ini untuk auto-sync modal
-    clientSocket.on('manage:group:config:get', (payload) => {
-      const groupJid = String(payload?.jid || '').trim();
-      if (!groupJid.endsWith('@g.us')) return;
+    clientSocket.on('manage:group:config:get', (payload, ackFn) => {
+      try {
+        const groupJid = String(payload?.jid || '').trim();
+        if (!groupJid.endsWith('@g.us')) {
+          if (typeof ackFn === 'function') ackFn({ isSuccess: false, errorMessage: 'JID grup tidak valid.' });
+          return;
+        }
 
-      const latestExpandedCfg = getScopedGroupConfigForBot(authenticatedGoogleId, groupJid);
-      clientSocket.emit('manage:group:config:data', {
-        isSuccess: true,
-        jid: groupJid,
-        config: latestExpandedCfg
-      });
+        const latestExpandedCfg = getScopedGroupConfigForBot(authenticatedGoogleId, groupJid);
+        const responseData = {
+          isSuccess: true,
+          jid: groupJid,
+          config: latestExpandedCfg
+        };
+        clientSocket.emit('manage:group:config:data', responseData);
+        if (typeof ackFn === 'function') ackFn(responseData);
+      } catch (err) {
+        const failRes = { isSuccess: false, errorMessage: err?.message || 'Gagal memuat kontrol grup.' };
+        clientSocket.emit('manage:group:config:data', failRes);
+        if (typeof ackFn === 'function') ackFn(failRes);
+      }
     });
 
-    // menyimpan pengaturan grup secara sparse terisolasi per akun bot tanpa menimpa akun lain
-    clientSocket.on('manage:group:config', (payload) => {
-      const groupJid = String(payload?.jid || '').trim();
-      if (!groupJid.endsWith('@g.us')) return;
+    // menyimpan pengaturan grup secara sparse terisolasi per akun bot dan langsung aktif tanpa restart
+    clientSocket.on('manage:group:config', (payload, ackFn) => {
+      try {
+        const groupJid = String(payload?.jid || '').trim();
+        if (!groupJid.endsWith('@g.us')) {
+          const invalidRes = { isSuccess: false, errorMessage: 'JID grup tidak valid.' };
+          clientSocket.emit('manage:group:config:saved', invalidRes);
+          if (typeof ackFn === 'function') ackFn(invalidRes);
+          return;
+        }
 
-      const saved = saveScopedGroupConfigForBot(authenticatedGoogleId, groupJid, payload || {});
-      if (!saved) return;
+        const saved = saveScopedGroupConfigForBot(authenticatedGoogleId, groupJid, payload || {}, coreModules);
+        if (!saved) {
+          const failRes = { isSuccess: false, errorMessage: 'Gagal menyimpan konfigurasi grup.' };
+          clientSocket.emit('manage:group:config:saved', failRes);
+          if (typeof ackFn === 'function') ackFn(failRes);
+          return;
+        }
 
-      setSessionConfig(authenticatedGoogleId, saved.userDatabase);
-      emitUserStatsSnapshot(io, authenticatedGoogleId, saved.userDatabase);
-      io.to(`user_${authenticatedGoogleId}`).emit('manage:group:config:saved', {
-        isSuccess: true,
-        jid: groupJid,
-        config: saved.expanded
-      });
-      emitLog(
-        authenticatedGoogleId,
-        'SUCCESS',
-        formatMsg(GLOBAL_MESSAGES.logs.groupConfigSaved, { groupId: groupJid.split('@')[0] })
-      );
+        setSessionConfig(authenticatedGoogleId, saved.userDatabase);
+        emitUserStatsSnapshot(io, authenticatedGoogleId, saved.userDatabase);
+
+        const successRes = {
+          isSuccess: true,
+          jid: groupJid,
+          config: saved.expanded
+        };
+        clientSocket.emit('manage:group:config:saved', successRes);
+        clientSocket.to(`user_${authenticatedGoogleId}`).emit('manage:group:config:saved', successRes);
+        if (typeof ackFn === 'function') ackFn(successRes);
+
+        emitLog(
+          authenticatedGoogleId,
+          'SUCCESS',
+          formatMsg(GLOBAL_MESSAGES.logs.groupConfigSaved, { groupId: groupJid.split('@')[0] })
+        );
+      } catch (err) {
+        const errRes = { isSuccess: false, errorMessage: err?.message || 'Gagal menyimpan kontrol grup.' };
+        clientSocket.emit('manage:group:config:saved', errRes);
+        if (typeof ackFn === 'function') ackFn(errRes);
+      }
     });
 
     // menguji koneksi webhook hanya jika bot sedang terhubung dan mencatat delivery logs
