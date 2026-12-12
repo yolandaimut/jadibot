@@ -894,31 +894,63 @@ export function submitBotWhatsappBranding() {
   showCyberToast('Memperbarui Foto', 'Mengirim foto profil baru ke akun WhatsApp bot...', 'info');
 }
 
-// membuka modal xu bot group control terpadu dan mengisi seluruh opsi moderasi serta kota adzan
+// menormalisasi objek konfigurasi grup format sparse maupun lengkap menjadi state ui
+function normalizeGroupConfigForUi(rawCfg = {}) {
+  const src = rawCfg && typeof rawCfg === 'object' ? rawCfg : {};
+  return {
+    antiLink: Boolean(src.antiLink ?? src.al),
+    antiToxic: Boolean(src.antiToxic ?? src.at),
+    antidelete: Boolean(src.antidelete ?? src.ad),
+    antihacked: Boolean(src.antihacked ?? src.ah),
+    antibot: Boolean(src.antibot ?? src.ab),
+    antiluar: Boolean(src.antiluar ?? src.ao),
+    detect: Boolean(src.detect ?? src.dt),
+    verification: Boolean(src.verification ?? src.vf),
+    autosholat: Boolean(src.autosholat ?? src.as),
+    autokicksider: Boolean(src.autokicksider ?? src.ak),
+    mute: Boolean(src.mute ?? src.mt),
+    city: String(src.city ?? src.ct ?? 'semarang').trim() || 'semarang',
+    welcomeEnabled: Boolean(src.welcomeEnabled ?? src.w),
+    welcomeMessage: String(src.welcomeMessage ?? src.wt ?? 'Selamat datang @user di grup @group!'),
+    goodbyeEnabled: Boolean(src.goodbyeEnabled ?? src.g),
+    goodbyeMessage: String(src.goodbyeMessage ?? src.gt ?? 'Sampai jumpa @user dari @group.')
+  };
+}
+
+// mengisi seluruh checkbox dan input teks pada modal xu bot group control secara otomatis
+function bindGroupVisualConfigModalFields(rawCfg = {}) {
+  const cfg = normalizeGroupConfigForUi(rawCfg);
+
+  if (getEl('groupCfgAntiLinkCheck')) getEl('groupCfgAntiLinkCheck').checked = cfg.antiLink;
+  if (getEl('groupCfgAntiToxicCheck')) getEl('groupCfgAntiToxicCheck').checked = cfg.antiToxic;
+  if (getEl('groupCfgAntiDeleteCheck')) getEl('groupCfgAntiDeleteCheck').checked = cfg.antidelete;
+  if (getEl('groupCfgAntiHackedCheck')) getEl('groupCfgAntiHackedCheck').checked = cfg.antihacked;
+  if (getEl('groupCfgAntiBotCheck')) getEl('groupCfgAntiBotCheck').checked = cfg.antibot;
+  if (getEl('groupCfgAntiLuarCheck')) getEl('groupCfgAntiLuarCheck').checked = cfg.antiluar;
+  if (getEl('groupCfgDetectCheck')) getEl('groupCfgDetectCheck').checked = cfg.detect;
+  if (getEl('groupCfgVerificationCheck')) getEl('groupCfgVerificationCheck').checked = cfg.verification;
+  if (getEl('groupCfgAutoSholatCheck')) getEl('groupCfgAutoSholatCheck').checked = cfg.autosholat;
+  if (getEl('groupCfgAutoKickSiderCheck')) getEl('groupCfgAutoKickSiderCheck').checked = cfg.autokicksider;
+  if (getEl('groupCfgMuteCheck')) getEl('groupCfgMuteCheck').checked = cfg.mute;
+  if (getEl('groupCfgCityInput')) getEl('groupCfgCityInput').value = cfg.city;
+
+  if (getEl('groupCfgWelcomeCheck')) getEl('groupCfgWelcomeCheck').checked = cfg.welcomeEnabled;
+  if (getEl('groupCfgWelcomeText')) getEl('groupCfgWelcomeText').value = cfg.welcomeMessage;
+  if (getEl('groupCfgGoodbyeCheck')) getEl('groupCfgGoodbyeCheck').checked = cfg.goodbyeEnabled;
+  if (getEl('groupCfgGoodbyeText')) getEl('groupCfgGoodbyeText').value = cfg.goodbyeMessage;
+}
+
+// membuka modal xu bot group control lalu menarik state terbaru dari database bot secara real-time
 export function openGroupVisualConfigModal(jid, subject) {
-  const cfg = appState.currentGroupConfigsMap[jid] || {};
-  if (getEl('groupCfgTargetJid')) getEl('groupCfgTargetJid').value = jid;
-  if (getEl('groupCfgModalSubtitle')) getEl('groupCfgModalSubtitle').textContent = `${subject} (${jid})`;
+  const cleanJid = String(jid || '').trim();
+  if (!cleanJid) return;
 
-  if (getEl('groupCfgAntiLinkCheck')) getEl('groupCfgAntiLinkCheck').checked = Boolean(cfg.antiLink);
-  if (getEl('groupCfgAntiToxicCheck')) getEl('groupCfgAntiToxicCheck').checked = Boolean(cfg.antiToxic);
-  if (getEl('groupCfgAntiDeleteCheck')) getEl('groupCfgAntiDeleteCheck').checked = Boolean(cfg.antidelete);
-  if (getEl('groupCfgAntiHackedCheck')) getEl('groupCfgAntiHackedCheck').checked = Boolean(cfg.antihacked);
-  if (getEl('groupCfgAntiBotCheck')) getEl('groupCfgAntiBotCheck').checked = Boolean(cfg.antibot);
-  if (getEl('groupCfgAntiLuarCheck')) getEl('groupCfgAntiLuarCheck').checked = Boolean(cfg.antiluar);
-  if (getEl('groupCfgDetectCheck')) getEl('groupCfgDetectCheck').checked = Boolean(cfg.detect);
-  if (getEl('groupCfgVerificationCheck')) getEl('groupCfgVerificationCheck').checked = Boolean(cfg.verification);
-  if (getEl('groupCfgAutoSholatCheck')) getEl('groupCfgAutoSholatCheck').checked = Boolean(cfg.autosholat);
-  if (getEl('groupCfgAutoKickSiderCheck')) getEl('groupCfgAutoKickSiderCheck').checked = Boolean(cfg.autokicksider);
-  if (getEl('groupCfgMuteCheck')) getEl('groupCfgMuteCheck').checked = Boolean(cfg.mute);
-  if (getEl('groupCfgCityInput')) getEl('groupCfgCityInput').value = String(cfg.city || 'semarang');
+  if (getEl('groupCfgTargetJid')) getEl('groupCfgTargetJid').value = cleanJid;
+  if (getEl('groupCfgModalSubtitle')) getEl('groupCfgModalSubtitle').textContent = `${subject} (${cleanJid})`;
 
-  if (getEl('groupCfgWelcomeCheck')) getEl('groupCfgWelcomeCheck').checked = Boolean(cfg.welcomeEnabled);
-  if (getEl('groupCfgWelcomeText')) getEl('groupCfgWelcomeText').value = cfg.welcomeMessage || 'Selamat datang @user di grup @group!';
-  if (getEl('groupCfgGoodbyeCheck')) getEl('groupCfgGoodbyeCheck').checked = Boolean(cfg.goodbyeEnabled);
-  if (getEl('groupCfgGoodbyeText')) getEl('groupCfgGoodbyeText').value = cfg.goodbyeMessage || 'Sampai jumpa @user dari @group.';
-
+  bindGroupVisualConfigModalFields(appState.currentGroupConfigsMap[cleanJid] || {});
   toggleModalVisibility('groupVisualConfigModal', true);
+  getSocketClient()?.emit('manage:group:config:get', { jid: cleanJid });
 }
 
 // mengirim seluruh perubahan pengaturan per-grup terpadu ke server
@@ -3169,6 +3201,15 @@ export function bindManageSocketListeners() {
     } else {
       showCyberToast('Webhook Gagal', res?.errorMessage || 'Tidak dapat menghubungi URL Webhook.', 'danger');
     }
+  });
+
+  sock.on('manage:group:config:data', (res) => {
+    if (!res?.isSuccess || !res.jid || !res.config) return;
+    appState.currentGroupConfigsMap[res.jid] = res.config;
+    if (getEl('groupCfgTargetJid')?.value === res.jid) {
+      bindGroupVisualConfigModalFields(res.config);
+    }
+    renderManagedGroupsTable();
   });
 
   sock.on('manage:group:config:saved', (res) => {
