@@ -58,7 +58,7 @@ const PROTECTED_HTML_PATHS = new Set([
 
 const AUTOMATED_CLIENT_UA_REGEX = /(axios|curl|wget|node-fetch|undici|got\/|python|requests|httpx|aiohttp|postman|insomnia|httpie|scrapy|okhttp|go-http-client|java\/|libwww|headless|puppeteer|playwright|phantomjs)/i;
 
-// Middleware anti-scraping untuk memblokir axios, curl, dan fetch pada semua rute html
+// middleware anti-scraping yang mengizinkan iframe same-origin khusus rute /chat
 function htmlAntiScrapingGuard(req, res, next) {
   const reqPath = String(req.path || '').toLowerCase();
   const isDirectHtmlFile = reqPath.endsWith('.html') || reqPath.endsWith('.htm');
@@ -66,7 +66,7 @@ function htmlAntiScrapingGuard(req, res, next) {
 
   if (!isHtmlPageRoute) return next();
 
-  // Blokir akses langsung ke file .html agar tidak bisa bypass middleware rute
+  // blokir akses langsung ke file .html agar tidak bisa bypass middleware rute
   if (isDirectHtmlFile) {
     return res.status(403).type('text/plain').send('403 Forbidden');
   }
@@ -76,18 +76,25 @@ function htmlAntiScrapingGuard(req, res, next) {
   const acceptLang = String(req.headers['accept-language'] || '').trim();
   const secFetchMode = String(req.headers['sec-fetch-mode'] || '').toLowerCase();
   const secFetchDest = String(req.headers['sec-fetch-dest'] || '').toLowerCase();
+  const secFetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
   const requestedWith = String(req.headers['x-requested-with'] || '').trim();
 
   const isAutomatedUa = !userAgent || AUTOMATED_CLIENT_UA_REGEX.test(userAgent) || !userAgent.includes('Mozilla/');
   const isMissingHtmlAccept = !acceptHeader.includes('text/html');
-  const isInvalidFetchHeaders = secFetchMode !== 'navigate' || secFetchDest !== 'document';
+  const isSameOriginChatIframe =
+    reqPath === '/chat' &&
+    secFetchMode === 'navigate' &&
+    secFetchDest === 'iframe' &&
+    secFetchSite === 'same-origin';
+  const isInvalidFetchHeaders =
+    !isSameOriginChatIframe && (secFetchMode !== 'navigate' || secFetchDest !== 'document');
   const isAjaxRequest = Boolean(requestedWith);
 
   if (isAutomatedUa || isMissingHtmlAccept || !acceptLang || isInvalidFetchHeaders || isAjaxRequest) {
     return res.status(403).type('text/plain').send('403 Forbidden: Browser navigation required.');
   }
 
-  // Cegah browser menyimpan cache halaman html setelah logout
+  // cegah browser menyimpan cache halaman html setelah logout
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
