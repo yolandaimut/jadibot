@@ -14,6 +14,7 @@ import {
   schedulePluginsVaultSync,
   syncPluginsToVaultImmediate
 } from './supabase-vault.js';
+import { expandGroupConfig, saveScopedGroupConfigForBot } from './database.js';
 import mapping, { reportRuntimeError } from '../system/mapping.js';
 
 const executeFileAsync = promisify(execFile);
@@ -882,7 +883,7 @@ function formatRemainingDurationFallback(targetMsOrSec) {
   return `${days}h ${hours}j ${minutes}m`;
 }
 
-// menormalisasi groups, users, dan helper waktu berbasis googleUserId agar plugin lama minim perubahan
+// menormalisasi groups, users, dan helper waktu berbasis googleUserId agar terisolasi penuh antar bot
 export function applyScopedOwnerDataToContext({
   googleUserId = '',
   m,
@@ -904,25 +905,24 @@ export function applyScopedOwnerDataToContext({
     const rawGroup = global.db.groups[chatJid] || (scopedGroups && typeof scopedGroups === 'object' ? scopedGroups : {});
     global.db.groups[chatJid] = rawGroup;
 
-    const groupCfg = dbSettings.groupConfigs?.[chatJid] || {};
-    const groupFieldFallbacks = {
-      welcome: groupCfg.welcomeEnabled ?? false,
-      goodbye: groupCfg.goodbyeEnabled ?? false,
-      detect: groupCfg.detect ?? false,
-      antitoxic: groupCfg.antiToxic ?? false,
-      antilink: groupCfg.antiLink ?? false,
-      antivirtex: groupCfg.antivirtex ?? false,
-      antibot: groupCfg.antibot ?? false,
-      antiluar: groupCfg.antiluar ?? false,
-      antihidetag: groupCfg.antihidetag ?? false,
-      antidelete: groupCfg.antidelete ?? false,
-      antiedited: groupCfg.antiedited ?? false,
-      antiporn: groupCfg.antiporn ?? false,
-      antihacked: groupCfg.antihacked ?? false,
-      antigsm: groupCfg.antigsm ?? false,
-      autosholat: groupCfg.autosholat ?? false,
-      autokicksider: groupCfg.autokicksider ?? false,
-      mute: groupCfg.mute ?? false
+    const expandedCfg = expandGroupConfig(dbSettings.groupConfigs?.[chatJid] || {});
+    const scopedToCfgPropMap = {
+      welcome: 'welcomeEnabled',
+      welcomeText: 'welcomeMessage',
+      goodbye: 'goodbyeEnabled',
+      goodbyeText: 'goodbyeMessage',
+      antilink: 'antiLink',
+      antitoxic: 'antiToxic',
+      antidelete: 'antidelete',
+      antihacked: 'antihacked',
+      antibot: 'antibot',
+      antiluar: 'antiluar',
+      detect: 'detect',
+      verification: 'verification',
+      autosholat: 'autosholat',
+      autokicksider: 'autokicksider',
+      mute: 'mute',
+      city: 'city'
     };
 
     scopedGroups = new Proxy(rawGroup, {
@@ -934,13 +934,19 @@ export function applyScopedOwnerDataToContext({
             expired: baseSewa.expired || sessionExpiresAt || 0
           };
         }
-        const currentVal = Reflect.get(target, prop, receiver);
-        if (currentVal === undefined && Object.prototype.hasOwnProperty.call(groupFieldFallbacks, prop)) {
-          return groupFieldFallbacks[prop];
+        if (ownerId && Object.prototype.hasOwnProperty.call(scopedToCfgPropMap, prop)) {
+          const mappedKey = scopedToCfgPropMap[prop];
+          return expandedCfg[mappedKey];
         }
-        return currentVal;
+        return Reflect.get(target, prop, receiver);
       },
       set(target, prop, value, receiver) {
+        if (ownerId && Object.prototype.hasOwnProperty.call(scopedToCfgPropMap, prop)) {
+          const mappedKey = scopedToCfgPropMap[prop];
+          expandedCfg[mappedKey] = value;
+          saveScopedGroupConfigForBot(ownerId, chatJid, { [mappedKey]: value });
+          return true;
+        }
         return Reflect.set(target, prop, value, receiver);
       }
     });

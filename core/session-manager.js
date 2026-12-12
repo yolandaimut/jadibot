@@ -47,7 +47,9 @@ import {
   readMasterDatabaseFile,
   upsertPrivateBotMinimalUserRecord,
   writeBotDatabaseAtomic,
-  writeMasterDatabaseFileAtomic
+  writeMasterDatabaseFileAtomic,
+  expandGroupConfig,
+  saveScopedGroupConfigForBot,
 } from './database.js';
 import {
   executeDynamicPlugins,

@@ -72,6 +72,7 @@ import {
   getOrSyncUserProfile,
   getPinnedCommunityMessages,
   getPublicChatMessages,
+  getScopedGroupConfigForBot,
   getUserCommunityClearedAt,
   getUserDmRoomsList,
   getUserHiddenWaChats,
@@ -97,6 +98,7 @@ import {
   reviewFeatureSuggestion,
   revokeUserApiKey,
   rollbackDatabaseToSnapshot,
+  saveScopedGroupConfigForBot,
   setCommunityMemberBlockedStatus,
   setUserCommunityClearedAt,
   toggleCommunityMessageReaction,
@@ -3798,7 +3800,7 @@ export function registerSocketHandlers(io, coreModules) {
 
     clientSocket.on('config:import', async (payload) => {
       try {
-        const updatedDb = importUserBotConfig(authenticatedGoogleId, payload?.config || payload);
+        const updatedDb = importUserBotConfig(authenticatedGoogleId, payload?.config || payload, coreModules);
         await flushDatabaseToVaultImmediate();
         setSessionConfig(authenticatedGoogleId, updatedDb);
 
@@ -3814,6 +3816,8 @@ export function registerSocketHandlers(io, coreModules) {
           (item) => (item?.botType === 'private_bot' ? 'private_bot' : 'xu_bot') === activeType
         );
         io.to(`user_${authenticatedGoogleId}`).emit('schedule:list', scopedSchedules);
+        const managedPayload = await buildManagedEntitiesPayload(authenticatedGoogleId, { botType: activeType });
+        io.to(`user_${authenticatedGoogleId}`).emit('manage:data', managedPayload);
         emitUserStatsSnapshot(io, authenticatedGoogleId, updatedDb);
         clientSocket.emit('config:import:result', {
           isSuccess: true,
@@ -4593,66 +4597,34 @@ export function registerSocketHandlers(io, coreModules) {
       io.to(`user_${authenticatedGoogleId}`).emit('manage:data', managedPayload);
     });
 
-    // menyimpan pengaturan grup visual dan menyinkronkannya ke global.db.groups secara real-time
+    // mengambil konfigurasi grup terbaru khusus milik akun bot ini untuk auto-sync modal
+    clientSocket.on('manage:group:config:get', (payload) => {
+      const groupJid = String(payload?.jid || '').trim();
+      if (!groupJid.endsWith('@g.us')) return;
+
+      const latestExpandedCfg = getScopedGroupConfigForBot(authenticatedGoogleId, groupJid);
+      clientSocket.emit('manage:group:config:data', {
+        isSuccess: true,
+        jid: groupJid,
+        config: latestExpandedCfg
+      });
+    });
+
+    // menyimpan pengaturan grup secara sparse terisolasi per akun bot tanpa menimpa akun lain
     clientSocket.on('manage:group:config', (payload) => {
       const groupJid = String(payload?.jid || '').trim();
       if (!groupJid.endsWith('@g.us')) return;
 
-      const currentDatabase = readBotDatabase(authenticatedGoogleId);
-      const existingCfg = currentDatabase.settings.groupConfigs?.[groupJid] || {};
+      const saved = saveScopedGroupConfigForBot(authenticatedGoogleId, groupJid, payload || {});
+      if (!saved) return;
 
-      const nextGroupCfg = {
-        welcomeEnabled: Boolean(payload?.welcomeEnabled ?? existingCfg.welcomeEnabled),
-        welcomeMessage: String(payload?.welcomeMessage ?? existingCfg.welcomeMessage ?? GLOBAL_MESSAGES.whatsapp.defaultWelcomeGroup).trim().slice(0, 600),
-        goodbyeEnabled: Boolean(payload?.goodbyeEnabled ?? existingCfg.goodbyeEnabled),
-        goodbyeMessage: String(payload?.goodbyeMessage ?? existingCfg.goodbyeMessage ?? GLOBAL_MESSAGES.whatsapp.defaultGoodbyeGroup).trim().slice(0, 600),
-        antiLink: Boolean(payload?.antiLink ?? existingCfg.antiLink),
-        antiToxic: Boolean(payload?.antiToxic ?? existingCfg.antiToxic),
-        antidelete: Boolean(payload?.antidelete ?? existingCfg.antidelete),
-        antihacked: Boolean(payload?.antihacked ?? existingCfg.antihacked),
-        antibot: Boolean(payload?.antibot ?? existingCfg.antibot),
-        antiluar: Boolean(payload?.antiluar ?? existingCfg.antiluar),
-        detect: Boolean(payload?.detect ?? existingCfg.detect),
-        verification: Boolean(payload?.verification ?? existingCfg.verification),
-        autosholat: Boolean(payload?.autosholat ?? existingCfg.autosholat),
-        autokicksider: Boolean(payload?.autokicksider ?? existingCfg.autokicksider),
-        mute: Boolean(payload?.mute ?? existingCfg.mute),
-        city: String(payload?.city ?? existingCfg.city ?? 'semarang').trim().slice(0, 48) || 'semarang'
-      };
-
-      currentDatabase.settings.groupConfigs[groupJid] = nextGroupCfg;
-      writeBotDatabaseAtomic(authenticatedGoogleId, currentDatabase);
-      setSessionConfig(authenticatedGoogleId, currentDatabase);
-
-      global.db = global.db || {};
-      global.db.groups = global.db.groups || {};
-      const existingGlobalGroup = global.db.groups[groupJid] || { jid: groupJid };
-      global.db.groups[groupJid] = {
-        ...existingGlobalGroup,
-        welcome: nextGroupCfg.welcomeEnabled,
-        welcomeText: nextGroupCfg.welcomeMessage,
-        goodbye: nextGroupCfg.goodbyeEnabled,
-        goodbyeText: nextGroupCfg.goodbyeMessage,
-        antilink: nextGroupCfg.antiLink,
-        antitoxic: nextGroupCfg.antiToxic,
-        antidelete: nextGroupCfg.antidelete,
-        antihacked: nextGroupCfg.antihacked,
-        antibot: nextGroupCfg.antibot,
-        antiluar: nextGroupCfg.antiluar,
-        detect: nextGroupCfg.detect,
-        verification: nextGroupCfg.verification,
-        autosholat: nextGroupCfg.autosholat,
-        autokicksider: nextGroupCfg.autokicksider,
-        mute: nextGroupCfg.mute,
-        city: nextGroupCfg.city
-      };
-
-      if (coreModules.multidb && typeof coreModules.multidb.save === 'function') {
-        coreModules.multidb.save();
-      }
-
-      emitUserStatsSnapshot(io, authenticatedGoogleId, currentDatabase);
-      clientSocket.emit('manage:group:config:saved', { isSuccess: true, jid: groupJid, config: nextGroupCfg });
+      setSessionConfig(authenticatedGoogleId, saved.userDatabase);
+      emitUserStatsSnapshot(io, authenticatedGoogleId, saved.userDatabase);
+      io.to(`user_${authenticatedGoogleId}`).emit('manage:group:config:saved', {
+        isSuccess: true,
+        jid: groupJid,
+        config: saved.expanded
+      });
       emitLog(
         authenticatedGoogleId,
         'SUCCESS',

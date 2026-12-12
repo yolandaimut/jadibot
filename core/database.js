@@ -2362,24 +2362,219 @@ export function clearWebhookDeliveryLogs(googleUserId) {
   return [];
 }
 
-// mengekspor database konfigurasi terisolasi milik akun user tertentu ke objek json portabel
-export function exportUserBotConfig(googleUserId) {
-  const userDb = readBotDatabase(googleUserId);
+// nilai default konfigurasi grup untuk perbandingan penyimpanan sparse agar database tetap ramping
+const GROUP_CONFIG_DEFAULTS = {
+  welcomeEnabled: false,
+  welcomeMessage: GLOBAL_MESSAGES.whatsapp.defaultWelcomeGroup,
+  goodbyeEnabled: false,
+  goodbyeMessage: GLOBAL_MESSAGES.whatsapp.defaultGoodbyeGroup,
+  antiLink: false,
+  antiToxic: false,
+  antidelete: false,
+  antihacked: false,
+  antibot: false,
+  antiluar: false,
+  detect: false,
+  verification: false,
+  autosholat: false,
+  autokicksider: false,
+  mute: false,
+  city: 'semarang'
+};
+
+// pemetaan kunci ringkas untuk skema penyimpanan hemat ruang pada database.json
+const COMPACT_GROUP_KEY_MAP = {
+  welcomeEnabled: 'w',
+  welcomeMessage: 'wt',
+  goodbyeEnabled: 'g',
+  goodbyeMessage: 'gt',
+  antiLink: 'al',
+  antiToxic: 'at',
+  antidelete: 'ad',
+  antihacked: 'ah',
+  antibot: 'ab',
+  antiluar: 'ao',
+  detect: 'dt',
+  verification: 'vf',
+  autosholat: 'as',
+  autokicksider: 'ak',
+  mute: 'mt',
+  city: 'ct'
+};
+
+// mengubah objek konfigurasi grup penuh menjadi format sparse ringkas tanpa menyimpan nilai default
+export function compactGroupConfig(rawCfg = {}) {
+  const src = rawCfg && typeof rawCfg === 'object' ? rawCfg : {};
+  const compact = {};
+
+  for (const [fullKey, shortKey] of Object.entries(COMPACT_GROUP_KEY_MAP)) {
+    const defaultVal = GROUP_CONFIG_DEFAULTS[fullKey];
+    const incomingVal = src[fullKey] !== undefined ? src[fullKey] : src[shortKey];
+    if (incomingVal === undefined || incomingVal === null) continue;
+
+    if (typeof defaultVal === 'boolean') {
+      const boolVal = Boolean(incomingVal);
+      if (boolVal !== defaultVal) compact[shortKey] = boolVal ? 1 : 0;
+    } else if (fullKey === 'city') {
+      const cleanCity = String(incomingVal).trim().slice(0, 48) || 'semarang';
+      if (cleanCity.toLowerCase() !== defaultVal) compact[shortKey] = cleanCity;
+    } else {
+      const cleanText = String(incomingVal).trim().slice(0, 600);
+      if (cleanText && cleanText !== defaultVal) compact[shortKey] = cleanText;
+    }
+  }
+
+  return compact;
+}
+
+// mengembangkan objek konfigurasi grup sparse atau format lama menjadi objek lengkap untuk ui dan bot
+export function expandGroupConfig(storedCfg = {}) {
+  const src = storedCfg && typeof storedCfg === 'object' ? storedCfg : {};
+  const expanded = {};
+
+  for (const [fullKey, shortKey] of Object.entries(COMPACT_GROUP_KEY_MAP)) {
+    const defaultVal = GROUP_CONFIG_DEFAULTS[fullKey];
+    const rawVal = src[fullKey] !== undefined ? src[fullKey] : src[shortKey];
+
+    if (typeof defaultVal === 'boolean') {
+      expanded[fullKey] = rawVal !== undefined ? Boolean(rawVal) : defaultVal;
+    } else if (fullKey === 'city') {
+      expanded[fullKey] = String(rawVal || defaultVal).trim().slice(0, 48) || defaultVal;
+    } else {
+      expanded[fullKey] = typeof rawVal === 'string' && rawVal.trim()
+        ? rawVal.trim().slice(0, 600)
+        : defaultVal;
+    }
+  }
+
+  return expanded;
+}
+
+// mengambil konfigurasi grup terbaru khusus milik satu akun bot secara terisolasi
+export function getScopedGroupConfigForBot(googleUserId, groupJid) {
+  const cleanUid = String(googleUserId || '').trim();
+  const cleanJid = String(groupJid || '').trim();
+  if (!cleanUid || !cleanJid.endsWith('@g.us')) {
+    return { ...GROUP_CONFIG_DEFAULTS };
+  }
+
+  const userDb = readBotDatabase(cleanUid);
+  const storedEntry = userDb.settings?.groupConfigs?.[cleanJid];
+  if (storedEntry && typeof storedEntry === 'object') {
+    return expandGroupConfig(storedEntry);
+  }
+
+  return { ...GROUP_CONFIG_DEFAULTS };
+}
+
+// menyimpan konfigurasi grup dalam format sparse ringkas khusus milik akun bot tersebut
+export function saveScopedGroupConfigForBot(googleUserId, groupJid, incomingPayload = {}) {
+  const cleanUid = String(googleUserId || '').trim();
+  const cleanJid = String(groupJid || '').trim();
+  if (!cleanUid || !cleanJid.endsWith('@g.us')) return null;
+
+  const userDb = readBotDatabase(cleanUid);
+  const currentExpanded = getScopedGroupConfigForBot(cleanUid, cleanJid);
+  const mergedExpanded = expandGroupConfig({
+    ...currentExpanded,
+    ...(incomingPayload && typeof incomingPayload === 'object' ? incomingPayload : {})
+  });
+
+  const compactEntry = compactGroupConfig(mergedExpanded);
+  userDb.settings.groupConfigs = userDb.settings.groupConfigs && typeof userDb.settings.groupConfigs === 'object'
+    ? { ...userDb.settings.groupConfigs }
+    : {};
+
+  if (Object.keys(compactEntry).length === 0) {
+    delete userDb.settings.groupConfigs[cleanJid];
+  } else {
+    userDb.settings.groupConfigs[cleanJid] = compactEntry;
+  }
+
+  writeBotDatabaseAtomic(cleanUid, userDb);
   return {
-    schemaVersion: 'xu-core-user-backup-v4',
-    exportedAt: new Date().toISOString(),
-    ownerUserId: String(googleUserId || ''),
-    botType: userDb.botType || 'xu_bot',
-    setupMeta: userDb.setupMeta || {},
-    settings: userDb.settings || {},
-    privateSettings: userDb.privateSettings || {},
-    scheduledMessages: Array.isArray(userDb.scheduledMessages) ? userDb.scheduledMessages : []
+    expanded: mergedExpanded,
+    compact: compactEntry,
+    userDatabase: userDb
   };
 }
 
-// mengimpor dan sanitasi backup database terisolasi khusus milik akun user yang sedang login
-export function importUserBotConfig(googleUserId, rawConfigObj) {
-  if (!rawConfigObj || typeof rawConfigObj !== 'object') {
+// mengekspor database terisolasi milik akun bot aktif mencakup pengaturan, grup sparse, jadwal, dan user terkait
+export function exportUserBotConfig(googleUserId) {
+  const cleanUid = String(googleUserId || '').trim();
+  const userDb = readBotDatabase(cleanUid);
+  const defaultLimit = Number(userDb.settings?.limitConfig?.defaultLimit ?? 25);
+
+  const compactGroupConfigs = {};
+  for (const [jidKey, cfgVal] of Object.entries(userDb.settings?.groupConfigs || {})) {
+    if (!String(jidKey || '').endsWith('@g.us')) continue;
+    const compacted = compactGroupConfig(cfgVal);
+    if (Object.keys(compacted).length > 0) {
+      compactGroupConfigs[jidKey] = compacted;
+    }
+  }
+
+  const botUniqueNumbers = new Set(
+    (Array.isArray(userDb.uniqueUsers) ? userDb.uniqueUsers : [])
+      .map((num) => String(num || '').split('@')[0].split(':')[0].replace(/\D/g, ''))
+      .filter(Boolean)
+  );
+
+  const scopedUsers = {};
+  for (const [jidKey, entry] of Object.entries(global.db?.users || {})) {
+    if (!/(@s\.whatsapp\.net|@lid)$/i.test(jidKey) || !entry || typeof entry !== 'object') continue;
+    const cleanNum = jidKey.split('@')[0].split(':')[0].replace(/\D/g, '');
+    const scopedStatus = entry.status_per_bot?.[cleanUid] || null;
+
+    if (!scopedStatus && !botUniqueNumbers.has(cleanNum)) continue;
+
+    const limitVal = scopedStatus ? Number(scopedStatus.limit ?? defaultLimit) : Number(entry.limit ?? defaultLimit);
+    const isPrem = scopedStatus ? Boolean(scopedStatus.premium) : Boolean(entry.premium);
+    const isBanned = scopedStatus ? Boolean(scopedStatus.banned) : Boolean(entry.banned);
+
+    const compactUser = { l: limitVal };
+    if (entry.name && entry.name !== cleanNum) compactUser.n = String(entry.name).slice(0, 60);
+    if (isPrem) compactUser.p = 1;
+    if (isBanned) compactUser.b = 1;
+    scopedUsers[jidKey] = compactUser;
+  }
+
+  return {
+    schemaVersion: 'xu-core-user-backup-v5',
+    exportedAt: new Date().toISOString(),
+    ownerUserId: cleanUid,
+    botType: userDb.botType || 'xu_bot',
+    setupMeta: userDb.setupMeta || {},
+    settings: {
+      ...(userDb.settings || {}),
+      groupConfigs: compactGroupConfigs
+    },
+    privateSettings: userDb.privateSettings || {},
+    scheduledMessages: Array.isArray(userDb.scheduledMessages) ? userDb.scheduledMessages : [],
+    scopedUsers
+  };
+}
+
+// memvalidasi dan memulihkan backup database secara ketat hanya ke ruang lingkup akun bot pengguna ini
+export function importUserBotConfig(googleUserId, rawConfigObj, coreModules = null) {
+  const cleanUid = String(googleUserId || '').trim();
+  if (!cleanUid || !rawConfigObj || typeof rawConfigObj !== 'object' || Array.isArray(rawConfigObj)) {
+    throw new Error(GLOBAL_MESSAGES.errors.invalidConfigJson);
+  }
+
+  // tolak berkas yang menyerupai dump sistem inti global agar tidak merusak data platform
+  const forbiddenCoreKeys = ['authAccounts', 'platformAdmins', 'vouchers', 'passwordOtps', 'dbSnapshots'];
+  if (forbiddenCoreKeys.some((key) => Object.prototype.hasOwnProperty.call(rawConfigObj, key))) {
+    throw new Error('File backup tidak valid: hanya mendukung file backup terisolasi milik akun bot.');
+  }
+
+  const hasRecognizedSection = Boolean(
+    (rawConfigObj.settings && typeof rawConfigObj.settings === 'object') ||
+    (rawConfigObj.privateSettings && typeof rawConfigObj.privateSettings === 'object') ||
+    (rawConfigObj.scopedUsers && typeof rawConfigObj.scopedUsers === 'object') ||
+    typeof rawConfigObj.botName === 'string'
+  );
+  if (!hasRecognizedSection) {
     throw new Error(GLOBAL_MESSAGES.errors.invalidConfigJson);
   }
 
@@ -2387,7 +2582,7 @@ export function importUserBotConfig(googleUserId, rawConfigObj) {
     ? rawConfigObj.settings
     : rawConfigObj;
 
-  const currentDb = readBotDatabase(googleUserId);
+  const currentDb = readBotDatabase(cleanUid);
   const merged = { ...currentDb.settings };
 
   if (typeof sourceSettings.botName === 'string' && sourceSettings.botName.trim()) {
@@ -2497,24 +2692,10 @@ export function importUserBotConfig(googleUserId, rawConfigObj) {
     const cleanGroupConfigs = {};
     for (const [jidKey, cfgVal] of Object.entries(sourceSettings.groupConfigs)) {
       if (!String(jidKey || '').endsWith('@g.us') || !cfgVal || typeof cfgVal !== 'object') continue;
-      cleanGroupConfigs[jidKey] = {
-        welcomeEnabled: Boolean(cfgVal.welcomeEnabled),
-        welcomeMessage: String(cfgVal.welcomeMessage || '').trim().slice(0, 600),
-        goodbyeEnabled: Boolean(cfgVal.goodbyeEnabled),
-        goodbyeMessage: String(cfgVal.goodbyeMessage || '').trim().slice(0, 600),
-        antiLink: Boolean(cfgVal.antiLink),
-        antiToxic: Boolean(cfgVal.antiToxic),
-        antidelete: Boolean(cfgVal.antidelete),
-        antihacked: Boolean(cfgVal.antihacked),
-        antibot: Boolean(cfgVal.antibot),
-        antiluar: Boolean(cfgVal.antiluar),
-        detect: Boolean(cfgVal.detect),
-        verification: Boolean(cfgVal.verification),
-        autosholat: Boolean(cfgVal.autosholat),
-        autokicksider: Boolean(cfgVal.autokicksider),
-        mute: Boolean(cfgVal.mute),
-        city: String(cfgVal.city || 'semarang').trim().slice(0, 48) || 'semarang'
-      };
+      const compacted = compactGroupConfig(cfgVal);
+      if (Object.keys(compacted).length > 0) {
+        cleanGroupConfigs[jidKey] = compacted;
+      }
     }
     merged.groupConfigs = cleanGroupConfigs;
   }
@@ -2597,7 +2778,54 @@ export function importUserBotConfig(googleUserId, rawConfigObj) {
     };
   }
 
-  writeBotDatabaseAtomic(googleUserId, currentDb, { immediate: true });
+  // pulihkan data user whatsapp hanya ke ruang lingkup status_per_bot milik akun bot ini
+  if (rawConfigObj.scopedUsers && typeof rawConfigObj.scopedUsers === 'object') {
+    global.db = global.db || {};
+    global.db.users = global.db.users || {};
+    const defaultLimit = Number(merged.limitConfig?.defaultLimit ?? 25);
+    const uniqueNumsSet = new Set(Array.isArray(currentDb.uniqueUsers) ? currentDb.uniqueUsers : []);
+    let hasWaUsersUpdated = false;
+
+    for (const [jidKey, rawUserVal] of Object.entries(rawConfigObj.scopedUsers)) {
+      if (!/(@s\.whatsapp\.net|@lid)$/i.test(jidKey) || !rawUserVal || typeof rawUserVal !== 'object') continue;
+      const cleanNum = jidKey.split('@')[0].split(':')[0].replace(/\D/g, '');
+      if (!cleanNum) continue;
+
+      const existingGlobalUser = global.db.users[jidKey] || {
+        id: jidKey,
+        jid: jidKey,
+        name: String(rawUserVal.n || rawUserVal.name || cleanNum).slice(0, 60)
+      };
+
+      if (!existingGlobalUser.status_per_bot || typeof existingGlobalUser.status_per_bot !== 'object') {
+        existingGlobalUser.status_per_bot = {};
+      }
+
+      const nextLimit = rawUserVal.l !== undefined
+        ? Math.max(0, parseInt(rawUserVal.l, 10) || 0)
+        : (rawUserVal.limit !== undefined ? Math.max(0, parseInt(rawUserVal.limit, 10) || 0) : defaultLimit);
+
+      existingGlobalUser.status_per_bot[cleanUid] = {
+        limit: nextLimit,
+        premium: Boolean(rawUserVal.p ?? rawUserVal.premium),
+        banned: Boolean(rawUserVal.b ?? rawUserVal.banned),
+        updatedAt: Date.now()
+      };
+
+      global.db.users[jidKey] = existingGlobalUser;
+      uniqueNumsSet.add(cleanNum);
+      hasWaUsersUpdated = true;
+    }
+
+    if (hasWaUsersUpdated) {
+      currentDb.uniqueUsers = Array.from(uniqueNumsSet);
+      if (coreModules?.multidb && typeof coreModules.multidb.save === 'function') {
+        coreModules.multidb.save();
+      }
+    }
+  }
+
+  writeBotDatabaseAtomic(cleanUid, currentDb, { immediate: true });
   return currentDb;
 }
 
