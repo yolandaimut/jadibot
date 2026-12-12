@@ -1290,7 +1290,7 @@ export function closeRestoreBackupModal() {
   toggleModalVisibility('restoreBackupModal', false);
 }
 
-// menampilkan ringkasan pratinjau isi file json backup sebelum konfirmasi pulihkan
+// menampilkan ringkasan pratinjau isi file json backup mencakup bot, user, dan grup sebelum konfirmasi pulihkan
 export function previewUserBackupJsonObject(parsedObj, fileObj = null) {
   if (!parsedObj || typeof parsedObj !== 'object') {
     showCyberToast('File Tidak Valid', 'Struktur JSON backup tidak dikenali.', 'danger');
@@ -1302,9 +1302,14 @@ export function previewUserBackupJsonObject(parsedObj, fileObj = null) {
   const botTypeLabel = parsedObj.botType === 'private_bot' ? 'Private Bot' : 'Xu Bot';
   const autoRepliesCount = Array.isArray(settings.autoReplies) ? settings.autoReplies.length : 0;
   const schedulesCount = Array.isArray(parsedObj.scheduledMessages) ? parsedObj.scheduledMessages.length : 0;
-  const groupConfigsCount = settings.groupConfigs && typeof settings.groupConfigs === 'object'
-    ? Object.keys(settings.groupConfigs).length
+  const scopedUsersCount = parsedObj.scopedUsers && typeof parsedObj.scopedUsers === 'object'
+    ? Object.keys(parsedObj.scopedUsers).length
     : 0;
+  const scopedGroupsCount = parsedObj.scopedGroups && typeof parsedObj.scopedGroups === 'object'
+    ? Object.keys(parsedObj.scopedGroups).length
+    : (settings.groupConfigs && typeof settings.groupConfigs === 'object'
+      ? Object.keys(settings.groupConfigs).length
+      : 0);
   const fileLabel = fileObj?.name ? `${fileObj.name} (${(fileObj.size / 1024).toFixed(1)} KB)` : 'Backup JSON siap dipulihkan';
 
   uiState.pendingRestoreJson = parsedObj;
@@ -1314,7 +1319,7 @@ export function previewUserBackupJsonObject(parsedObj, fileObj = null) {
     previewBox.innerHTML = `
       <p class="text-emerald-400 font-bold truncate">${escapeHtmlString(fileLabel)}</p>
       <p>Nama Bot: <strong class="text-white">${escapeHtmlString(botName)}</strong> • Mesin: <strong class="text-white">${escapeHtmlString(botTypeLabel)}</strong></p>
-      <p>Auto-Reply: <strong class="text-white">${autoRepliesCount}</strong> • Jadwal: <strong class="text-white">${schedulesCount}</strong> • Kontrol Grup: <strong class="text-white">${groupConfigsCount}</strong></p>
+      <p>User: <strong class="text-white">${scopedUsersCount}</strong> • Grup: <strong class="text-white">${scopedGroupsCount}</strong> • Auto-Reply: <strong class="text-white">${autoRepliesCount}</strong> • Jadwal: <strong class="text-white">${schedulesCount}</strong></p>
     `;
     previewBox.classList.remove('hidden');
   }

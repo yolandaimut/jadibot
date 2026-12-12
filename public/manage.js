@@ -917,6 +917,17 @@ function normalizeGroupConfigForUi(rawCfg = {}) {
   };
 }
 
+// menormalisasi seluruh peta groupConfigs ke kunci penuh agar badge kartu grup selalu konsisten
+function normalizeGroupConfigsMapForUi(rawMap = {}) {
+  const normalized = {};
+  if (!rawMap || typeof rawMap !== 'object') return normalized;
+  for (const [jidKey, cfgVal] of Object.entries(rawMap)) {
+    if (!String(jidKey || '').endsWith('@g.us') || !cfgVal || typeof cfgVal !== 'object') continue;
+    normalized[jidKey] = normalizeGroupConfigForUi(cfgVal);
+  }
+  return normalized;
+}
+
 // mengisi seluruh checkbox dan input teks pada modal xu bot group control secara otomatis
 function bindGroupVisualConfigModalFields(rawCfg = {}) {
   const cfg = normalizeGroupConfigForUi(rawCfg);
@@ -940,25 +951,62 @@ function bindGroupVisualConfigModalFields(rawCfg = {}) {
   if (getEl('groupCfgGoodbyeText')) getEl('groupCfgGoodbyeText').value = cfg.goodbyeMessage;
 }
 
-// membuka modal xu bot group control lalu menarik state terbaru dari database bot secara real-time
-export function openGroupVisualConfigModal(jid, subject) {
+// membuka modal xu bot group control lalu menarik state terbaru langsung dari database bot
+export async function openGroupVisualConfigModal(jid, subject) {
   const cleanJid = String(jid || '').trim();
   if (!cleanJid) return;
 
   if (getEl('groupCfgTargetJid')) getEl('groupCfgTargetJid').value = cleanJid;
   if (getEl('groupCfgModalSubtitle')) getEl('groupCfgModalSubtitle').textContent = `${subject} (${cleanJid})`;
 
+  const saveBtn = getEl('groupCfgSaveSubmitBtn');
+  if (saveBtn) {
+    saveBtn.disabled = false;
+    saveBtn.textContent = 'Simpan Kontrol Grup';
+  }
+
+  const syncBadge = getEl('groupCfgSyncBadge');
+  if (syncBadge) {
+    syncBadge.textContent = 'Sync...';
+    syncBadge.classList.remove('hidden');
+  }
+
   bindGroupVisualConfigModalFields(appState.currentGroupConfigsMap[cleanJid] || {});
   toggleModalVisibility('groupVisualConfigModal', true);
+
+  try {
+    const response = await fetch(`/api/manage/group-config?jid=${encodeURIComponent(cleanJid)}`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+    const result = await response.json().catch(() => ({}));
+    if (response.ok && result.isSuccess && result.config) {
+      const normalized = normalizeGroupConfigForUi(result.config);
+      appState.currentGroupConfigsMap[cleanJid] = normalized;
+      if (getEl('groupCfgTargetJid')?.value === cleanJid) {
+        bindGroupVisualConfigModalFields(normalized);
+      }
+      renderManagedGroupsTable();
+      if (syncBadge) syncBadge.textContent = 'Synced';
+      return;
+    }
+  } catch {
+    // fallback ke socket bila fetch sementara gagal
+  }
+
   getSocketClient()?.emit('manage:group:config:get', { jid: cleanJid });
 }
 
-// mengirim seluruh perubahan pengaturan per-grup terpadu ke server
-export function saveGroupVisualConfig() {
+// mengirim seluruh perubahan pengaturan per-grup ke server secara langsung dengan umpan balik instan
+export async function saveGroupVisualConfig() {
   const jid = String(getEl('groupCfgTargetJid')?.value || '').trim();
-  if (!jid) return;
+  if (!jid) {
+    showCyberToast('Grup Tidak Valid', 'ID grup target tidak ditemukan.', 'danger');
+    return;
+  }
 
-  getSocketClient()?.emit('manage:group:config', {
+  const payload = {
     jid,
     antiLink: Boolean(getEl('groupCfgAntiLinkCheck')?.checked),
     antiToxic: Boolean(getEl('groupCfgAntiToxicCheck')?.checked),
@@ -976,7 +1024,39 @@ export function saveGroupVisualConfig() {
     welcomeMessage: String(getEl('groupCfgWelcomeText')?.value || '').trim(),
     goodbyeEnabled: Boolean(getEl('groupCfgGoodbyeCheck')?.checked),
     goodbyeMessage: String(getEl('groupCfgGoodbyeText')?.value || '').trim()
-  });
+  };
+
+  const saveBtn = getEl('groupCfgSaveSubmitBtn');
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Menyimpan...';
+  }
+
+  try {
+    const response = await fetch('/api/manage/group-config', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.isSuccess) {
+      throw new Error(result.errorMessage || `Gagal menyimpan kontrol grup (HTTP ${response.status}).`);
+    }
+
+    const savedCfg = normalizeGroupConfigForUi(result.config || payload);
+    appState.currentGroupConfigsMap[jid] = savedCfg;
+    renderManagedGroupsTable();
+    toggleModalVisibility('groupVisualConfigModal', false);
+    showCyberToast('Kontrol Grup Disimpan', 'Seluruh proteksi, jadwal adzan, dan pesan grup langsung aktif.', 'success');
+  } catch (err) {
+    showCyberToast('Gagal Menyimpan', err?.message || 'Tidak dapat menyimpan kontrol grup.', 'danger');
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Simpan Kontrol Grup';
+    }
+  }
 }
 
 // menyelaraskan status ketersediaan kontrol api key dan webhook dengan status koneksi bot
@@ -1720,7 +1800,10 @@ export function savePrivateBotConfigForm() {
 export function populateSettingsForm(settingsObj, privateSettingsObj = null, botTypeArg = '') {
   if (!settingsObj) return;
   appState.currentDisabledCategories = Array.isArray(settingsObj.disabledCategories) ? settingsObj.disabledCategories : [];
-  appState.currentGroupConfigsMap = settingsObj.groupConfigs && typeof settingsObj.groupConfigs === 'object' ? settingsObj.groupConfigs : {};
+  appState.currentGroupConfigsMap = {
+    ...(appState.currentGroupConfigsMap || {}),
+    ...normalizeGroupConfigsMapForUi(settingsObj.groupConfigs || {})
+  };
 
   const resolvedType = botTypeArg || appState.lastKnownDatabaseSnapshot?.botType || settingsObj.botType || 'xu_bot';
   const resolvedPrivate = privateSettingsObj || appState.lastKnownDatabaseSnapshot?.privateSettings || settingsObj.privateConfig || null;
@@ -2381,7 +2464,7 @@ export function confirmDeleteManagedUser() {
   closeDeleteUserModal();
 }
 
-// merender daftar grup aktif beserta lencana fitur kontrol grup
+// merender daftar grup aktif beserta lencana fitur kontrol grup yang ter-normalisasi
 export function renderManagedGroupsTable() {
   const cardGrid = getEl('managedGroupsCardGrid');
   const query = String(getEl('manageGroupSearchInput')?.value || '').trim().toLowerCase();
@@ -2453,7 +2536,7 @@ export function renderManagedGroupsTable() {
   cardGrid.innerHTML = isolatedGroups.map((groupItem) => {
     const isBanned = Boolean(groupItem.banned);
     const isActive = !isBanned;
-    const cfg = appState.currentGroupConfigsMap[groupItem.jid] || {};
+    const cfg = normalizeGroupConfigForUi(appState.currentGroupConfigsMap[groupItem.jid] || {});
 
     const activeFeatureChips = !isPrivateMode
       ? featureBadgeSpecs
@@ -3152,7 +3235,7 @@ export function bindManageSocketListeners() {
         appState.lastKnownDatabaseSnapshot.setupMeta = res.setupMeta;
       }
       syncHomeProfileAndInstanceUI();
-      showCyberToast('Restore Berhasil', 'Seluruh konfigurasi bot akun Anda berhasil dipulihkan dari JSON.', 'success');
+      showCyberToast('Restore Berhasil', 'Seluruh konfigurasi bot, grup, dan user akun Anda berhasil dipulihkan.', 'success');
     } else {
       showCyberToast('Restore Gagal', res?.errorMessage || 'File JSON tidak valid.', 'danger');
     }
@@ -3205,21 +3288,20 @@ export function bindManageSocketListeners() {
 
   sock.on('manage:group:config:data', (res) => {
     if (!res?.isSuccess || !res.jid || !res.config) return;
-    appState.currentGroupConfigsMap[res.jid] = res.config;
+    const normalized = normalizeGroupConfigForUi(res.config);
+    appState.currentGroupConfigsMap[res.jid] = normalized;
     if (getEl('groupCfgTargetJid')?.value === res.jid) {
-      bindGroupVisualConfigModalFields(res.config);
+      bindGroupVisualConfigModalFields(normalized);
+      const syncBadge = getEl('groupCfgSyncBadge');
+      if (syncBadge) syncBadge.textContent = 'Synced';
     }
     renderManagedGroupsTable();
   });
 
   sock.on('manage:group:config:saved', (res) => {
-    if (res?.isSuccess) {
-      if (res.jid && res.config) {
-        appState.currentGroupConfigsMap[res.jid] = res.config;
-        renderManagedGroupsTable();
-      }
-      toggleModalVisibility('groupVisualConfigModal', false);
-      showCyberToast('Kontrol Grup Disimpan', 'Seluruh proteksi, jadwal adzan, dan pesan grup diperbarui.', 'success');
+    if (res?.isSuccess && res.jid && res.config) {
+      appState.currentGroupConfigsMap[res.jid] = normalizeGroupConfigForUi(res.config);
+      renderManagedGroupsTable();
     }
   });
 
@@ -3300,6 +3382,12 @@ export function bindManageSocketListeners() {
   sock.on('manage:data', (payload) => {
     if (typeof payload?.activeBotJid === 'string') {
       window._xuActiveBotJid = payload.activeBotJid;
+    }
+    if (payload?.groupConfigs && typeof payload.groupConfigs === 'object') {
+      appState.currentGroupConfigsMap = {
+        ...(appState.currentGroupConfigsMap || {}),
+        ...normalizeGroupConfigsMapForUi(payload.groupConfigs)
+      };
     }
     appState.managedUsersCache = Array.isArray(payload?.users) ? payload.users : [];
     appState.managedGroupsCache = Array.isArray(payload?.groups) ? payload.groups : [];
