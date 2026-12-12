@@ -1,5 +1,12 @@
-// manajer inisialisasi global.db lokal terpadu untuk xu bot dan private bot tanpa redis
+// manajer inisialisasi global.db dengan isolasi Proxy per googleUserId untuk users, groups, dan chats
 import LocalDB from './localdb.js';
+import { reportRuntimeError } from './mapping.js';
+import {
+  getCurrentTenantId,
+  installScopedGlobalDbProxies,
+  scheduleTenantRuntimeSave,
+  setLegacyGlobalDbSnapshot
+} from './tenant-context.js';
 
 class MultiDB {
   constructor() {
@@ -8,15 +15,24 @@ class MultiDB {
     this.hasPendingSave = false;
   }
 
-  // memuat database lokal dan menjamin seluruh koleksi dasar tersedia di global.db
+  // memuat database global non-tenant lalu memasang Proxy dinamis pada global.db.users, groups, dan chats
   initDatabase = async () => {
     global.registered = global.registered || {};
+    global.abcdata = global.abcdata || {};
 
     const content = await this.dbInstance.read().catch(() => null);
+    if (content && typeof content === 'object') {
+      setLegacyGlobalDbSnapshot(content);
+    }
 
-    global.db = {
-      users: {},
-      groups: {},
+    const {
+      users: legacyUsers,
+      groups: legacyGroups,
+      chats: legacyChats,
+      ...sharedGlobalContent
+    } = content && typeof content === 'object' ? content : {};
+
+    const baseGlobalDb = {
       statistic: {},
       sticker: {},
       stickercmd: {},
@@ -30,6 +46,7 @@ class MultiDB {
       metadata: {},
       premium: {},
       sewabot: {},
+      server: {},
       owner: [],
       developer: [],
       blockcmd: [],
@@ -50,8 +67,16 @@ class MultiDB {
       sadap: [],
       vip: [],
       forwardMap: {},
-      ...(content || {})
+      ...sharedGlobalContent
     };
+
+    installScopedGlobalDbProxies(baseGlobalDb, {
+      users: {},
+      groups: {},
+      chats: {}
+    });
+
+    global.db = baseGlobalDb;
 
     Object.defineProperty(global.db, 'unoMap', {
       value: global.db.unoMap || {},
@@ -62,9 +87,15 @@ class MultiDB {
     await this.save();
   };
 
-  // menyimpan state global.db ke berkas lokal dengan antrean ulang agar tidak ada perubahan yang terlewat
+  // menyimpan data tenant aktif ke tenants/<googleUserId>.json dan data global bersama ke surya-db.json
   save = async () => {
     if (!global.db) return;
+
+    const activeTenantId = getCurrentTenantId();
+    if (activeTenantId) {
+      scheduleTenantRuntimeSave(activeTenantId);
+    }
+
     if (this.isSaving) {
       this.hasPendingSave = true;
       return;
@@ -74,10 +105,16 @@ class MultiDB {
     try {
       do {
         this.hasPendingSave = false;
-        await this.dbInstance.save(global.db);
+        const globalOnlyPayload = {};
+        for (const [key, val] of Object.entries(global.db)) {
+          if (key === 'users' || key === 'groups' || key === 'chats') continue;
+          globalOnlyPayload[key] = val;
+        }
+        await this.dbInstance.save(globalOnlyPayload);
       } while (this.hasPendingSave);
     } catch (error) {
       console.error('[MULTIDB ERROR] Gagal menyimpan database lokal:', error.message);
+      reportRuntimeError('system/multidb.js', error);
     } finally {
       this.isSaving = false;
     }
