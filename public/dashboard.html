@@ -2104,21 +2104,43 @@
       white-space: nowrap;
     }
 
-    /* dua tombol pemeliharaan sesi sama lebar 50/50 dengan teks pas tanpa terpotong */
+    /* dua tombol pemeliharaan sesi identik ukuran dan tinggi dengan jarak antar tombol rapat */
     #botMaintenanceBtnRow {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.5rem;
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      align-items: stretch !important;
+      gap: 0.375rem !important;
     }
     #softRestartSessionBtn,
     #clearPreKeysBtn {
-      width: 100%;
-      padding: 0.42rem 0.45rem !important;
-      font-size: clamp(9.5px, 2.8vw, 11px) !important;
-      line-height: 1.25;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      width: 100% !important;
+      height: 34px !important;
+      min-height: 34px !important;
+      max-height: 34px !important;
+      margin: 0 !important;
+      padding: 0 0.5rem !important;
+      box-sizing: border-box !important;
+      border-width: 1px !important;
+      font-size: 11px !important;
+      line-height: 1 !important;
+      white-space: nowrap !important;
     }
     #clearPreKeysSizeBadge {
-      font-size: clamp(8.5px, 2.5vw, 10px) !important;
+      font-size: 10.5px !important;
+      line-height: 1 !important;
+    }
+    @media (max-width: 360px) {
+      #softRestartSessionBtn,
+      #clearPreKeysBtn {
+        font-size: 10px !important;
+        padding: 0 0.35rem !important;
+      }
+      #clearPreKeysSizeBadge {
+        font-size: 9.5px !important;
+      }
     }
 
     /* rapatkan jarak antara statistik gateway dan analitik grafik serta antara faq dan footer */
