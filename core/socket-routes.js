@@ -32,6 +32,7 @@ import {
   appendUserStickerUrls,
   appendWebhookDeliveryLog,
   calculateDirectorySizeBytes,
+  canUserCreateOrStartBot,
   changeLocalAccountPassword,
   clearAllGlobalAnnouncements,
   clearCommunityMessagesGlobal,
@@ -62,6 +63,7 @@ import {
   generateUserApiKey,
   getAllUsersGlobalMonitorSnapshot,
   getAllWhatsappUsersCrossBotSnapshot,
+  getBotSlotCapacityStatus,
   getCommunityBlockedUserIds,
   getCommunityMembersList,
   getCommunityMessagesPage,
@@ -71,6 +73,7 @@ import {
   getGlobalAnnouncements,
   getOrSyncUserProfile,
   getPinnedCommunityMessages,
+  getPlatformMaxBotUsers,
   getPublicChatMessages,
   getScopedGroupConfigForBot,
   getUserCommunityClearedAt,
@@ -100,6 +103,7 @@ import {
   rollbackDatabaseToSnapshot,
   saveScopedGroupConfigForBot,
   setCommunityMemberBlockedStatus,
+  setPlatformMaxBotUsers,
   setUserCommunityClearedAt,
   toggleCommunityMessageReaction,
   toggleUserPinnedHomeChat,
@@ -1385,10 +1389,44 @@ export function registerHttpRoutes(app) {
     return res.status(200).json({ isSuccess: true, packages: Object.values(PACKAGE_CATALOG) });
   });
 
-  // monitor sesi global terpusat dan aksi massal admin
+  // monitor sesi global terpusat dan kontrol batas maksimal slot bot server
   app.get('/api/admin/sessions', requireExclusiveAdminApi, (_request, response) => {
     const monitor = getAllUsersGlobalMonitorSnapshot(activeBotSessions);
     return response.status(200).json({ isSuccess: true, ...monitor });
+  });
+
+  app.get('/api/admin/settings/max-bots', requireExclusiveAdminApi, (_request, response) => {
+    const botSlots = getBotSlotCapacityStatus(activeBotSessions);
+    return response.status(200).json({
+      isSuccess: true,
+      maxBotUsers: getPlatformMaxBotUsers(),
+      botSlots
+    });
+  });
+
+  app.post('/api/admin/settings/max-bots', requireExclusiveAdminApi, async (request, response) => {
+    try {
+      const updatedMax = setPlatformMaxBotUsers(request.body?.maxBotUsers);
+      appendPlatformAuditLog({
+        actorId: request.adminSessionUser.googleId,
+        actorName: request.adminSessionUser.fullName || 'Developer',
+        actorRole: 'DEVELOPER',
+        category: 'SYSTEM',
+        action: 'UPDATE_MAX_BOT_USERS',
+        target: 'platformSettings.maxBotUsers',
+        detail: `Batas maksimal slot bot server diubah menjadi ${updatedMax === 0 ? 'Tanpa Batas (0)' : updatedMax}.`
+      });
+      await flushDatabaseToVaultImmediate();
+      const botSlots = getBotSlotCapacityStatus(activeBotSessions);
+      emitAdminGlobalSessionsSnapshot(activeSocketIoServer);
+      return response.status(200).json({
+        isSuccess: true,
+        maxBotUsers: updatedMax,
+        botSlots
+      });
+    } catch (err) {
+      return response.status(400).json({ isSuccess: false, errorMessage: err.message });
+    }
   });
 
   app.post('/api/admin/sessions/action', requireExclusiveAdminApi, async (request, response) => {
@@ -1923,7 +1961,7 @@ export function registerHttpRoutes(app) {
     }
   );
 
-  // mengunduh arsip backup zip berisi plugins dan database.json khusus admin eksklusif
+  // mengunduh arsip backup zip berisi database.json, tenants per-akun, dan plugins khusus admin eksklusif
   app.get('/api/backup/download', async (request, response) => {
     response.setHeader('Cache-Control', 'no-store');
 
@@ -1949,6 +1987,19 @@ export function registerHttpRoutes(app) {
 
       if (fs.existsSync(MAIN_DATABASE_FILE_PATH)) {
         zipEntries['database.json'] = new Uint8Array(fs.readFileSync(MAIN_DATABASE_FILE_PATH));
+      }
+
+      const tenantsDirPath = path.join(SESSIONS_VOLUME_ROOT, 'tenants');
+      if (fs.existsSync(tenantsDirPath)) {
+        for (const tenantEntry of fs.readdirSync(tenantsDirPath, { withFileTypes: true })) {
+          if (!tenantEntry.isFile() || !tenantEntry.name.endsWith('.json') || tenantEntry.name.endsWith('.tmp')) {
+            continue;
+          }
+          const fullTenantPath = path.join(tenantsDirPath, tenantEntry.name);
+          if (fs.existsSync(fullTenantPath)) {
+            zipEntries[`tenants/${tenantEntry.name}`] = new Uint8Array(fs.readFileSync(fullTenantPath));
+          }
+        }
       }
 
       const pluginFiles = scanPluginFilesRecursive(PLUGINS_ROOT_DIR);
@@ -3042,6 +3093,21 @@ export function registerSocketHandlers(io, coreModules) {
     });
 
     clientSocket.on('session:connect', async (payload) => {
+      const slotCheck = canUserCreateOrStartBot(authenticatedGoogleId, activeBotSessions);
+      if (!slotCheck.allowed) {
+        emitLog(authenticatedGoogleId, 'ERROR', slotCheck.errorMessage);
+        clientSocket.emit('bot:slots:full', slotCheck);
+        clientSocket.emit('pairing:error', slotCheck.errorMessage);
+        clientSocket.emit('connection:status', {
+          status: 'DISCONNECTED',
+          profile: null,
+          isAutoReconnect: false,
+          reason: 'SERVER_SLOTS_FULL',
+          errorMessage: slotCheck.errorMessage
+        });
+        return;
+      }
+
       const method = payload?.method === 'pairing' ? 'pairing' : 'qr';
       const phoneNumber = normalizeIndoPhoneDigits(payload?.phoneNumber || '');
       const currentDb = readBotDatabase(authenticatedGoogleId);
@@ -3055,11 +3121,27 @@ export function registerSocketHandlers(io, coreModules) {
       if (phoneNumber) currentDb.phoneNumber = phoneNumber;
       writeBotDatabaseAtomic(authenticatedGoogleId, currentDb);
       emitUserStatsSnapshot(io, authenticatedGoogleId, currentDb);
+      emitAdminGlobalSessionsSnapshot(io);
       await startWhatsAppSession(io, coreModules, authenticatedGoogleId, method, phoneNumber, 1, true);
     });
 
-    // memulai atau menyambungkan ulang sesi bot sesuai kredensial tersimpan tanpa pairing ulang
+    // memulai atau menyambungkan ulang sesi bot sesuai kredensial tersimpan dengan pengecekan slot server
     clientSocket.on('session:start', async (payload = {}) => {
+      const slotCheck = canUserCreateOrStartBot(authenticatedGoogleId, activeBotSessions);
+      if (!slotCheck.allowed) {
+        emitLog(authenticatedGoogleId, 'ERROR', slotCheck.errorMessage);
+        clientSocket.emit('bot:slots:full', slotCheck);
+        clientSocket.emit('pairing:error', slotCheck.errorMessage);
+        clientSocket.emit('connection:status', {
+          status: 'DISCONNECTED',
+          profile: null,
+          isAutoReconnect: false,
+          reason: 'SERVER_SLOTS_FULL',
+          errorMessage: slotCheck.errorMessage
+        });
+        return;
+      }
+
       const currentDb = readBotDatabase(authenticatedGoogleId);
       currentDb.isStoppedByUser = false;
       writeBotDatabaseAtomic(authenticatedGoogleId, currentDb);
@@ -3108,9 +3190,22 @@ export function registerSocketHandlers(io, coreModules) {
       await destroyBotSession(io, coreModules, authenticatedGoogleId, true);
     });
 
-    // menyimpan konfigurasi lengkap dari wizard 4 langkah buat bot dan memulai koneksi awal
+    // menyimpan konfigurasi lengkap dari wizard 4 langkah buat bot dengan validasi kapasitas slot server
     clientSocket.on('bot:setup:save', async (payload = {}) => {
       try {
+        const slotCheck = canUserCreateOrStartBot(authenticatedGoogleId, activeBotSessions);
+        if (!slotCheck.allowed) {
+          emitLog(authenticatedGoogleId, 'ERROR', slotCheck.errorMessage);
+          clientSocket.emit('bot:setup:saved', {
+            isSuccess: false,
+            reason: 'SERVER_SLOTS_FULL',
+            errorMessage: slotCheck.errorMessage,
+            botSlots: slotCheck
+          });
+          clientSocket.emit('bot:slots:full', slotCheck);
+          return;
+        }
+
         const ownerName = String(payload?.ownerName || '').trim().slice(0, 60);
         const ownerNumber = normalizeIndoPhoneDigits(payload?.ownerNumber || '');
         const botNumber = normalizeIndoPhoneDigits(payload?.botNumber || '');
@@ -3164,6 +3259,7 @@ export function registerSocketHandlers(io, coreModules) {
         }
 
         emitUserStatsSnapshot(io, authenticatedGoogleId, currentDb);
+        emitAdminGlobalSessionsSnapshot(io);
         clientSocket.emit('bot:setup:saved', {
           isSuccess: true,
           setupMeta: currentDb.setupMeta,
@@ -4019,10 +4115,45 @@ export function registerSocketHandlers(io, coreModules) {
       );
     });
 
-    // operasional admin via socket: monitor sesi global, aksi massal, dan crud voucher
+    // operasional admin via socket: monitor sesi global, pengaturan batas slot bot, aksi massal, dan crud voucher
     clientSocket.on('admin:sessions:list', () => {
       if (!isAdmin) return;
       clientSocket.emit('admin:sessions:data', getAllUsersGlobalMonitorSnapshot(activeBotSessions));
+    });
+
+    clientSocket.on('admin:maxBots:set', async (payload = {}) => {
+      if (!isAdmin) {
+        clientSocket.emit('admin:maxBots:result', {
+          isSuccess: false,
+          errorMessage: GLOBAL_MESSAGES.errors.adminPlatformOnly
+        });
+        return;
+      }
+      try {
+        const updatedMax = setPlatformMaxBotUsers(payload?.maxBotUsers);
+        appendPlatformAuditLog({
+          actorId: authenticatedGoogleId,
+          actorName: sessionUser.fullName || sessionUser.givenName || 'Developer',
+          actorRole: 'DEVELOPER',
+          category: 'SYSTEM',
+          action: 'UPDATE_MAX_BOT_USERS',
+          target: 'platformSettings.maxBotUsers',
+          detail: `Batas maksimal slot bot server diubah menjadi ${updatedMax === 0 ? 'Tanpa Batas (0)' : updatedMax}.`
+        });
+        await flushDatabaseToVaultImmediate();
+        const botSlots = getBotSlotCapacityStatus(activeBotSessions);
+        emitAdminGlobalSessionsSnapshot(io);
+        clientSocket.emit('admin:maxBots:result', {
+          isSuccess: true,
+          maxBotUsers: updatedMax,
+          botSlots
+        });
+      } catch (err) {
+        clientSocket.emit('admin:maxBots:result', {
+          isSuccess: false,
+          errorMessage: err.message
+        });
+      }
     });
 
     clientSocket.on('admin:sessions:action', async (payload) => {

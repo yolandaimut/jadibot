@@ -1,4 +1,3 @@
-// manajemen database.json persisten dengan atomic write, pesan global, dan sync ke supabase vault
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -16,6 +15,16 @@ import {
   scheduleDatabaseVaultSync,
   syncDatabaseToVaultImmediate
 } from './supabase-vault.js';
+import {
+  deleteTenantRecordPermanently,
+  flushAllDirtyTenantsToDiskSync,
+  flushDirtyTenantsToVaultImmediate,
+  getTenantStorageMetrics,
+  invalidateAllTenantRamCaches,
+  listTenantIdsOnDisk,
+  readRawTenantRecord,
+  writeRawTenantRecordAtomic
+} from './tenant-db.js';
 
 const ALLOWED_ANNOUNCEMENT_CATEGORIES = ['INFO', 'SUCCESS', 'WARN', 'DANGER'];
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -24,6 +33,7 @@ const MAX_PUBLIC_CHAT_HISTORY = 120;
 const MAX_STICKERS_PER_USER = 60;
 const MAX_PINNED_MESSAGES = 10;
 const MEDIA_DELETE_GRACE_PERIOD_MS = 12 * 60 * 60 * 1000;
+const DEFAULT_MAX_BOT_USERS = Math.max(0, parseInt(process.env.MAX_BOT_USERS || '50', 10) || 50);
 
 // memformat ukuran byte ke satuan mudah dibaca
 export function formatBytesReadable(bytes) {
@@ -233,7 +243,7 @@ export function getMasterDatabaseCacheStatus() {
   };
 }
 
-// membaca master database dari cache ram dengan pemuatan awal aman dari disk
+// membaca master database dari cache ram dengan auto-migrasi akun lama ke tenants dan perapian ukuran
 export function readMasterDatabaseFile() {
   if (masterDatabaseRamCache && typeof masterDatabaseRamCache === 'object') {
     return masterDatabaseRamCache;
@@ -246,6 +256,9 @@ export function readMasterDatabaseFile() {
     metadata: {},
     authAccounts: {},
     platformAdmins: [],
+    platformSettings: {
+      maxBotUsers: DEFAULT_MAX_BOT_USERS
+    },
     vouchers: {},
     passwordOtps: {},
     pushSubscriptions: {},
@@ -274,11 +287,50 @@ export function readMasterDatabaseFile() {
       masterDatabaseRamCache = defaultMaster;
       return masterDatabaseRamCache;
     }
+
     const normalizedAnnouncements = normalizeAnnouncementsList(parsedContent);
+    const rawMaxBots = parsedContent.platformSettings?.maxBotUsers;
+    const resolvedMaxBotUsers =
+      rawMaxBots !== undefined && rawMaxBots !== null && Number.isFinite(Number(rawMaxBots))
+        ? Math.max(0, Math.floor(Number(rawMaxBots)))
+        : DEFAULT_MAX_BOT_USERS;
+
+    const cleanedUsersMap = {};
+    let hasMigratedAnyLegacyUser = false;
+
+    for (const [userKey, rawVal] of Object.entries(parsedContent.users || {})) {
+      if (!userKey || !rawVal || typeof rawVal !== 'object') continue;
+
+      if (/(@s\.whatsapp\.net|@lid)$/i.test(userKey)) {
+        hasMigratedAnyLegacyUser = true;
+        continue;
+      }
+
+      const isLegacyBloatedRecord = Boolean(
+        rawVal.settings ||
+        rawVal.privateSettings ||
+        rawVal.trafficHistory ||
+        rawVal.scheduledMessages ||
+        rawVal.webhookLogs ||
+        rawVal.apiKey
+      );
+
+      if (isLegacyBloatedRecord) {
+        const existingTenant = readRawTenantRecord(userKey);
+        if (!existingTenant) {
+          writeRawTenantRecordAtomic(userKey, { ...rawVal, googleUserId: userKey }, { immediate: false });
+        }
+        cleanedUsersMap[userKey] = buildCompactMasterUserPointer(userKey, existingTenant || rawVal);
+        hasMigratedAnyLegacyUser = true;
+      } else {
+        cleanedUsersMap[userKey] = buildCompactMasterUserPointer(userKey, rawVal);
+      }
+    }
+
     masterDatabaseRamCache = {
       ...defaultMaster,
       ...parsedContent,
-      users: parsedContent.users && typeof parsedContent.users === 'object' ? parsedContent.users : {},
+      users: cleanedUsersMap,
       groups: parsedContent.groups && typeof parsedContent.groups === 'object' ? parsedContent.groups : {},
       setting: parsedContent.setting && typeof parsedContent.setting === 'object' ? parsedContent.setting : {},
       metadata: parsedContent.metadata && typeof parsedContent.metadata === 'object' ? parsedContent.metadata : {},
@@ -286,6 +338,10 @@ export function readMasterDatabaseFile() {
         ? parsedContent.authAccounts
         : {},
       platformAdmins: Array.isArray(parsedContent.platformAdmins) ? parsedContent.platformAdmins : [],
+      platformSettings: {
+        ...(parsedContent.platformSettings && typeof parsedContent.platformSettings === 'object' ? parsedContent.platformSettings : {}),
+        maxBotUsers: resolvedMaxBotUsers
+      },
       vouchers: parsedContent.vouchers && typeof parsedContent.vouchers === 'object'
         ? parsedContent.vouchers
         : {},
@@ -330,6 +386,13 @@ export function readMasterDatabaseFile() {
         ? parsedContent.dbSnapshots
         : []
     };
+
+    if (hasMigratedAnyLegacyUser) {
+      isMasterDbDirty = true;
+      scheduleAsyncMasterDatabaseFlush();
+      scheduleDatabaseVaultSync();
+    }
+
     return masterDatabaseRamCache;
   } catch {
     masterDatabaseRamCache = defaultMaster;
@@ -351,12 +414,13 @@ export function writeMasterDatabaseFileAtomic(masterDatabaseObject, { immediate 
   }
 }
 
-// memastikan seluruh perubahan di ram sudah tertulis ke disk lalu sinkron instan ke supabase vault
+// memastikan perubahan master database dan tenant dirty tertulis ke disk lalu sinkron instan ke vault
 export async function flushDatabaseToVaultImmediate() {
   if (isMasterDbDirty) {
     await executeAsyncMasterDatabaseFlush();
   }
   await activeAsyncFlushPromise;
+  await flushDirtyTenantsToVaultImmediate();
   return syncDatabaseToVaultImmediate();
 }
 
@@ -666,7 +730,7 @@ export function updateUserProfileAtomic(userId, { displayName, handle, avatarUrl
   return nextProfile;
 }
 
-// menghapus seluruh data akun user secara permanen dengan immediate vault sync
+// menghapus seluruh data akun user beserta file tenant terpisah secara permanen dan membebaskan slot bot
 export function deleteUserAccountPermanently(userId) {
   const cleanUserId = String(userId || '').trim();
   if (!cleanUserId) return false;
@@ -725,6 +789,7 @@ export function deleteUserAccountPermanently(userId) {
     });
   }
 
+  deleteTenantRecordPermanently(cleanUserId);
   enqueuePendingMediaDeletion(candidateUrls, MEDIA_DELETE_GRACE_PERIOD_MS, masterDb);
   writeMasterDatabaseFileAtomic(masterDb, { immediate: true });
   return true;
@@ -2177,7 +2242,7 @@ export function deleteVoucher(rawCode) {
   return true;
 }
 
-// menukarkan kode voucher untuk menambah masa aktif langganan user
+// menukarkan kode voucher untuk menambah masa aktif langganan user pada file tenant akun tersebut
 export function redeemVoucherForUser(googleUserId, rawCode) {
   const cleanUserId = String(googleUserId || '').trim();
   const normalizedCode = String(rawCode || '').trim().toUpperCase();
@@ -2220,7 +2285,7 @@ export function redeemVoucherForUser(googleUserId, rawCode) {
     lastNotifiedExpiresAt: 0
   };
 
-  masterDb.users[cleanUserId] = userRecord;
+  writeBotDatabaseAtomic(cleanUserId, userRecord, { immediate: true });
   masterDb.vouchers[normalizedCode] = {
     ...voucher,
     usedCount: Number(voucher.usedCount || 0) + 1,
@@ -2296,16 +2361,21 @@ export function revokeUserApiKey(googleUserId) {
   return true;
 }
 
-// mencari pemilik akun berdasarkan api key menggunakan perbandingan timing-safe
+// mencari pemilik akun berdasarkan api key lintas seluruh tenant dengan perbandingan timing-safe
 export function findUserByApiKey(rawApiKey) {
   const cleanKey = String(rawApiKey || '').trim();
   if (!cleanKey || !cleanKey.startsWith('xuc_')) return null;
 
   const masterDb = readMasterDatabaseFile();
   const incomingBuffer = Buffer.from(cleanKey, 'utf-8');
+  const knownIds = new Set([
+    ...Object.keys(masterDb.users || {}).filter((k) => !/(@s\.whatsapp\.net|@lid)$/i.test(k)),
+    ...listTenantIdsOnDisk()
+  ]);
 
-  for (const [googleUserId, userRecord] of Object.entries(masterDb.users || {})) {
-    const storedKey = String(userRecord?.apiKey || '');
+  for (const googleUserId of knownIds) {
+    const userDatabase = readBotDatabase(googleUserId);
+    const storedKey = String(userDatabase?.apiKey || '');
     if (!storedKey) continue;
     const storedBuffer = Buffer.from(storedKey, 'utf-8');
     if (
@@ -2314,7 +2384,7 @@ export function findUserByApiKey(rawApiKey) {
     ) {
       return {
         googleUserId,
-        userDatabase: readBotDatabase(googleUserId)
+        userDatabase
       };
     }
   }
@@ -2946,10 +3016,189 @@ export function isPlatformAdminById(googleUserId) {
   return masterDb.platformAdmins.some((id) => String(id).toLowerCase() === normalizedId);
 }
 
-// membaca data statistik, langganan, setup wizard, serta pengaturan dinamis terpisah antara xu bot dan private bot
+// membentuk pointer ringkas untuk indeks master database.json agar file utama tetap ringan
+function buildCompactMasterUserPointer(googleUserId, recordObj = {}) {
+  return {
+    googleUserId: String(googleUserId || '').trim(),
+    phoneNumber: recordObj.phoneNumber || null,
+    sessionName: recordObj.sessionName || null,
+    hasEverConnected: Boolean(recordObj.hasEverConnected),
+    isStoppedByUser: Boolean(recordObj.isStoppedByUser),
+    setupCompleted: Boolean(recordObj.setupMeta?.completed)
+  };
+}
+
+// memeriksa apakah pointer indeks master mengalami perubahan dibanding data terbaru
+function hasMasterPointerChanged(existingPointer, nextPointer) {
+  if (!existingPointer || typeof existingPointer !== 'object') return true;
+  if (existingPointer.settings || existingPointer.privateSettings || existingPointer.trafficHistory) return true;
+  return (
+    existingPointer.phoneNumber !== nextPointer.phoneNumber ||
+    existingPointer.sessionName !== nextPointer.sessionName ||
+    Boolean(existingPointer.hasEverConnected) !== Boolean(nextPointer.hasEverConnected) ||
+    Boolean(existingPointer.isStoppedByUser) !== Boolean(nextPointer.isStoppedByUser) ||
+    Boolean(existingPointer.setupCompleted) !== Boolean(nextPointer.setupCompleted)
+  );
+}
+
+// mengumpulkan seluruh id akun bot terdaftar dari indeks master maupun folder tenants
+function listAllKnownBotUserIds(masterDb = null) {
+  const db = masterDb || readMasterDatabaseFile();
+  const idSet = new Set(listTenantIdsOnDisk());
+  for (const key of Object.keys(db.users || {})) {
+    if (!/(@s\.whatsapp\.net|@lid)$/i.test(key)) {
+      idSet.add(key);
+    }
+  }
+  return Array.from(idSet);
+}
+
+// memeriksa apakah satu akun sudah menempati slot bot aktif atau pernah menghubungkan bot
+export function hasUserOccupiedBotSlot(googleUserId, activeBotSessions = null) {
+  const cleanId = String(googleUserId || '').trim();
+  if (!cleanId) return false;
+  if (activeBotSessions && activeBotSessions.has(cleanId)) return true;
+
+  const masterDb = readMasterDatabaseFile();
+  const ptr = masterDb.users?.[cleanId];
+  if (ptr && typeof ptr === 'object') {
+    if (ptr.hasEverConnected || ptr.sessionName || ptr.setupCompleted || ptr.setupMeta?.completed) {
+      return true;
+    }
+  }
+
+  const tenantData = readRawTenantRecord(cleanId);
+  if (tenantData && typeof tenantData === 'object') {
+    return Boolean(tenantData.hasEverConnected || tenantData.sessionName || tenantData.setupMeta?.completed);
+  }
+
+  return false;
+}
+
+// membaca batas maksimal slot bot server dari master database
+export function getPlatformMaxBotUsers() {
+  const masterDb = readMasterDatabaseFile();
+  const val = masterDb.platformSettings?.maxBotUsers;
+  if (val === undefined || val === null || !Number.isFinite(Number(val))) {
+    return DEFAULT_MAX_BOT_USERS;
+  }
+  return Math.max(0, Math.floor(Number(val)));
+}
+
+// memperbarui batas maksimal slot bot server (0 berarti tanpa batas)
+export function setPlatformMaxBotUsers(newLimit) {
+  const parsed = Number(newLimit);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100000) {
+    throw new Error('Nilai batas maksimal slot bot tidak valid (0 - 100000).');
+  }
+
+  const normalizedLimit = Math.floor(parsed);
+  const masterDb = readMasterDatabaseFile();
+  masterDb.platformSettings = {
+    ...(masterDb.platformSettings && typeof masterDb.platformSettings === 'object' ? masterDb.platformSettings : {}),
+    maxBotUsers: normalizedLimit,
+    updatedAt: Date.now()
+  };
+
+  writeMasterDatabaseFileAtomic(masterDb, { immediate: true });
+  return normalizedLimit;
+}
+
+// menghitung kapasitas slot bot terpakai dan sisa slot server secara real-time
+export function getBotSlotCapacityStatus(activeBotSessions = null, checkGoogleUserId = '') {
+  const masterDb = readMasterDatabaseFile();
+  const maxBotUsers = getPlatformMaxBotUsers();
+  const allIds = new Set([
+    ...listAllKnownBotUserIds(masterDb),
+    ...Array.from(activeBotSessions ? activeBotSessions.keys() : [])
+  ]);
+
+  let usedSlots = 0;
+  for (const uid of allIds) {
+    if (isPlatformAdminById(uid)) continue;
+    if (hasUserOccupiedBotSlot(uid, activeBotSessions)) {
+      usedSlots += 1;
+    }
+  }
+
+  const isUnlimited = maxBotUsers <= 0;
+  const availableSlots = isUnlimited ? null : Math.max(0, maxBotUsers - usedSlots);
+  const isFull = !isUnlimited && usedSlots >= maxBotUsers;
+  const cleanCheckId = String(checkGoogleUserId || '').trim();
+  const userHasSlot = cleanCheckId ? hasUserOccupiedBotSlot(cleanCheckId, activeBotSessions) : false;
+
+  return {
+    maxBotUsers,
+    usedSlots,
+    availableSlots,
+    isUnlimited,
+    isFull,
+    userHasSlot
+  };
+}
+
+// memvalidasi apakah user diizinkan membuat atau menyambungkan bot baru berdasarkan batas slot server
+export function canUserCreateOrStartBot(googleUserId, activeBotSessions = null) {
+  const cleanId = String(googleUserId || '').trim();
+  const capacity = getBotSlotCapacityStatus(activeBotSessions, cleanId);
+
+  if (!cleanId) {
+    return {
+      ...capacity,
+      allowed: false,
+      reason: 'INVALID_USER',
+      errorMessage: 'Akun pengguna tidak valid.'
+    };
+  }
+
+  if (isPlatformAdminById(cleanId)) {
+    return {
+      ...capacity,
+      allowed: true,
+      reason: 'ADMIN_BYPASS',
+      errorMessage: ''
+    };
+  }
+
+  if (capacity.userHasSlot) {
+    return {
+      ...capacity,
+      allowed: true,
+      reason: 'EXISTING_BOT_OWNER',
+      errorMessage: ''
+    };
+  }
+
+  if (capacity.isUnlimited || !capacity.isFull) {
+    return {
+      ...capacity,
+      allowed: true,
+      reason: capacity.isUnlimited ? 'UNLIMITED' : 'OK',
+      errorMessage: ''
+    };
+  }
+
+  return {
+    ...capacity,
+    allowed: false,
+    reason: 'SERVER_SLOTS_FULL',
+    errorMessage: `Maaf, slot bot server sudah penuh (${capacity.usedSlots}/${capacity.maxBotUsers}). Pembuatan bot baru ditutup sementara, silakan hubungi admin.`
+  };
+}
+
+// membaca database terisolasi milik akun dari tenants/<id>.json dengan migrasi otomatis dari database.json lama
 export function readBotDatabase(googleUserId) {
   const masterDatabase = readMasterDatabaseFile();
-  const existingUserRecord = masterDatabase.users[googleUserId];
+  let existingUserRecord = readRawTenantRecord(googleUserId);
+  let migratedFromLegacyMaster = false;
+
+  if (!existingUserRecord) {
+    const legacyMasterRecord = masterDatabase.users[googleUserId];
+    if (legacyMasterRecord && typeof legacyMasterRecord === 'object') {
+      existingUserRecord = legacyMasterRecord;
+      migratedFromLegacyMaster = true;
+    }
+  }
 
   const defaultCustomMessages = {
     wait: CONFIG.mess.wait,
@@ -3089,7 +3338,8 @@ export function readBotDatabase(googleUserId) {
   };
 
   if (!existingUserRecord) {
-    masterDatabase.users[googleUserId] = defaultUserRecord;
+    writeRawTenantRecordAtomic(googleUserId, defaultUserRecord, { immediate: false });
+    masterDatabase.users[googleUserId] = buildCompactMasterUserPointer(googleUserId, defaultUserRecord);
     writeMasterDatabaseFileAtomic(masterDatabase);
     return defaultUserRecord;
   }
@@ -3190,7 +3440,7 @@ export function readBotDatabase(googleUserId) {
   const mergedSetupMeta = {
     ...defaultSetupMeta,
     ...rawSetupMeta,
-    completed: Boolean(rawSetupMeta.completed),
+    completed: Boolean(rawSetupMeta.completed || existingUserRecord.setupCompleted),
     ownerName: String(rawSetupMeta.ownerName || mergedPrivateSettings.aiOwnerName || '').trim().slice(0, 60),
     ownerNumber: String(rawSetupMeta.ownerNumber || mergedSettings.owners[0] || '').replace(/\D/g, '').slice(0, 18),
     botNumber: String(rawSetupMeta.botNumber || existingUserRecord.phoneNumber || '').replace(/\D/g, '').slice(0, 18),
@@ -3198,7 +3448,7 @@ export function readBotDatabase(googleUserId) {
     updatedAt: Number(rawSetupMeta.updatedAt || 0)
   };
 
-  return {
+  const normalizedRecord = {
     ...defaultUserRecord,
     ...existingUserRecord,
     botType: resolvedBotType,
@@ -3220,20 +3470,37 @@ export function readBotDatabase(googleUserId) {
     settings: mergedSettings,
     privateSettings: mergedPrivateSettings
   };
+
+  // pindahkan otomatis data lama dari database.json ke file tenants/<id>.json lalu rampingkan indeks master
+  if (migratedFromLegacyMaster) {
+    writeRawTenantRecordAtomic(googleUserId, normalizedRecord, { immediate: false });
+    const compactPtr = buildCompactMasterUserPointer(googleUserId, normalizedRecord);
+    if (hasMasterPointerChanged(masterDatabase.users[googleUserId], compactPtr)) {
+      masterDatabase.users[googleUserId] = compactPtr;
+      writeMasterDatabaseFileAtomic(masterDatabase);
+    }
+  }
+
+  return normalizedRecord;
 }
 
-// menyimpan perubahan data akun google secara atomic
+// menyimpan perubahan data akun ke file tenant terpisah dan menyinkronkan indeks master hanya bila pointer berubah
 export function writeBotDatabaseAtomic(googleUserId, updatedUserDatabase, options = {}) {
-  const masterDatabase = readMasterDatabaseFile();
-  const currentRecord = masterDatabase.users[googleUserId] || {};
-
-  masterDatabase.users[googleUserId] = {
+  const currentRecord = readRawTenantRecord(googleUserId) || {};
+  const mergedRecord = {
     ...currentRecord,
     ...updatedUserDatabase,
     googleUserId
   };
 
-  writeMasterDatabaseFileAtomic(masterDatabase, options);
+  writeRawTenantRecordAtomic(googleUserId, mergedRecord, options);
+
+  const masterDatabase = readMasterDatabaseFile();
+  const nextPointer = buildCompactMasterUserPointer(googleUserId, mergedRecord);
+  if (hasMasterPointerChanged(masterDatabase.users[googleUserId], nextPointer)) {
+    masterDatabase.users[googleUserId] = nextPointer;
+    writeMasterDatabaseFileAtomic(masterDatabase, options);
+  }
 }
 
 // mencatat trafik pesan harian dan menyimpan 14 hari terakhir
@@ -3297,7 +3564,7 @@ export function getUserSessionFolderPath(googleUserId, explicitSessionName = nul
   return path.join(SESSIONS_ROOT_FOLDER_PATH, safeFolderName);
 }
 
-// menghitung statistik trafik global lintas akun
+// menghitung statistik trafik global lintas seluruh tenant akun
 export function getGlobalPlatformStatistics(activeBotSessions) {
   const masterDatabase = readMasterDatabaseFile();
   let globalMessagesReceived = 0;
@@ -3310,8 +3577,8 @@ export function getGlobalPlatformStatistics(activeBotSessions) {
     }
   }
 
-  for (const userIdKey of Object.keys(masterDatabase.users)) {
-    const userStats = masterDatabase.users[userIdKey];
+  for (const userIdKey of listAllKnownBotUserIds(masterDatabase)) {
+    const userStats = readBotDatabase(userIdKey);
     globalMessagesReceived += Number(userStats?.totalMessagesReceived || 0);
     globalMessagesSent += Number(userStats?.totalMessagesSent || 0);
   }
@@ -3349,7 +3616,7 @@ export function calculateDirectorySizeBytes(targetDirPath) {
   return totalBytes;
 }
 
-// menyusun snapshot monitor global seluruh user dan sesi aktif untuk panel developer
+// menyusun snapshot monitor global seluruh user, sesi aktif, dan status kapasitas slot bot untuk developer
 export function getAllUsersGlobalMonitorSnapshot(activeBotSessions) {
   const masterDb = readMasterDatabaseFile();
   const nowMs = Date.now();
@@ -3362,7 +3629,7 @@ export function getAllUsersGlobalMonitorSnapshot(activeBotSessions) {
   }
 
   const allUserIds = new Set([
-    ...Object.keys(masterDb.users || {}),
+    ...listAllKnownBotUserIds(masterDb),
     ...Array.from(activeBotSessions ? activeBotSessions.keys() : [])
   ]);
 
@@ -3443,6 +3710,7 @@ export function getAllUsersGlobalMonitorSnapshot(activeBotSessions) {
       offlineCount,
       totalSessionsBytes,
       totalSessionsSizeLabel: formatBytesReadable(totalSessionsBytes),
+      botSlots: getBotSlotCapacityStatus(activeBotSessions),
       timestamp: nowMs
     },
     sessions: rows
@@ -3999,15 +4267,16 @@ function safeGetFileSizeBytes(filePath) {
   return 0;
 }
 
-// menyusun laporan kesehatan database beserta daftar snapshot yang tersedia di volume
+// menyusun laporan kesehatan database master, tenant per akun, dan daftar snapshot
 export function getDatabaseHealthAndSnapshots() {
   const masterDb = readMasterDatabaseFile();
   const cacheStatus = getMasterDatabaseCacheStatus();
+  const tenantMetrics = getTenantStorageMetrics();
   const suryaDbPath = path.join(SESSIONS_VOLUME_ROOT, 'surya-db.json');
   const suryaDbBytes = safeGetFileSizeBytes(suryaDbPath);
-  const totalCombinedBytes = Number(cacheStatus.fileSizeBytes || 0) + suryaDbBytes;
+  const totalCombinedBytes = Number(cacheStatus.fileSizeBytes || 0) + Number(tenantMetrics.totalBytes || 0) + suryaDbBytes;
 
-  const accountIds = Object.keys(masterDb.users || {}).filter((k) => !/(@s\.whatsapp\.net|@lid)$/i.test(k));
+  const accountIds = listAllKnownBotUserIds(masterDb);
   const waUsersKeys = Object.keys(global.db?.users || {}).filter((k) => /(@s\.whatsapp\.net|@lid)$/i.test(k));
   const groupsCount = Object.keys(global.db?.groups || {}).length;
   const auditLogsCount = Array.isArray(masterDb.auditLogs) ? masterDb.auditLogs.length : 0;
@@ -4027,10 +4296,14 @@ export function getDatabaseHealthAndSnapshots() {
   return {
     health: {
       isLoadedInRam: cacheStatus.isLoadedInRam,
-      isDirty: cacheStatus.isDirty,
+      isDirty: cacheStatus.isDirty || tenantMetrics.dirtyTenantsCount > 0,
       lastDiskWriteAt: cacheStatus.lastDiskWriteAt,
       databaseSizeBytes: cacheStatus.fileSizeBytes,
       databaseSizeLabel: cacheStatus.fileSizeLabel,
+      tenantsCount: tenantMetrics.tenantsCountOnDisk,
+      tenantsLoadedInRam: tenantMetrics.tenantsLoadedInRam,
+      tenantsSizeBytes: tenantMetrics.totalBytes,
+      tenantsSizeLabel: tenantMetrics.totalSizeLabel,
       suryaDbSizeBytes: suryaDbBytes,
       suryaDbSizeLabel: formatBytesReadable(suryaDbBytes),
       totalCombinedBytes,
@@ -4039,6 +4312,7 @@ export function getDatabaseHealthAndSnapshots() {
       totalWaUsersInMemory: waUsersKeys.length,
       totalGroupsInMemory: groupsCount,
       totalAuditLogs: auditLogsCount,
+      maxBotUsers: getPlatformMaxBotUsers(),
       snapshotsCount: validSnapshots.length,
       maxSnapshots: MAX_DATABASE_SNAPSHOTS,
       timestamp: Date.now()

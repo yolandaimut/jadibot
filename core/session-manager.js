@@ -30,8 +30,10 @@ import { GLOBAL_MESSAGES, formatMsg } from './messages.js';
 import {
   appendWebhookDeliveryLog,
   buildLast7DaysTrafficSeries,
+  canUserCreateOrStartBot,
   formatBytesReadable,
   getAllUsersGlobalMonitorSnapshot,
+  getBotSlotCapacityStatus,
   getGlobalAnnouncement,
   getGlobalAnnouncements,
   getGlobalPlatformStatistics,
@@ -47,9 +49,7 @@ import {
   readMasterDatabaseFile,
   upsertPrivateBotMinimalUserRecord,
   writeBotDatabaseAtomic,
-  writeMasterDatabaseFileAtomic,
-  expandGroupConfig,
-  saveScopedGroupConfigForBot,
+  writeMasterDatabaseFileAtomic
 } from './database.js';
 import {
   executeDynamicPlugins,
@@ -765,12 +765,13 @@ export function emitUserStatsSnapshot(io, googleUserId, userDatabase) {
   });
 }
 
-// memancarkan pembaruan monitor sesi global ke seluruh developer yang terhubung
+// memancarkan pembaruan monitor sesi global ke developer dan status kapasitas slot bot ke seluruh klien
 export function emitAdminGlobalSessionsSnapshot(io) {
   if (!io) return;
   try {
     const snapshot = getAllUsersGlobalMonitorSnapshot(activeBotSessions);
     io.to('platform_admins').emit('admin:sessions:data', snapshot);
+    io.emit('bot:slots:update', snapshot.summary?.botSlots || getBotSlotCapacityStatus(activeBotSessions));
   } catch {
     // abaikan error sementara pemancaran snapshot admin
   }
@@ -3589,7 +3590,7 @@ export function getPrivateBotCommandsCatalog() {
   }
 }
 
-// menyinkronkan state sesi, registry plugin, dan error runtime ke dashboard tanpa menyalakan ulang bot yang dihentikan
+// menyinkronkan state sesi, kapasitas slot bot, registry plugin, dan error runtime ke dashboard
 export async function syncSessionStateToSocket(io, coreModules, clientSocket, sessionUser) {
   const googleUserId = sessionUser.googleId;
   const isAdmin = isPlatformAdminUser(sessionUser);
@@ -3621,6 +3622,7 @@ export async function syncSessionStateToSocket(io, coreModules, clientSocket, se
   const scopedSchedules = (userDatabase.scheduledMessages || []).filter(
     (item) => (item?.botType === 'private_bot' ? 'private_bot' : 'xu_bot') === resolvedBotType
   );
+  const botSlotsStatus = getBotSlotCapacityStatus(activeBotSessions, googleUserId);
 
   clientSocket.emit('session:ready', {
     user: sessionUser,
@@ -3635,6 +3637,7 @@ export async function syncSessionStateToSocket(io, coreModules, clientSocket, se
     schedules: scopedSchedules,
     privateBotDefaults: getPrivateBotDefaultConfig(),
     database: userDatabase,
+    botSlots: botSlotsStatus,
     apiKey: userDatabase.apiKey || null,
     apiKeyStats: userDatabase.apiKeyStats || { createdAt: 0, lastUsedAt: 0, totalCalls: 0 },
     liveInbox: getLiveInboxSnapshot(googleUserId),
