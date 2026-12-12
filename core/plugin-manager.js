@@ -1,1 +1,919 @@
-import e from"fs";import t from"path";import{pathToFileURL as n}from"url";import{execFile as i}from"child_process";import{promisify as r}from"util";import{CONFIG as a,DISABLED_PLUGINS_FILE_PATH as s,PLUGINS_ROOT_DIR as o,SESSIONS_VOLUME_ROOT as l}from"./config.js";import{schedulePluginsVaultSync as c,syncPluginsToVaultImmediate as u}from"./supabase-vault.js";import{reportRuntimeError as m}from"../system/mapping.js";const f=r(i),d=new Map;let g=null,p=null,y=null;export function invalidatePluginManagerCaches(e=""){g=null,y=null,e&&d.delete(e)}export function readDisabledPluginsSet(){if(p instanceof Set)return new Set(p);if(!e.existsSync(s))return p=new Set,new Set;try{const t=JSON.parse(e.readFileSync(s,"utf-8"));return p=new Set(Array.isArray(t)?t:[]),new Set(p)}catch{return p=new Set,new Set}}function h(t){e.mkdirSync(l,{recursive:!0});const n=`${s}.${process.pid}.${Date.now()}.tmp`;e.writeFileSync(n,JSON.stringify([...t].sort(),null,2),"utf-8"),e.renameSync(n,s),p=new Set(t),y=null}export function togglePluginEnabledState(t,n,i){const r=resolveSafePluginPath(n);if(!r||!e.existsSync(r.fullPath))return{isSuccess:!1,fileName:n,isEnabled:!1};const a=readDisabledPluginsSet();let s=!0;return a.has(r.relativePath)?(a.delete(r.relativePath),s=!0):(a.add(r.relativePath),s=!1),h(a),u().catch(()=>{}),i(t,s?"SUCCESS":"WARN",`Plugin [${r.relativePath}] ${s?"diaktifkan":"dinonaktifkan"}.`),{isSuccess:!0,fileName:r.relativePath,isEnabled:s}}export function scanPluginFilesRecursive(n=o,i=n,r=!1){const a=n===o&&i===o;if(a&&!r&&Array.isArray(g))return[...g];if(!e.existsSync(i))return a&&(g=[]),[];const s=[],l=e.readdirSync(i,{withFileTypes:!0});for(const e of l){if(e.name.startsWith("."))continue;const r=t.join(i,e.name);if(e.isDirectory())s.push(...scanPluginFilesRecursive(n,r,!0));else if(e.isFile()&&e.name.endsWith(".js")&&!e.name.startsWith(".temp_")){const e=t.relative(n,r).split(t.sep).join("/");s.push(e)}}const c=s.sort((e,t)=>e.localeCompare(t));return a&&(g=c),[...c]}export function resolveSafePluginPath(e){const n=String(e||"").trim().replaceAll("\\","/").replace(/^\/+|\/+$/g,"");if(!n)return null;const i=n.split("/").filter(Boolean);if(0===i.length)return null;const r=[];for(let e=0;e<i.length;e+=1){const t=e===i.length-1;let n=i[e].trim();if("."===n||".."===n)return null;if(t){if(n=n.replace(/\.js$/i,"").replace(/[^a-zA-Z0-9_-]/g,""),!n)return null;r.push(`${n}.js`)}else{if(n=n.replace(/[^a-zA-Z0-9_-]/g,""),!n)return null;r.push(n)}}const a=r.join("/"),s=t.resolve(o),l=t.resolve(s,...r);return l.startsWith(`${s}${t.sep}`)?{relativePath:a,fullPath:l,dirPath:t.dirname(l),baseFileName:r[r.length-1]}:null}export function getAvailablePluginsList(){const n=scanPluginFilesRecursive(o),i=readDisabledPluginsSet();return n.map(n=>{const r=t.join(o,n),a=e.readFileSync(r,"utf-8"),s=e.statSync(r),l=n.split("/");return{fileName:n,category:l.length>1?l[0]:"root",isEnabled:!i.has(n),codeContent:a,updatedAt:s.mtimeMs}})}export async function getFeatureCatalogList(e=!1){if(!e&&Array.isArray(y))return y;const t=scanPluginFilesRecursive(o,o,e),n=readDisabledPluginsSet(),i=[];for(const e of t)if(!n.has(e))try{const t=await loadPluginModuleWithHotReload(e,!1),n=t?.default;if(!n||"object"!=typeof n)continue;const r=e.split("/"),a=r.length>1?r[0]:"general",s=String(n.type||a).toLowerCase(),o=Array.isArray(n.cmd)?n.cmd.map(e=>String(e)):"string"==typeof n.cmd&&n.cmd.trim()?[n.cmd.trim()]:[];if(0===o.length)continue;const l=Array.isArray(n.alias)?n.alias.map(e=>String(e)):[];i.push({fileName:e,category:s,commands:o,aliases:l,usage:String(n.use||""),limit:"number"==typeof n.limit?n.limit:n.limit?1:0,premiumOnly:Boolean(n.premium||n.prem),ownerOnly:Boolean(n.owner)})}catch{}return y=i.sort((e,t)=>e.category.localeCompare(t.category)),y}export function initializeDefaultPlugin(){if(scanPluginFilesRecursive(o).length>0)return;const n=t.join(o,"info"),i=t.join(n,"core-commands.js");e.mkdirSync(n,{recursive:!0}),e.writeFileSync(i,"// Plugin default\nexport default {\n  cmd: ['ping', 'status'],\n  type: 'info',\n  run: async (m, client, { botDatabase, cfg }) => {\n    if (m.command === 'ping') {\n      await m.reply(\n        `Pong! ${cfg.botName} Aktif.\\nPesan Masuk: ${botDatabase.totalMessagesReceived}\\nPesan Terkirim: ${botDatabase.totalMessagesSent}\\nUser Unik: ${botDatabase.uniqueUsers.length}`\n      );\n      return;\n    }\n\n    if (m.command === 'status') {\n      const uptimeSeconds = Math.floor((Date.now() - botDatabase.startTime) / 1000);\n      await m.reply(\n        `[ ${cfg.botName.toUpperCase()} ]\\nDurasi Aktif: ${uptimeSeconds} detik\\nPublic Mode: ${botDatabase.settings.publicMode ? 'Aktif' : 'Nonaktif'}`\n      );\n    }\n  }\n};\n","utf-8")}function S(e,t){const n=String(e);let i=null;for(const e of n.split("\n")){const n=e.match(/:(\d+)(?::(\d+))?/);if(n&&(e.includes(t)||e.includes(".js"))){i=parseInt(n[1],10);break}}return{lineNumber:i,cleanedErrorText:n.replaceAll(t,"plugin-module.js").trim()}}export async function loadPluginModuleWithHotReload(i,r=!1){const a=d.get(i),s=Date.now();if(!r&&a&&s-a.checkedAt<3e3)return a.module;const l=t.join(o,i);if(!e.existsSync(l))return d.delete(i),invalidatePluginManagerCaches(),null;const c=e.statSync(l);if(!r&&a&&a.mtimeMs===c.mtimeMs)return a.checkedAt=s,a.module;const u=`${n(l).href}?v=${s}`,m=await(import(u));return d.set(i,{mtimeMs:c.mtimeMs,checkedAt:s,module:m}),m}export async function validateAndSavePlugin(i,r,a,s){const o=resolveSafePluginPath(r);if(!o)return{isSuccess:!1,errorType:"ValidationError",lineNumber:1,errorMessage:"Nama file atau jalur kategori tidak valid. Contoh: maker/brat.js"};e.mkdirSync(o.dirPath,{recursive:!0});const l=`.temp_validate_${Date.now()}_${o.baseFileName}`,c=t.join(o.dirPath,l);try{e.writeFileSync(c,a,"utf-8");try{await f(process.execPath,["--check",c])}catch(t){const n=S(t.stderr||t.message,c);return e.existsSync(c)&&e.unlinkSync(c),{isSuccess:!1,errorType:"SyntaxError",lineNumber:n.lineNumber,errorMessage:n.cleanedErrorText}}try{const t=(await(import(`${n(c).href}?v=${Date.now()}`))).default;if(!t||"object"!=typeof t||"function"!=typeof t.run||!(Array.isArray(t.cmd)&&t.cmd.length>0||"string"==typeof t.cmd&&t.cmd.trim().length>0||"function"==typeof t.before))return e.existsSync(c)&&e.unlinkSync(c),{isSuccess:!1,errorType:"StructureError",lineNumber:1,errorMessage:'Plugin wajib mengekspor objek valid: export default { cmd: ["perintah"], type: "kategori", run: async (m, client, ctx) => { ... } }'}}catch(t){const n=S(t.stack||t.message,c);return e.existsSync(c)&&e.unlinkSync(c),{isSuccess:!1,errorType:t.name||"RuntimeEvaluationError",lineNumber:n.lineNumber,errorMessage:n.cleanedErrorText}}return e.renameSync(c,o.fullPath),invalidatePluginManagerCaches(o.relativePath),await loadPluginModuleWithHotReload(o.relativePath,!0),await u(),s(i,"SUCCESS",`Plugin [${o.relativePath}] lulus uji & aktif (Hot-Reload).`),{isSuccess:!0,fileName:o.relativePath}}catch(t){return e.existsSync(c)&&e.unlinkSync(c),{isSuccess:!1,errorType:"FileSystemError",lineNumber:null,errorMessage:t.message}}}export function deletePluginFile(n,i,r){const a=resolveSafePluginPath(i);if(!a||!e.existsSync(a.fullPath))return!1;e.unlinkSync(a.fullPath),invalidatePluginManagerCaches(a.relativePath);const s=readDisabledPluginsSet();return s.delete(a.relativePath)&&h(s),function(n){let i=t.resolve(n);const r=t.resolve(o);for(;i!==r&&i.startsWith(`${r}${t.sep}`);)try{if(0!==e.readdirSync(i).length)break;e.rmdirSync(i),i=t.dirname(i)}catch{break}}(a.dirPath),u().catch(()=>{}),r(n,"WARN",`Plugin [${a.relativePath}] dihapus.`),!0}export async function executeDynamicPlugins({googleUserId:e,m:n,client:i,botDatabase:r,coreModules:s,io:l,emitLog:c}){try{const l=scanPluginFilesRecursive(o),u=readDisabledPluginsSet(),f=String(n.command||"").toLowerCase(),d=global.db?.users?.[n.sender]||null,g=(n.isGc||n.isGroup)&&global.db?.groups?.[n.chat]||null,p=d?.status_per_bot?.[e]||null,y=Array.isArray(r?.settings?.bannedGroups)?r.settings.bannedGroups:[],h=p?Boolean(p.banned):Boolean(d?.banned),b=Boolean((n.isGc||n.isGroup)&&y.includes(n.chat)),P=p?Boolean(p.premium):Boolean(d?.premium);if(h&&!n.isOwner&&!n.fromMe)return;if(b&&!n.isOwner&&!n.fromMe)return;const w=r?.settings||{},v=w.customMessages||{},x=Number(w.limitConfig?.defaultLimit??25),A=new Set((Array.isArray(w.disabledCategories)?w.disabledCategories:[]).map(e=>String(e).toLowerCase())),k={...n.setting||{},botName:w.botName||n.setting?.botName||a.platformName,packname:w.packname||n.setting?.packname||a.platformName,author:w.author||n.setting?.author||"Surya Core",isNoPrefix:w.isNoPrefix??n.setting?.isNoPrefix??!0,allowedPc:w.allowedPc??n.setting?.allowedPc??!0,toxic:Array.isArray(w.toxic)&&w.toxic.length>0?w.toxic:n.setting?.toxic||[]},{date:N,time:M}="function"==typeof s.functions?.getCurrentTimeInZone?s.functions.getCurrentTimeInZone("Asia/Jakarta"):{date:"",time:""},$=d?.name||n.pushname||"User",C=k.botName||a.platformName,j=(k.packname||C).replaceAll("+date",N).replaceAll("+time",M).replaceAll("+name",$),D=(k.author||"Surya Core").replaceAll("+date",N).replaceAll("+time",M).replaceAll("+name",$),R={cfg:{...s.mapping?.cfg||a,botName:C,header:w.menuConfig?.header||k.header||a.header,footer:w.menuConfig?.footer||k.footer||a.footer,isNoPrefix:k.isNoPrefix,allowedPc:k.allowedPc,mess:{...a.mess,...v}},func:s.functions,extra:s.extra,utils:s.utils,store:s.store,socket:s.socket,multidb:s.multidb,packname:j,author:D,users:d,groups:g,setting:k,date:N,time:M,quoted:n.quoted||n,botDatabase:r,googleUserId:e,isFromMe:n.fromMe,replyMessage:n.reply};for(const r of l)if(!u.has(r))try{const e=await loadPluginModuleWithHotReload(r,!1),t=e?.default;if(!t||"object"!=typeof t)continue;const a=r.split("/"),o=a.length>1?a[0]:"general",l=String(t.type||o).toLowerCase();if(A.has(l))continue;if("function"==typeof t.before&&!0===await t.before(n,i,R))break;if(t.cmd&&f){const e=(Array.isArray(t.cmd)?t.cmd:[t.cmd]).map(e=>String(e).toLowerCase()),r=Array.isArray(t.alias)?t.alias.map(e=>String(e).toLowerCase()):[];if(!e.includes(f)&&!r.includes(f))continue;if(t.restrict&&n.text&&Array.isArray(k.toxic)&&k.toxic.length>0&&!n.isOwner&&!n.isPrem&&!P&&!n.fromMe){const e=s.functions?.escapeRegExp||(e=>String(e).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));if(new RegExp(`\\b(${k.toxic.map(t=>e(t)).join("|")})\\b`,"i").test(n.text)){await n.reply("✗ Teks mengandung kata yang dilarang.");continue}}const a=Boolean(n.isPrem||P);if(t.limit&&d&&!n.isOwner&&!n.isDevs&&!a&&!n.isVIP&&!n.fromMe){const e="number"==typeof t.limit?t.limit:1,i=Number(p?p.limit??x:d.limit??x);if(i<e){await n.reply(v.limit||"✗ Limit kamu habis! Tunggu reset harian atau upgrade premium.");continue}p?(p.limit=i-e,p.updatedAt=Date.now()):d.limit=i-e}"function"==typeof s.functions?.addcommand&&s.functions.addcommand(f),await t.run(n,i,R)}}catch(n){const i=t.join(o,r),a=S(n.stack||n.message,i);c(e,"ERROR",`Runtime Error di [${r}]${a.lineNumber?` baris ${a.lineNumber}`:""}: ${n.message}`),m(`plugins/${r}`,n)}}catch(e){m("core/plugin-manager.js",e)}}export function watchPluginsDirectory(t){let n=null;try{e.watch(o,{recursive:!0},(e,i)=>{i&&!String(i).includes(".temp_")&&(n&&clearTimeout(n),n=setTimeout(async()=>{invalidatePluginManagerCaches(String(i).replaceAll("\\","/")),c(),t.to("platform_admins").emit("plugin:list",getAvailablePluginsList()),t.emit("catalog:data",await getFeatureCatalogList(!0))},300))})}catch{}}
+// manajer plugin rekursif multi-kategori, tipe cmd dan event, katalog fitur, validator sintaks, dan hot-reload
+import fs from 'fs';
+import path from 'path';
+import { pathToFileURL } from 'url';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import {
+  CONFIG,
+  DISABLED_PLUGINS_FILE_PATH,
+  PLUGINS_ROOT_DIR,
+  SESSIONS_VOLUME_ROOT
+} from './config.js';
+import {
+  schedulePluginsVaultSync,
+  syncPluginsToVaultImmediate
+} from './supabase-vault.js';
+import mapping, { reportRuntimeError } from '../system/mapping.js';
+
+const executeFileAsync = promisify(execFile);
+const pluginModuleCache = new Map();
+const reportedPluginLoadErrors = new Map();
+
+const EXCEPT_EVENT_FILES = new Set([
+  '_antihidetag.js',
+  '_antitoxic.js',
+  '_antilink.js',
+  '_antivirtex.js',
+  '_antiedited.js',
+  '_response.js',
+  '_antilinkch.js',
+  '_antigsm.js'
+]);
+
+let cachedPluginFilesList = null;
+let cachedDisabledPluginsSet = null;
+let cachedFeatureCatalogList = null;
+let cachedPluginsRegistry = null;
+
+// membersihkan cache daftar plugin, status nonaktif, katalog, dan registry cmd/event saat ada perubahan file
+export function invalidatePluginManagerCaches(specificRelPath = '') {
+  cachedPluginFilesList = null;
+  cachedFeatureCatalogList = null;
+  cachedPluginsRegistry = null;
+  if (specificRelPath) {
+    pluginModuleCache.delete(specificRelPath);
+    reportedPluginLoadErrors.delete(specificRelPath);
+  }
+}
+
+// membaca daftar plugin nonaktif dari cache ram agar tidak disk-read setiap pesan
+export function readDisabledPluginsSet() {
+  if (cachedDisabledPluginsSet instanceof Set) {
+    return new Set(cachedDisabledPluginsSet);
+  }
+  if (!fs.existsSync(DISABLED_PLUGINS_FILE_PATH)) {
+    cachedDisabledPluginsSet = new Set();
+    return new Set();
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(DISABLED_PLUGINS_FILE_PATH, 'utf-8'));
+    cachedDisabledPluginsSet = new Set(Array.isArray(parsed) ? parsed : []);
+    return new Set(cachedDisabledPluginsSet);
+  } catch {
+    cachedDisabledPluginsSet = new Set();
+    return new Set();
+  }
+}
+
+// menyimpan daftar plugin nonaktif secara atomic dan memperbarui cache ram
+function writeDisabledPluginsSetAtomic(disabledSet) {
+  fs.mkdirSync(SESSIONS_VOLUME_ROOT, { recursive: true });
+  const tempPath = `${DISABLED_PLUGINS_FILE_PATH}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tempPath, JSON.stringify([...disabledSet].sort(), null, 2), 'utf-8');
+  fs.renameSync(tempPath, DISABLED_PLUGINS_FILE_PATH);
+  cachedDisabledPluginsSet = new Set(disabledSet);
+  cachedFeatureCatalogList = null;
+  cachedPluginsRegistry = null;
+}
+
+// mengumpulkan seluruh daftar cmd dan alias unik dari seluruh plugin tipe cmd
+export function getCombinedCommandsArray(pluginsMap = {}) {
+  const collected = [];
+  for (const pluginObj of Object.values(pluginsMap)) {
+    if (!pluginObj || typeof pluginObj !== 'object') continue;
+    if (pluginObj.cmd) {
+      const cmdItems = Array.isArray(pluginObj.cmd) ? pluginObj.cmd : [pluginObj.cmd];
+      for (const item of cmdItems) {
+        const clean = String(item || '').trim().toLowerCase();
+        if (clean) collected.push(clean);
+      }
+    }
+    if (pluginObj.alias) {
+      const aliasItems = Array.isArray(pluginObj.alias) ? pluginObj.alias : [pluginObj.alias];
+      for (const item of aliasItems) {
+        const clean = String(item || '').trim().toLowerCase();
+        if (clean) collected.push(clean);
+      }
+    }
+  }
+  return [...new Set(collected)];
+}
+
+// menyaring plugin tipe event (main atau before) dan mengurutkannya berdasarkan priority tertinggi
+export function filterAndSortEventPlugins(pluginsMap = {}) {
+  const filteredEntries = Object.entries(pluginsMap)
+    .filter(([, pluginObj]) =>
+      pluginObj &&
+      typeof pluginObj === 'object' &&
+      (typeof pluginObj.main === 'function' || typeof pluginObj.before === 'function')
+    )
+    .map(([fileKey, pluginObj]) => [
+      fileKey,
+      {
+        ...pluginObj,
+        priority: Number(pluginObj.priority) || 0
+      }
+    ]);
+
+  filteredEntries.sort((a, b) => b[1].priority - a[1].priority);
+  return Object.fromEntries(filteredEntries);
+}
+
+// membangun registry plugin aktif (plugins, commands, events) serta melaporkan syntax error ke inspector website
+export async function getActivePluginsRegistry(forceRefresh = false) {
+  if (!forceRefresh && cachedPluginsRegistry) {
+    return cachedPluginsRegistry;
+  }
+
+  const relativeFiles = scanPluginFilesRecursive(PLUGINS_ROOT_DIR, PLUGINS_ROOT_DIR, forceRefresh);
+  const disabledSet = readDisabledPluginsSet();
+  const pluginsMap = {};
+
+  for (const relativeFilePath of relativeFiles) {
+    if (disabledSet.has(relativeFilePath)) {
+      reportedPluginLoadErrors.delete(relativeFilePath);
+      continue;
+    }
+
+    const fullPath = path.join(PLUGINS_ROOT_DIR, relativeFilePath);
+    try {
+      const mod = await loadPluginModuleWithHotReload(relativeFilePath, forceRefresh);
+      const pluginObj = mod?.default;
+      if (!pluginObj || typeof pluginObj !== 'object') continue;
+
+      const isCmdPlugin =
+        typeof pluginObj.run === 'function' &&
+        (
+          (Array.isArray(pluginObj.cmd) && pluginObj.cmd.length > 0) ||
+          (typeof pluginObj.cmd === 'string' && pluginObj.cmd.trim().length > 0)
+        );
+      const isEventPlugin =
+        typeof pluginObj.main === 'function' ||
+        typeof pluginObj.before === 'function';
+
+      if (!isCmdPlugin && !isEventPlugin) continue;
+
+      reportedPluginLoadErrors.delete(relativeFilePath);
+      pluginsMap[relativeFilePath] = pluginObj;
+    } catch (loadError) {
+      let fileMtime = 0;
+      try {
+        if (fs.existsSync(fullPath)) fileMtime = fs.statSync(fullPath).mtimeMs;
+      } catch {
+        fileMtime = 0;
+      }
+
+      if (reportedPluginLoadErrors.get(relativeFilePath) !== fileMtime) {
+        reportedPluginLoadErrors.set(relativeFilePath, fileMtime);
+        reportRuntimeError(`plugins/${relativeFilePath}`, loadError);
+      }
+    }
+  }
+
+  if (mapping && typeof mapping.plugins === 'object' && mapping.plugins !== null) {
+    for (const oldKey of Object.keys(mapping.plugins)) {
+      delete mapping.plugins[oldKey];
+    }
+    for (const [fileKey, pluginObj] of Object.entries(pluginsMap)) {
+      mapping.plugins[fileKey] = pluginObj;
+    }
+  }
+
+  const commands = getCombinedCommandsArray(pluginsMap);
+  const events = filterAndSortEventPlugins(pluginsMap);
+
+  cachedPluginsRegistry = {
+    plugins: pluginsMap,
+    commands,
+    events
+  };
+
+  return cachedPluginsRegistry;
+}
+
+// mengubah status aktif atau nonaktif plugin lalu menyinkronkan ke vault
+export function togglePluginEnabledState(googleUserId, rawFileName, emitLog) {
+  const resolvedTarget = resolveSafePluginPath(rawFileName);
+  if (!resolvedTarget || !fs.existsSync(resolvedTarget.fullPath)) {
+    return { isSuccess: false, fileName: rawFileName, isEnabled: false };
+  }
+
+  const disabledSet = readDisabledPluginsSet();
+  let isEnabledNow = true;
+
+  if (disabledSet.has(resolvedTarget.relativePath)) {
+    disabledSet.delete(resolvedTarget.relativePath);
+    isEnabledNow = true;
+  } else {
+    disabledSet.add(resolvedTarget.relativePath);
+    isEnabledNow = false;
+  }
+
+  writeDisabledPluginsSetAtomic(disabledSet);
+  syncPluginsToVaultImmediate().catch(() => {});
+
+  emitLog(
+    googleUserId,
+    isEnabledNow ? 'SUCCESS' : 'WARN',
+    `Plugin [${resolvedTarget.relativePath}] ${isEnabledNow ? 'diaktifkan' : 'dinonaktifkan'}.`
+  );
+
+  return {
+    isSuccess: true,
+    fileName: resolvedTarget.relativePath,
+    isEnabled: isEnabledNow
+  };
+}
+
+// memindai sub-folder kategori plugin dengan cache ram untuk root plugins utama
+export function scanPluginFilesRecursive(baseDir = PLUGINS_ROOT_DIR, currentDir = baseDir, forceRescan = false) {
+  const isDefaultRootScan = baseDir === PLUGINS_ROOT_DIR && currentDir === PLUGINS_ROOT_DIR;
+  if (isDefaultRootScan && !forceRescan && Array.isArray(cachedPluginFilesList)) {
+    return [...cachedPluginFilesList];
+  }
+
+  if (!fs.existsSync(currentDir)) {
+    if (isDefaultRootScan) cachedPluginFilesList = [];
+    return [];
+  }
+
+  const collectedFiles = [];
+  const entries = fs.readdirSync(currentDir, { withFileTypes: true });
+
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue;
+
+    const fullEntryPath = path.join(currentDir, entry.name);
+    if (entry.isDirectory()) {
+      collectedFiles.push(...scanPluginFilesRecursive(baseDir, fullEntryPath, true));
+    } else if (entry.isFile() && entry.name.endsWith('.js') && !entry.name.startsWith('.temp_')) {
+      const relativePosixPath = path.relative(baseDir, fullEntryPath).split(path.sep).join('/');
+      collectedFiles.push(relativePosixPath);
+    }
+  }
+
+  const sorted = collectedFiles.sort((a, b) => a.localeCompare(b));
+  if (isDefaultRootScan) {
+    cachedPluginFilesList = sorted;
+  }
+  return [...sorted];
+}
+
+// memvalidasi path relatif plugin multi-kategori dan mencegah path traversal
+export function resolveSafePluginPath(rawFileName) {
+  const normalizedInput = String(rawFileName || '')
+    .trim()
+    .replaceAll('\\', '/')
+    .replace(/^\/+|\/+$/g, '');
+
+  if (!normalizedInput) return null;
+
+  const rawSegments = normalizedInput.split('/').filter(Boolean);
+  if (rawSegments.length === 0) return null;
+
+  const cleanSegments = [];
+  for (let index = 0; index < rawSegments.length; index += 1) {
+    const isLastSegment = index === rawSegments.length - 1;
+    let segment = rawSegments[index].trim();
+
+    if (segment === '.' || segment === '..') return null;
+
+    if (isLastSegment) {
+      segment = segment.replace(/\.js$/i, '').replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!segment) return null;
+      cleanSegments.push(`${segment}.js`);
+    } else {
+      segment = segment.replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!segment) return null;
+      cleanSegments.push(segment);
+    }
+  }
+
+  const relativePath = cleanSegments.join('/');
+  const resolvedRoot = path.resolve(PLUGINS_ROOT_DIR);
+  const fullPath = path.resolve(resolvedRoot, ...cleanSegments);
+
+  if (!fullPath.startsWith(`${resolvedRoot}${path.sep}`)) {
+    return null;
+  }
+
+  return {
+    relativePath,
+    fullPath,
+    dirPath: path.dirname(fullPath),
+    baseFileName: cleanSegments[cleanSegments.length - 1]
+  };
+}
+
+// mengambil daftar lengkap plugin beserta kategori dan status aktif untuk dashboard ide
+export function getAvailablePluginsList() {
+  const relativeFiles = scanPluginFilesRecursive(PLUGINS_ROOT_DIR);
+  const disabledSet = readDisabledPluginsSet();
+
+  return relativeFiles.map((relativeFilePath) => {
+    const fullPath = path.join(PLUGINS_ROOT_DIR, relativeFilePath);
+    const codeContent = fs.readFileSync(fullPath, 'utf-8');
+    const fileStat = fs.statSync(fullPath);
+    const pathParts = relativeFilePath.split('/');
+
+    return {
+      fileName: relativeFilePath,
+      category: pathParts.length > 1 ? pathParts[0] : 'root',
+      isEnabled: !disabledSet.has(relativeFilePath),
+      codeContent,
+      updatedAt: fileStat.mtimeMs
+    };
+  });
+}
+
+// membangun katalog perintah dari cache ram agar tidak membebani disk saat trafik pesan tinggi
+export async function getFeatureCatalogList(forceRefresh = false) {
+  if (!forceRefresh && Array.isArray(cachedFeatureCatalogList)) {
+    return cachedFeatureCatalogList;
+  }
+
+  const relativeFiles = scanPluginFilesRecursive(PLUGINS_ROOT_DIR, PLUGINS_ROOT_DIR, forceRefresh);
+  const disabledSet = readDisabledPluginsSet();
+  const catalogItems = [];
+
+  for (const relativeFilePath of relativeFiles) {
+    if (disabledSet.has(relativeFilePath)) continue;
+
+    try {
+      const mod = await loadPluginModuleWithHotReload(relativeFilePath, false);
+      const pluginObj = mod?.default;
+      if (!pluginObj || typeof pluginObj !== 'object') continue;
+
+      const pathParts = relativeFilePath.split('/');
+      const folderCategory = pathParts.length > 1 ? pathParts[0] : 'general';
+      const resolvedCategory = String(pluginObj.type || folderCategory).toLowerCase();
+
+      const cmdList = Array.isArray(pluginObj.cmd)
+        ? pluginObj.cmd.map((c) => String(c))
+        : (typeof pluginObj.cmd === 'string' && pluginObj.cmd.trim() ? [pluginObj.cmd.trim()] : []);
+
+      if (cmdList.length === 0) continue;
+
+      const aliasList = Array.isArray(pluginObj.alias) ? pluginObj.alias.map((a) => String(a)) : [];
+
+      catalogItems.push({
+        fileName: relativeFilePath,
+        category: resolvedCategory,
+        commands: cmdList,
+        aliases: aliasList,
+        usage: String(pluginObj.use || ''),
+        limit: typeof pluginObj.limit === 'number' ? pluginObj.limit : (pluginObj.limit ? 1 : 0),
+        premiumOnly: Boolean(pluginObj.premium || pluginObj.prem),
+        ownerOnly: Boolean(pluginObj.owner)
+      });
+    } catch {
+      // lewati plugin yang gagal dimuat agar katalog tetap tampil
+    }
+  }
+
+  cachedFeatureCatalogList = catalogItems.sort((a, b) => a.category.localeCompare(b.category));
+  return cachedFeatureCatalogList;
+}
+
+// membuat plugin bawaan format objek di kategori info jika folder plugins kosong
+export function initializeDefaultPlugin() {
+  if (scanPluginFilesRecursive(PLUGINS_ROOT_DIR).length > 0) return;
+
+  const infoCategoryDir = path.join(PLUGINS_ROOT_DIR, 'info');
+  const defaultPluginPath = path.join(infoCategoryDir, 'core-commands.js');
+  fs.mkdirSync(infoCategoryDir, { recursive: true });
+
+  const defaultPluginCode = `// plugin default xu core
+export default {
+  cmd: ['ping', 'status'],
+  type: 'info',
+  run: async (m, client, { botDatabase, cfg }) => {
+    if (m.command === 'ping') {
+      await m.reply(
+        \`Pong! \${cfg.botName} Aktif.\\nPesan Masuk: \${botDatabase.totalMessagesReceived}\\nPesan Terkirim: \${botDatabase.totalMessagesSent}\\nUser Unik: \${botDatabase.uniqueUsers.length}\`
+      );
+      return;
+    }
+
+    if (m.command === 'status') {
+      const uptimeSeconds = Math.floor((Date.now() - botDatabase.startTime) / 1000);
+      await m.reply(
+        \`[ \${cfg.botName.toUpperCase()} ]\\nDurasi Aktif: \${uptimeSeconds} detik\\nPublic Mode: \${botDatabase.settings.publicMode ? 'Aktif' : 'Nonaktif'}\`
+      );
+    }
+  }
+};
+`;
+
+  fs.writeFileSync(defaultPluginPath, defaultPluginCode, 'utf-8');
+}
+
+// mengekstrak nomor baris error untuk inspector live ide
+function extractErrorLineDetails(rawErrorOutput, referenceFilePath) {
+  const outputString = String(rawErrorOutput);
+  let detectedLineNumber = null;
+
+  for (const singleLine of outputString.split('\n')) {
+    const lineMatch = singleLine.match(/:(\d+)(?::(\d+))?/);
+    if (lineMatch && (singleLine.includes(referenceFilePath) || singleLine.includes('.js'))) {
+      detectedLineNumber = parseInt(lineMatch[1], 10);
+      break;
+    }
+  }
+
+  return {
+    lineNumber: detectedLineNumber,
+    cleanedErrorText: outputString.replaceAll(referenceFilePath, 'plugin-module.js').trim()
+  };
+}
+
+// memuat modul plugin dari cache ram dengan pembatasan pengecekan statSync setiap 3 detik
+export async function loadPluginModuleWithHotReload(relativePath, forceReload = false) {
+  const cachedEntry = pluginModuleCache.get(relativePath);
+  const nowMs = Date.now();
+
+  if (!forceReload && cachedEntry && nowMs - cachedEntry.checkedAt < 3000) {
+    return cachedEntry.module;
+  }
+
+  const fullPath = path.join(PLUGINS_ROOT_DIR, relativePath);
+  if (!fs.existsSync(fullPath)) {
+    pluginModuleCache.delete(relativePath);
+    invalidatePluginManagerCaches();
+    return null;
+  }
+
+  const fileStat = fs.statSync(fullPath);
+  if (!forceReload && cachedEntry && cachedEntry.mtimeMs === fileStat.mtimeMs) {
+    cachedEntry.checkedAt = nowMs;
+    return cachedEntry.module;
+  }
+
+  const freshModuleUrl = `${pathToFileURL(fullPath).href}?v=${nowMs}`;
+  const importedModule = await import(freshModuleUrl);
+
+  pluginModuleCache.set(relativePath, {
+    mtimeMs: fileStat.mtimeMs,
+    checkedAt: nowMs,
+    module: importedModule
+  });
+
+  return importedModule;
+}
+
+// memvalidasi sintaks plugin tipe cmd atau event, memperbarui cache ram, dan mengunggah instan ke supabase vault
+export async function validateAndSavePlugin(googleUserId, rawFileName, pluginSourceCode, emitLog) {
+  const resolvedTarget = resolveSafePluginPath(rawFileName);
+  if (!resolvedTarget) {
+    return {
+      isSuccess: false,
+      errorType: 'ValidationError',
+      lineNumber: 1,
+      errorMessage: 'Nama file atau jalur kategori tidak valid. Contoh: maker/brat.js atau event/_antigsm.js'
+    };
+  }
+
+  fs.mkdirSync(resolvedTarget.dirPath, { recursive: true });
+  const tempValidationName = `.temp_validate_${Date.now()}_${resolvedTarget.baseFileName}`;
+  const tempValidationPath = path.join(resolvedTarget.dirPath, tempValidationName);
+
+  try {
+    fs.writeFileSync(tempValidationPath, pluginSourceCode, 'utf-8');
+
+    try {
+      await executeFileAsync(process.execPath, ['--check', tempValidationPath]);
+    } catch (syntaxError) {
+      const parsedDetails = extractErrorLineDetails(syntaxError.stderr || syntaxError.message, tempValidationPath);
+      if (fs.existsSync(tempValidationPath)) fs.unlinkSync(tempValidationPath);
+      return {
+        isSuccess: false,
+        errorType: 'SyntaxError',
+        lineNumber: parsedDetails.lineNumber,
+        errorMessage: parsedDetails.cleanedErrorText
+      };
+    }
+
+    try {
+      const evaluatedModule = await import(`${pathToFileURL(tempValidationPath).href}?v=${Date.now()}`);
+      const exportedPlugin = evaluatedModule.default;
+
+      const isValidObject = Boolean(exportedPlugin && typeof exportedPlugin === 'object');
+      const isCmdPlugin =
+        isValidObject &&
+        typeof exportedPlugin.run === 'function' &&
+        (
+          (Array.isArray(exportedPlugin.cmd) && exportedPlugin.cmd.length > 0) ||
+          (typeof exportedPlugin.cmd === 'string' && exportedPlugin.cmd.trim().length > 0)
+        );
+      const isEventPlugin =
+        isValidObject &&
+        (typeof exportedPlugin.main === 'function' || typeof exportedPlugin.before === 'function');
+
+      if (!isCmdPlugin && !isEventPlugin) {
+        if (fs.existsSync(tempValidationPath)) fs.unlinkSync(tempValidationPath);
+        return {
+          isSuccess: false,
+          errorType: 'StructureError',
+          lineNumber: 1,
+          errorMessage: 'Plugin wajib mengekspor tipe cmd ({ cmd, run }) atau tipe event ({ main }) via export default.'
+        };
+      }
+    } catch (evaluationError) {
+      const parsedDetails = extractErrorLineDetails(evaluationError.stack || evaluationError.message, tempValidationPath);
+      if (fs.existsSync(tempValidationPath)) fs.unlinkSync(tempValidationPath);
+      return {
+        isSuccess: false,
+        errorType: evaluationError.name || 'RuntimeEvaluationError',
+        lineNumber: parsedDetails.lineNumber,
+        errorMessage: parsedDetails.cleanedErrorText
+      };
+    }
+
+    fs.renameSync(tempValidationPath, resolvedTarget.fullPath);
+    invalidatePluginManagerCaches(resolvedTarget.relativePath);
+    await loadPluginModuleWithHotReload(resolvedTarget.relativePath, true);
+    await getActivePluginsRegistry(true);
+    await syncPluginsToVaultImmediate();
+    emitLog(googleUserId, 'SUCCESS', `Plugin [${resolvedTarget.relativePath}] lulus uji & aktif (Hot-Reload).`);
+
+    return {
+      isSuccess: true,
+      fileName: resolvedTarget.relativePath
+    };
+  } catch (systemError) {
+    if (fs.existsSync(tempValidationPath)) fs.unlinkSync(tempValidationPath);
+    return {
+      isSuccess: false,
+      errorType: 'FileSystemError',
+      lineNumber: null,
+      errorMessage: systemError.message
+    };
+  }
+}
+
+// membersihkan direktori kategori kosong setelah penghapusan plugin
+function cleanupEmptyPluginParentDirs(startDirPath) {
+  let currentDir = path.resolve(startDirPath);
+  const rootDir = path.resolve(PLUGINS_ROOT_DIR);
+
+  while (currentDir !== rootDir && currentDir.startsWith(`${rootDir}${path.sep}`)) {
+    try {
+      if (fs.readdirSync(currentDir).length === 0) {
+        fs.rmdirSync(currentDir);
+        currentDir = path.dirname(currentDir);
+      } else {
+        break;
+      }
+    } catch {
+      break;
+    }
+  }
+}
+
+// menghapus file plugin dari volume, membersihkan cache memori, dan menyinkronkan ke vault
+export function deletePluginFile(googleUserId, rawFileName, emitLog) {
+  const resolvedTarget = resolveSafePluginPath(rawFileName);
+  if (!resolvedTarget || !fs.existsSync(resolvedTarget.fullPath)) {
+    return false;
+  }
+
+  fs.unlinkSync(resolvedTarget.fullPath);
+  invalidatePluginManagerCaches(resolvedTarget.relativePath);
+
+  const disabledSet = readDisabledPluginsSet();
+  if (disabledSet.delete(resolvedTarget.relativePath)) {
+    writeDisabledPluginsSetAtomic(disabledSet);
+  }
+
+  cleanupEmptyPluginParentDirs(resolvedTarget.dirPath);
+  syncPluginsToVaultImmediate().catch(() => {});
+  emitLog(googleUserId, 'WARN', `Plugin [${resolvedTarget.relativePath}] dihapus.`);
+  return true;
+}
+
+// menjalankan plugin tipe event (main) dan cmd (run) dengan context plugins, commands, events, serta isolasi per bot
+export async function executeDynamicPlugins({
+  googleUserId,
+  m,
+  client,
+  botDatabase,
+  coreModules,
+  io,
+  emitLog
+}) {
+  try {
+    const incomingCommand = String(m.command || '').toLowerCase();
+    const isGc = Boolean(m.isGc || m.isGroup);
+    const isDevs = Boolean(m.isDevs);
+    const isOwner = Boolean(m.isOwner || m.fromMe);
+    const isAdmin = Boolean(m.isAdmin);
+    const isBotAdmin = Boolean(m.isBotAdmin);
+
+    const users = global.db?.users?.[m.sender] || null;
+    const groups = isGc ? global.db?.groups?.[m.chat] || null : null;
+
+    const scopedUserStatus = users?.status_per_bot?.[googleUserId] || null;
+    const xuBannedGroups = Array.isArray(botDatabase?.settings?.bannedGroups)
+      ? botDatabase.settings.bannedGroups
+      : [];
+    const isUserBanned = scopedUserStatus ? Boolean(scopedUserStatus.banned) : Boolean(users?.banned);
+    const isGroupBanned = Boolean(isGc && xuBannedGroups.includes(m.chat));
+    const isUserPremiumReseller = scopedUserStatus ? Boolean(scopedUserStatus.premium) : Boolean(users?.premium);
+    const isPremiumReseller = Boolean(m.isPrem || m.isVIP || isUserPremiumReseller);
+
+    if (isGroupBanned && !isOwner && !isDevs) return;
+
+    const dbSettings = botDatabase?.settings || {};
+    const customMessages = dbSettings.customMessages || {};
+    const defaultUserLimit = Number(dbSettings.limitConfig?.defaultLimit ?? 25);
+    const disabledBotCategories = new Set(
+      (Array.isArray(dbSettings.disabledCategories) ? dbSettings.disabledCategories : [])
+        .map((cat) => String(cat).toLowerCase())
+    );
+
+    const setting = {
+      ...(m.setting || {}),
+      botName: dbSettings.botName || m.setting?.botName || CONFIG.platformName,
+      packname: dbSettings.packname || m.setting?.packname || CONFIG.platformName,
+      author: dbSettings.author || m.setting?.author || 'Xu Core',
+      isNoPrefix: dbSettings.isNoPrefix ?? m.setting?.isNoPrefix ?? true,
+      allowedPc: dbSettings.allowedPc ?? m.setting?.allowedPc ?? true,
+      toxic: Array.isArray(dbSettings.toxic) && dbSettings.toxic.length > 0
+        ? dbSettings.toxic
+        : (m.setting?.toxic || [])
+    };
+
+    const { date, time } =
+      typeof coreModules.functions?.getCurrentTimeInZone === 'function'
+        ? coreModules.functions.getCurrentTimeInZone('Asia/Jakarta')
+        : { date: '', time: '' };
+
+    const senderName = users?.name || m.pushname || 'User';
+    const botName = setting.botName || CONFIG.platformName;
+    const packname = (setting.packname || botName)
+      .replaceAll('+date', date)
+      .replaceAll('+time', time)
+      .replaceAll('+name', senderName);
+    const author = (setting.author || 'Xu Core')
+      .replaceAll('+date', date)
+      .replaceAll('+time', time)
+      .replaceAll('+name', senderName);
+
+    const registry = await getActivePluginsRegistry(false);
+    const activePlugins = {};
+
+    for (const [relativeFilePath, pluginObj] of Object.entries(registry.plugins)) {
+      const pathParts = relativeFilePath.split('/');
+      const folderCat = pathParts.length > 1 ? pathParts[0] : 'general';
+      const pluginCategory = String(pluginObj.type || folderCat).toLowerCase();
+      if (disabledBotCategories.has(pluginCategory)) continue;
+      activePlugins[relativeFilePath] = pluginObj;
+    }
+
+    const activeCommands = getCombinedCommandsArray(activePlugins);
+    const activeEvents = filterAndSortEventPlugins(activePlugins);
+
+    let resolvedFroms = '';
+    try {
+      if (typeof coreModules.utils?.resolveQuoted === 'function' && m.quoted?.sender) {
+        resolvedFroms = coreModules.utils.resolveQuoted(m.quoted.sender) || '';
+      }
+      if (!resolvedFroms && typeof coreModules.utils?.normalizeJid === 'function' && m.text) {
+        resolvedFroms = coreModules.utils.normalizeJid(m.text) || '';
+      }
+    } catch {
+      resolvedFroms = '';
+    }
+
+    const executionContext = {
+      cfg: {
+        ...(coreModules.mapping?.cfg || mapping.cfg || CONFIG),
+        botName,
+        header: dbSettings.menuConfig?.header || setting.header || CONFIG.header,
+        footer: dbSettings.menuConfig?.footer || setting.footer || CONFIG.footer,
+        isNoPrefix: setting.isNoPrefix,
+        allowedPc: setting.allowedPc,
+        mess: {
+          ...CONFIG.mess,
+          ...customMessages
+        }
+      },
+      func: coreModules.functions,
+      extra: coreModules.extra,
+      utils: coreModules.utils,
+      store: coreModules.store,
+      socket: coreModules.socket,
+      mapping: coreModules.mapping || mapping,
+      lid: coreModules.lid,
+      database: coreModules.multidb,
+      multidb: coreModules.multidb,
+      plugins: activePlugins,
+      commands: activeCommands,
+      events: activeEvents,
+      packname,
+      author,
+      users,
+      groups,
+      setting,
+      date,
+      time,
+      isBot: Boolean(m.isBot),
+      isBanned: isUserBanned,
+      quoted: m.quoted || m,
+      froms: resolvedFroms,
+      botDatabase,
+      googleUserId,
+      isFromMe: m.fromMe,
+      replyMessage: m.reply
+    };
+
+    // eksekusi seluruh plugin tipe event (main dan before) terurut sesuai priority
+    for (const [eventPath, eventObj] of Object.entries(activeEvents)) {
+      try {
+        const basename = path.basename(eventPath);
+        const isExceptedEvent = EXCEPT_EVENT_FILES.has(basename);
+
+        if (
+          !isExceptedEvent &&
+          ((isUserBanned && !isPremiumReseller && !isOwner && !isDevs) ||
+            (groups?.mute && !isPremiumReseller && !isAdmin && !isOwner && !isDevs))
+        ) {
+          continue;
+        }
+
+        const currentLimit = scopedUserStatus
+          ? Number(scopedUserStatus.limit ?? defaultUserLimit)
+          : Number(users?.limit ?? defaultUserLimit);
+
+        if (eventObj.devs && !isDevs) continue;
+        if (eventObj.owner && !isOwner && !isDevs) continue;
+        if (eventObj.group && !isGc) continue;
+        if (eventObj.private && isGc) continue;
+        if (eventObj.botAdmin && !isBotAdmin) continue;
+        if (eventObj.admin && !isAdmin && !isOwner && !isDevs) continue;
+        if (eventObj.limit && !isPremiumReseller && !isOwner && !isDevs && currentLimit < 1) continue;
+
+        let eventResult;
+        if (typeof eventObj.main === 'function') {
+          eventResult = await eventObj.main(m, client, executionContext);
+        } else if (typeof eventObj.before === 'function') {
+          eventResult = await eventObj.before(m, client, executionContext);
+        }
+
+        if (eventResult === 'BLOCK' || eventResult === true) {
+          return;
+        }
+      } catch (eventError) {
+        const fullEventPath = path.join(PLUGINS_ROOT_DIR, eventPath);
+        const parsedDetails = extractErrorLineDetails(eventError.stack || eventError.message, fullEventPath);
+        emitLog(
+          googleUserId,
+          'ERROR',
+          `Event Error di [${eventPath}]${parsedDetails.lineNumber ? ` baris ${parsedDetails.lineNumber}` : ''}: ${eventError.message}`
+        );
+        reportRuntimeError(`plugins/${eventPath}`, eventError);
+      }
+    }
+
+    // hentikan eksekusi command jika pesan berasal dari user dibanned atau tidak cocok daftar commands
+    if (!incomingCommand || !activeCommands.includes(incomingCommand)) return;
+    if (isUserBanned && !isOwner && !isDevs) return;
+    if (isGc && groups?.mute && !isAdmin && !isPremiumReseller && !isOwner && !isDevs && !/^(vote)$/i.test(incomingCommand)) {
+      return;
+    }
+
+    // eksekusi plugin tipe cmd (run) yang cocok dengan cmd atau alias
+    for (const [relativeFilePath, pluginObj] of Object.entries(activePlugins)) {
+      if (!pluginObj.cmd || typeof pluginObj.run !== 'function') continue;
+
+      const commandsArray = (Array.isArray(pluginObj.cmd) ? pluginObj.cmd : [pluginObj.cmd])
+        .map((item) => String(item || '').trim().toLowerCase())
+        .filter(Boolean);
+      const aliasArray = pluginObj.alias
+        ? (Array.isArray(pluginObj.alias) ? pluginObj.alias : [pluginObj.alias])
+            .map((item) => String(item || '').trim().toLowerCase())
+            .filter(Boolean)
+        : [];
+
+      if (!commandsArray.includes(incomingCommand) && !aliasArray.includes(incomingCommand)) {
+        continue;
+      }
+
+      try {
+        if (
+          pluginObj.restrict &&
+          m.text &&
+          Array.isArray(setting.toxic) &&
+          setting.toxic.length > 0 &&
+          !isOwner &&
+          !isDevs &&
+          !isPremiumReseller
+        ) {
+          const escapeFn = coreModules.functions?.escapeRegExp || ((s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+          const toxicPattern = new RegExp(
+            `\\b(${setting.toxic.map((w) => escapeFn(w)).join('|')})\\b`,
+            'i'
+          );
+          if (toxicPattern.test(m.text)) {
+            await m.reply('✗ Teks mengandung kata yang dilarang.');
+            continue;
+          }
+        }
+
+        if (pluginObj.devs && !isDevs) {
+          await m.reply(executionContext.cfg.mess.devs || '✗ Khusus Developer.');
+          continue;
+        }
+        if (pluginObj.owner && !isOwner && !isDevs) {
+          await m.reply(executionContext.cfg.mess.owner || '✗ Khusus Owner.');
+          continue;
+        }
+        if ((pluginObj.premium || pluginObj.prem) && !isOwner && !isDevs && !isPremiumReseller) {
+          await m.reply(executionContext.cfg.mess.premium || '✗ Khusus pengguna Premium.');
+          continue;
+        }
+        if (pluginObj.register && users && !users.register && !isOwner && !isDevs) {
+          await m.reply((executionContext.cfg.mess.notverified || '✗ Silakan verifikasi terlebih dahulu.').replace('@command', `${m.prefix || '.'}register`));
+          continue;
+        }
+        if (pluginObj.group && !isGc) {
+          await m.reply(executionContext.cfg.mess.group || '✗ Perintah ini hanya untuk grup.');
+          continue;
+        }
+        if (pluginObj.botAdmin && !isBotAdmin) {
+          await m.reply(executionContext.cfg.mess.botAdmin || '✗ Bot harus menjadi admin grup.');
+          continue;
+        }
+        if (pluginObj.admin && !isAdmin && !isOwner && !isDevs) {
+          await m.reply(executionContext.cfg.mess.admin || '✗ Khusus admin grup.');
+          continue;
+        }
+        if (pluginObj.private && isGc) {
+          await m.reply(executionContext.cfg.mess.private || '✗ Perintah ini hanya untuk chat pribadi.');
+          continue;
+        }
+
+        if (pluginObj.limit && users && !isOwner && !isDevs && !isPremiumReseller) {
+          const limitCost = typeof pluginObj.limit === 'number' ? pluginObj.limit : 1;
+          const activeLimit = scopedUserStatus
+            ? Number(scopedUserStatus.limit ?? defaultUserLimit)
+            : Number(users.limit ?? defaultUserLimit);
+
+          if (activeLimit < limitCost) {
+            await m.reply(customMessages.limit || '✗ Limit kamu habis! Tunggu reset harian atau upgrade premium.');
+            continue;
+          }
+
+          if (scopedUserStatus) {
+            scopedUserStatus.limit = activeLimit - limitCost;
+            scopedUserStatus.updatedAt = Date.now();
+          } else {
+            users.limit = activeLimit - limitCost;
+          }
+        }
+
+        if (typeof coreModules.functions?.addcommand === 'function') {
+          coreModules.functions.addcommand(incomingCommand);
+        }
+
+        await pluginObj.run(m, client, executionContext);
+      } catch (runtimeError) {
+        const fullPluginPath = path.join(PLUGINS_ROOT_DIR, relativeFilePath);
+        const parsedDetails = extractErrorLineDetails(runtimeError.stack || runtimeError.message, fullPluginPath);
+
+        emitLog(
+          googleUserId,
+          'ERROR',
+          `Runtime Error di [${relativeFilePath}]${parsedDetails.lineNumber ? ` baris ${parsedDetails.lineNumber}` : ''}: ${runtimeError.message}`
+        );
+
+        reportRuntimeError(`plugins/${relativeFilePath}`, runtimeError);
+      }
+    }
+  } catch (fatalPluginErr) {
+    reportRuntimeError('core/plugin-manager.js', fatalPluginErr);
+  }
+}
+
+// memantau perubahan folder plugins secara rekursif untuk hot-reload registry cmd/event dan sinkronisasi vault
+export function watchPluginsDirectory(io) {
+  let debounceTimer = null;
+  try {
+    fs.watch(PLUGINS_ROOT_DIR, { recursive: true }, (_eventType, changedFile) => {
+      if (!changedFile || String(changedFile).includes('.temp_')) return;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(async () => {
+        const normalizedRelPath = String(changedFile).replaceAll('\\', '/');
+        reportedPluginLoadErrors.delete(normalizedRelPath);
+        invalidatePluginManagerCaches(normalizedRelPath);
+        await getActivePluginsRegistry(true);
+        schedulePluginsVaultSync();
+        io.to('platform_admins').emit('plugin:list', getAvailablePluginsList());
+        io.emit('catalog:data', await getFeatureCatalogList(true));
+      }, 300);
+    });
+  } catch {
+    // abaikan jika filesystem kontainer tidak mendukung recursive fs.watch
+  }
+}

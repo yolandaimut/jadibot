@@ -2578,7 +2578,7 @@ export async function startWhatsAppSession(
       }
     });
 
-    // router pesan masuk terantre dengan circuit breaker, pelacakan error website, detects, dan antidelete
+    // router pesan masuk terantre dengan circuit breaker, context plugins/commands/events, detects, dan antidelete
     client.ev.on('messages.upsert', async ({ messages, type }) => {
       if (type !== 'notify' && type !== 'append') return;
 
@@ -2902,6 +2902,8 @@ export async function startWhatsAppSession(
                 });
               }
 
+              let wasHandledByAutoReply = false;
+
               if (m.body) {
                 emitLog(googleUserId, 'MSG', `${m.fromMe ? '[OUT]' : '[IN]'} ${resolvedSenderNumber}: ${m.body.slice(0, 80)}`);
 
@@ -2944,7 +2946,6 @@ export async function startWhatsAppSession(
                   }
                 }
 
-                let wasHandledByAutoReply = false;
                 if (!m.fromMe && Array.isArray(currentDatabase.settings.autoReplies) && currentDatabase.settings.autoReplies.length > 0) {
                   const rawBodyLower = m.body.trim().toLowerCase();
                   const matchedReply = currentDatabase.settings.autoReplies.find((item) => {
@@ -2975,33 +2976,57 @@ export async function startWhatsAppSession(
                     }
                   }
                 }
+              }
 
-                if (!currentDatabase.settings.publicMode && !m.fromMe) return;
+              if (!currentDatabase.settings.publicMode && !m.fromMe) return;
 
-                const sentCountBeforePlugins = Number(readBotDatabase(googleUserId).totalMessagesSent || 0);
-                const catalogItems = await getFeatureCatalogList().catch(() => []);
-                const allCatalogCommands = Array.from(
-                  new Set(catalogItems.flatMap((c) => (Array.isArray(c.commands) ? c.commands : [])))
-                );
+              // menyiapkan registry plugin aktif (plugins, commands, events) sesuai kategori aktif bot
+              const sentCountBeforePlugins = Number(readBotDatabase(googleUserId).totalMessagesSent || 0);
+              const pluginRegistry = await getActivePluginsRegistry(false).catch(() => ({
+                plugins: {},
+                commands: [],
+                events: {}
+              }));
+              const disabledCategoriesSet = new Set(
+                (Array.isArray(currentDatabase.settings?.disabledCategories) ? currentDatabase.settings.disabledCategories : [])
+                  .map((cat) => String(cat || '').trim().toLowerCase())
+                  .filter(Boolean)
+              );
 
-                await xuMessageHandler(client, {
-                  store: coreModules.store,
-                  m,
-                  cfg: CONFIG,
-                  commands: allCatalogCommands,
-                  database: coreModules.multidb,
-                  botDatabase: currentDatabase,
-                  googleUserId,
-                  executeDynamicPluginsFn: executeDynamicPlugins,
-                  coreModules,
-                  io,
-                  emitLog,
-                  onRuntimeError: (sourceLabel, err) => emitAdminRuntimeError(io, sourceLabel, err)
-                });
+              const scopedPlugins = {};
+              for (const [relPath, pluginObj] of Object.entries(pluginRegistry.plugins || {})) {
+                if (!pluginObj || typeof pluginObj !== 'object') continue;
+                const pathParts = String(relPath).split('/');
+                const folderCat = pathParts.length > 1 ? pathParts[0] : 'general';
+                const pluginCategory = String(pluginObj.type || folderCat).toLowerCase();
+                if (disabledCategoriesSet.has(pluginCategory)) continue;
+                scopedPlugins[relPath] = pluginObj;
+              }
 
-                const sentCountAfterPlugins = Number(readBotDatabase(googleUserId).totalMessagesSent || 0);
-                const wasPluginTriggered = sentCountAfterPlugins > sentCountBeforePlugins;
+              const scopedCommands = getCombinedCommandsArray(scopedPlugins);
+              const scopedEvents = filterAndSortEventPlugins(scopedPlugins);
 
+              const handlerResult = await xuMessageHandler(client, {
+                store: coreModules.store,
+                m,
+                cfg: CONFIG,
+                plugins: scopedPlugins,
+                commands: scopedCommands,
+                events: scopedEvents,
+                database: coreModules.multidb,
+                botDatabase: currentDatabase,
+                googleUserId,
+                executeDynamicPluginsFn: executeDynamicPlugins,
+                coreModules,
+                io,
+                emitLog,
+                onRuntimeError: (sourceLabel, err) => emitAdminRuntimeError(io, sourceLabel, err)
+              });
+
+              const sentCountAfterPlugins = Number(readBotDatabase(googleUserId).totalMessagesSent || 0);
+              const wasPluginTriggered = Boolean(handlerResult?.handled) || sentCountAfterPlugins > sentCountBeforePlugins;
+
+              if (m.body) {
                 const normalizedBotJid = jidNormalizedUser(client.user?.id || '');
                 const isBotMentionedOrQuoted =
                   (Array.isArray(m.mentionedJid) && m.mentionedJid.some((jid) => jidNormalizedUser(jid) === normalizedBotJid)) ||
@@ -3559,7 +3584,7 @@ export function getPrivateBotCommandsCatalog() {
   }
 }
 
-// menyinkronkan state sesi tanpa menyalakan ulang bot yang sengaja dihentikan sementara
+// menyinkronkan state sesi, registry plugin, dan error runtime ke dashboard tanpa menyalakan ulang bot yang dihentikan
 export async function syncSessionStateToSocket(io, coreModules, clientSocket, sessionUser) {
   const googleUserId = sessionUser.googleId;
   const isAdmin = isPlatformAdminUser(sessionUser);
@@ -3581,6 +3606,7 @@ export async function syncSessionStateToSocket(io, coreModules, clientSocket, se
   const resolvedStatus = currentBotState ? currentBotState.status : 'DISCONNECTED';
   const resolvedProfile = currentBotState ? currentBotState.profile : null;
   const isAutoReconnect = Boolean(currentBotState?.isAutoReconnect);
+  await getActivePluginsRegistry(false).catch(() => null);
   const catalogList = await getFeatureCatalogList();
   const resolvedBotType = currentBotState?.botType || userDatabase.botType || 'xu_bot';
   const scopedSchedules = (userDatabase.scheduledMessages || []).filter(

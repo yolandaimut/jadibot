@@ -109,12 +109,14 @@ import {
 } from './database.js';
 import {
   deletePluginFile,
+  getActivePluginsRegistry,
   getAvailablePluginsList,
   getFeatureCatalogList,
   scanPluginFilesRecursive,
   togglePluginEnabledState,
   validateAndSavePlugin
 } from './plugin-manager.js';
+
 import {
   activeBotSessions,
   advanceTrafficVelocityBucket,
@@ -4699,7 +4701,8 @@ export function registerSocketHandlers(io, coreModules) {
       const validationResult = await validateAndSavePlugin(authenticatedGoogleId, fileName, codeContent, emitLog);
 
       if (validationResult.isSuccess) {
-        const latestCatalog = await getFeatureCatalogList();
+        await getActivePluginsRegistry(true);
+        const latestCatalog = await getFeatureCatalogList(true);
         await refreshGlobalFeaturesCount();
         io.to('platform_admins').emit('plugin:list', getAvailablePluginsList());
         io.emit('catalog:update', latestCatalog);
@@ -4731,7 +4734,8 @@ export function registerSocketHandlers(io, coreModules) {
       if (!isAdmin) return;
       const result = togglePluginEnabledState(authenticatedGoogleId, payload?.fileName, emitLog);
       if (result.isSuccess) {
-        const latestCatalog = await getFeatureCatalogList();
+        await getActivePluginsRegistry(true);
+        const latestCatalog = await getFeatureCatalogList(true);
         await refreshGlobalFeaturesCount();
         io.to('platform_admins').emit('plugin:list', getAvailablePluginsList());
         io.emit('catalog:update', latestCatalog);
@@ -4743,7 +4747,8 @@ export function registerSocketHandlers(io, coreModules) {
       if (!isAdmin) return;
       const deleted = deletePluginFile(authenticatedGoogleId, payload?.fileName, emitLog);
       if (deleted) {
-        const latestCatalog = await getFeatureCatalogList();
+        await getActivePluginsRegistry(true);
+        const latestCatalog = await getFeatureCatalogList(true);
         await refreshGlobalFeaturesCount();
         io.to('platform_admins').emit('plugin:list', getAvailablePluginsList());
         io.emit('catalog:update', latestCatalog);
