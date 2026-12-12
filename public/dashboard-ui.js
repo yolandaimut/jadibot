@@ -326,7 +326,7 @@ export function syncConnectionControlsUI() {
     });
   }
 
-  // kunci tinggi identik secara inline agar tidak tertimpa aturan stylesheet lain
+  // kunci tinggi dan gaya kotak identik secara inline agar tidak tertimpa stylesheet lain
   const maintRow = getEl('botMaintenanceBtnRow');
   const restartBtn = getEl('softRestartSessionBtn');
   const clearCacheBtn = getEl('clearPreKeysBtn');
@@ -338,9 +338,9 @@ export function syncConnectionControlsUI() {
     maintRow.style.setProperty('align-items', 'stretch', 'important');
     maintRow.style.setProperty('gap', '0.375rem', 'important');
     maintRow.style.setProperty('width', '100%', 'important');
-    maintRow.style.setProperty('height', '38px', 'important');
-    maintRow.style.setProperty('min-height', '38px', 'important');
-    maintRow.style.setProperty('max-height', '38px', 'important');
+    maintRow.style.setProperty('height', '36px', 'important');
+    maintRow.style.setProperty('min-height', '36px', 'important');
+    maintRow.style.setProperty('max-height', '36px', 'important');
     maintRow.style.setProperty('padding', '0', 'important');
     maintRow.style.setProperty('box-sizing', 'border-box', 'important');
   }
@@ -354,9 +354,9 @@ export function syncConnectionControlsUI() {
     btnEl.style.setProperty('flex', '1 1 0%', 'important');
     btnEl.style.setProperty('width', 'auto', 'important');
     btnEl.style.setProperty('min-width', 'max-content', 'important');
-    btnEl.style.setProperty('height', '38px', 'important');
-    btnEl.style.setProperty('min-height', '38px', 'important');
-    btnEl.style.setProperty('max-height', '38px', 'important');
+    btnEl.style.setProperty('height', '36px', 'important');
+    btnEl.style.setProperty('min-height', '36px', 'important');
+    btnEl.style.setProperty('max-height', '36px', 'important');
     btnEl.style.setProperty('margin', '0', 'important');
     btnEl.style.setProperty('padding-top', '0', 'important');
     btnEl.style.setProperty('padding-bottom', '0', 'important');
