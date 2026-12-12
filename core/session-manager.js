@@ -51,7 +51,10 @@ import {
 } from './database.js';
 import {
   executeDynamicPlugins,
+  filterAndSortEventPlugins,
+  getActivePluginsRegistry,
   getAvailablePluginsList,
+  getCombinedCommandsArray,
   getFeatureCatalogList,
   scanPluginFilesRecursive
 } from './plugin-manager.js';
@@ -3606,8 +3609,12 @@ export async function syncSessionStateToSocket(io, coreModules, clientSocket, se
   const resolvedStatus = currentBotState ? currentBotState.status : 'DISCONNECTED';
   const resolvedProfile = currentBotState ? currentBotState.profile : null;
   const isAutoReconnect = Boolean(currentBotState?.isAutoReconnect);
-  await getActivePluginsRegistry(false).catch(() => null);
-  const catalogList = await getFeatureCatalogList();
+
+  await getActivePluginsRegistry(false).catch((err) => {
+    emitAdminRuntimeError(io, 'core/plugin-manager.js', err);
+    return null;
+  });
+  const catalogList = await getFeatureCatalogList().catch(() => []);
   const resolvedBotType = currentBotState?.botType || userDatabase.botType || 'xu_bot';
   const scopedSchedules = (userDatabase.scheduledMessages || []).filter(
     (item) => (item?.botType === 'private_bot' ? 'private_bot' : 'xu_bot') === resolvedBotType
