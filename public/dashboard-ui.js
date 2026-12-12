@@ -176,6 +176,29 @@ export function syncManagePanelsForBotType(botType = 'xu_bot') {
   }
 }
 
+// memeriksa apakah user baru diblokir membuat bot karena kapasitas slot server sudah penuh
+function isNewBotBlockedByServerSlots(databaseObj = appState.lastKnownDatabaseSnapshot) {
+  if (appState.isCurrentUserAdmin) return false;
+  if (isBotSetupCompleted(databaseObj)) return false;
+
+  const db = databaseObj || {};
+  if (db.sessionName || db.setupMeta?.completed) return false;
+
+  const slotStatus = appState.botSlotStatus;
+  if (!slotStatus || typeof slotStatus !== 'object') return false;
+  if (slotStatus.isUnlimited || slotStatus.userHasSlot) return false;
+  return Boolean(slotStatus.isFull);
+}
+
+// menampilkan notifikasi penolakan ketika kapasitas slot bot server penuh
+function notifyServerBotSlotsFull(customMessage = '') {
+  const slotStatus = appState.botSlotStatus || {};
+  const fallbackMsg = Number(slotStatus.maxBotUsers || 0) > 0
+    ? `Maaf, slot bot server sudah penuh (${Number(slotStatus.usedSlots || 0)}/${Number(slotStatus.maxBotUsers)}). Pembuatan bot baru ditutup sementara, silakan hubungi admin.`
+    : 'Maaf, slot bot server sudah penuh. Pembuatan bot baru ditutup sementara, silakan hubungi admin.';
+  showCyberToast('Slot Server Penuh', customMessage || fallbackMsg, 'danger');
+}
+
 // menyinkronkan kartu profil user, paket aktif, instans bot 2x2, dot status, dan tombol buat/kelola bot
 export function syncHomeProfileAndInstanceUI(databaseObj = appState.lastKnownDatabaseSnapshot) {
   const db = databaseObj || {};
@@ -183,6 +206,8 @@ export function syncHomeProfileAndInstanceUI(databaseObj = appState.lastKnownDat
   const isSetupDone = isBotSetupCompleted(db);
   const isOnline = appState.currentConnectionStatus === 'CONNECTED';
   const isConnecting = appState.currentConnectionStatus === 'CONNECTING';
+  const isSlotBlocked = isNewBotBlockedByServerSlots(db);
+  const slotStatus = appState.botSlotStatus || {};
 
   const resolvedName = appState.currentUserFullName || 'User';
   const resolvedEmail = appState.currentUserEmail || '-';
@@ -214,15 +239,29 @@ export function syncHomeProfileAndInstanceUI(databaseObj = appState.lastKnownDat
 
   const primaryLabelEl = getEl('homePrimaryBotActionLabel');
   const primaryIconEl = getEl('homePrimaryBotActionIcon');
+  const primaryBtnEl = getEl('homePrimaryBotActionBtn');
   const ctaLabelEl = getEl('homeCtaPrimaryLabel');
 
-  if (primaryLabelEl) primaryLabelEl.textContent = isSetupDone ? 'Kelola Bot' : 'Buat Bot';
-  if (primaryIconEl) {
-    primaryIconEl.innerHTML = isSetupDone
-      ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>'
-      : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/>';
+  if (isSlotBlocked) {
+    const quotaText = Number(slotStatus.maxBotUsers || 0) > 0
+      ? ` (${Number(slotStatus.usedSlots || 0)}/${Number(slotStatus.maxBotUsers)})`
+      : '';
+    if (primaryLabelEl) primaryLabelEl.textContent = `Slot Penuh${quotaText}`;
+    if (primaryIconEl) {
+      primaryIconEl.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>';
+    }
+    if (primaryBtnEl) primaryBtnEl.classList.add('opacity-75');
+    if (ctaLabelEl) ctaLabelEl.textContent = `Slot Server Penuh${quotaText}`;
+  } else {
+    if (primaryBtnEl) primaryBtnEl.classList.remove('opacity-75');
+    if (primaryLabelEl) primaryLabelEl.textContent = isSetupDone ? 'Kelola Bot' : 'Buat Bot';
+    if (primaryIconEl) {
+      primaryIconEl.innerHTML = isSetupDone
+        ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>'
+        : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/>';
+    }
+    if (ctaLabelEl) ctaLabelEl.textContent = isSetupDone ? 'Kelola Instans Bot' : 'Buat Bot Sekarang';
   }
-  if (ctaLabelEl) ctaLabelEl.textContent = isSetupDone ? 'Kelola Instans Bot' : 'Buat Bot Sekarang';
 
   const botPhoneRaw = db.phoneNumber || setup.botNumber || '';
   if (getEl('instanceBotPhone')) getEl('instanceBotPhone').textContent = formatDisplayPhone(botPhoneRaw);
@@ -631,9 +670,13 @@ export function retryActiveConnectionAuth() {
   showCyberToast('Meminta Ulang', `Mengambil ${method === 'qr' ? 'QR Code' : 'Kode Pairing'} baru...`, 'info');
 }
 
-// aksi tombol utama profil (buat bot untuk user baru, kelola bot untuk user lama)
+// aksi tombol utama profil (buat bot untuk user baru, kelola bot untuk user lama, atau tolak saat slot penuh)
 export function handleHomePrimaryBotAction() {
   if (!isBotSetupCompleted()) {
+    if (isNewBotBlockedByServerSlots()) {
+      notifyServerBotSlotsFull();
+      return;
+    }
     openCreateBotWizardModal();
     return;
   }
@@ -643,6 +686,10 @@ export function handleHomePrimaryBotAction() {
 // aksi tombol utama kartu cta di seksi kenapa harus xu core
 export function handleHomeCtaPrimaryAction() {
   if (!isBotSetupCompleted()) {
+    if (isNewBotBlockedByServerSlots()) {
+      notifyServerBotSlotsFull();
+      return;
+    }
     openCreateBotWizardModal();
     return;
   }
@@ -654,12 +701,16 @@ export function handleHomeCtaPrimaryAction() {
   }
 }
 
-// aksi tombol start pada konsol: sambungkan sesi tersimpan, atau buka wizard jika belum setup
+// aksi tombol start pada konsol: sambungkan sesi tersimpan, buka wizard, atau tolak saat slot penuh
 export function handleConsoleStartBot() {
   const db = appState.lastKnownDatabaseSnapshot || {};
   const hasSavedAuthConfig = Boolean(db.hasEverConnected || db.sessionName || db.setupMeta?.completed || db.phoneNumber);
 
   if (!hasSavedAuthConfig) {
+    if (isNewBotBlockedByServerSlots(db)) {
+      notifyServerBotSlotsFull();
+      return;
+    }
     openCreateBotWizardModal();
     return;
   }
@@ -686,9 +737,14 @@ export function handleConsoleStopBot() {
   showCyberToast('Bot Dihentikan', 'Koneksi bot dihentikan sementara.', 'info');
 }
 
-// membuka overlay wizard layar penuh dari langkah 1 dengan posisi scroll di atas
+// membuka overlay wizard layar penuh dari langkah 1 setelah memastikan slot bot masih tersedia
 export function openCreateBotWizardModal() {
   const db = appState.lastKnownDatabaseSnapshot || {};
+  if (isNewBotBlockedByServerSlots(db)) {
+    notifyServerBotSlotsFull();
+    return;
+  }
+
   const setup = db.setupMeta || {};
 
   if (getEl('wizOwnerNameInput')) {
@@ -1315,11 +1371,48 @@ function setupRestoreDropzoneHandlers() {
   });
 }
 
-// memasang listener socket khusus wizard & pengaturan cepat instans bot
+// memasang listener socket khusus wizard, kapasitas slot bot server, dan pengaturan cepat instans bot
 export function bindDashboardUiSocketListeners() {
   const sock = getSocketClient();
   if (!sock || window._xuDashboardUiSocketBound) return;
   window._xuDashboardUiSocketBound = true;
+
+  sock.on('session:ready', (payload) => {
+    if (payload?.botSlots && typeof payload.botSlots === 'object') {
+      appState.botSlotStatus = payload.botSlots;
+    }
+  });
+
+  sock.on('bot:slots:update', (slotPayload) => {
+    if (!slotPayload || typeof slotPayload !== 'object') return;
+    const db = appState.lastKnownDatabaseSnapshot || {};
+    const alreadyOwnsSlot = Boolean(
+      appState.botSlotStatus?.userHasSlot ||
+      db.hasEverConnected ||
+      db.sessionName ||
+      db.setupMeta?.completed ||
+      appState.currentConnectionStatus === 'CONNECTED'
+    );
+    appState.botSlotStatus = {
+      ...slotPayload,
+      userHasSlot: alreadyOwnsSlot
+    };
+    syncHomeProfileAndInstanceUI();
+  });
+
+  sock.on('bot:slots:full', (slotPayload) => {
+    if (slotPayload && typeof slotPayload === 'object') {
+      appState.botSlotStatus = {
+        ...(appState.botSlotStatus || {}),
+        ...slotPayload
+      };
+    }
+    stopAuthCountdownTimer();
+    showConnectionPanelState('idle');
+    closeCreateBotWizardModal();
+    syncHomeProfileAndInstanceUI();
+    notifyServerBotSlotsFull(slotPayload?.errorMessage || '');
+  });
 
   sock.on('connect', () => {
     const badge = getEl('consoleSocketBadge');
@@ -1339,12 +1432,24 @@ export function bindDashboardUiSocketListeners() {
 
   sock.on('bot:setup:saved', (res) => {
     if (!res?.isSuccess) {
+      if (res?.reason === 'SERVER_SLOTS_FULL') {
+        if (res.botSlots) appState.botSlotStatus = res.botSlots;
+        stopAuthCountdownTimer();
+        showConnectionPanelState('idle');
+        closeCreateBotWizardModal();
+        syncHomeProfileAndInstanceUI();
+        notifyServerBotSlotsFull(res.errorMessage || '');
+        return;
+      }
       showCyberToast('Setup Gagal', res?.errorMessage || 'Gagal menyimpan setup awal bot.', 'danger');
       goCreateBotWizardStep(4);
       return;
     }
     if (res.database) {
       appState.lastKnownDatabaseSnapshot = res.database;
+      if (appState.botSlotStatus) {
+        appState.botSlotStatus = { ...appState.botSlotStatus, userHasSlot: true };
+      }
       syncHomeProfileAndInstanceUI(res.database);
     }
   });
