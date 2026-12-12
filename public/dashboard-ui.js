@@ -1378,7 +1378,7 @@ export function initDashboardUiEnhancements() {
   setupRestoreDropzoneHandlers();
   bindDashboardUiSocketListeners();
 
-  // siapkan pengelola overlay chat seamless agar perpindahan dashboard dan chat tetap fullscreen
+  // siapkan pengelola overlay chat seamless agar perpindahan dashboard dan chat tetap fullscreen tanpa reload
   if (!window._xuSeamlessChatControllerBound) {
     window._xuSeamlessChatControllerBound = true;
 
@@ -1397,8 +1397,7 @@ export function initDashboardUiEnhancements() {
 
     window.openSeamlessChatOverlay = (defaultMode = 'community') => {
       const overlayEl = getEl('xuSeamlessChatOverlay');
-      const frameEl = getEl('xuSeamlessChatFrame');
-      if (!overlayEl || !frameEl) {
+      if (!overlayEl) {
         window.location.href = defaultMode === 'inbox' ? '/chat?tab=inbox' : '/chat';
         return;
       }
@@ -1409,10 +1408,24 @@ export function initDashboardUiEnhancements() {
       const targetEmbedUrl = normalizedMode === 'inbox' ? '/chat?embed=1&tab=inbox' : '/chat?embed=1';
       const visibleUrl = normalizedMode === 'inbox' ? '/chat?tab=inbox' : '/chat';
 
-      if (frameEl.dataset.loaded !== '1') {
-        frameEl.dataset.loaded = '1';
-        frameEl.src = targetEmbedUrl;
+      let frameEl = getEl('xuSeamlessChatFrame');
+      if (!frameEl || frameEl.dataset.loaded !== '1') {
+        const freshFrame = document.createElement('iframe');
+        freshFrame.id = 'xuSeamlessChatFrame';
+        freshFrame.title = 'Xu Core Community Chat';
+        freshFrame.allow = 'fullscreen; microphone; clipboard-read; clipboard-write; autoplay';
+        freshFrame.dataset.loaded = '1';
+        freshFrame.dataset.ready = 'false';
+        freshFrame.src = targetEmbedUrl;
+        freshFrame.addEventListener('load', () => {
+          freshFrame.dataset.ready = 'true';
+          syncParentStateToChatFrame();
+        });
+        overlayEl.innerHTML = '';
+        overlayEl.appendChild(freshFrame);
+        frameEl = freshFrame;
       } else if (frameEl.contentWindow) {
+        frameEl.dataset.ready = 'true';
         try {
           frameEl.contentWindow.postMessage(
             {
@@ -1445,17 +1458,16 @@ export function initDashboardUiEnhancements() {
       const overlayEl = getEl('xuSeamlessChatOverlay');
       if (!overlayEl || overlayEl.classList.contains('hidden')) return;
 
-      if (useHistoryBack && window.history.state?.xuSeamlessChat) {
-        window.history.back();
-        return;
-      }
-
       overlayEl.classList.add('hidden');
       document.documentElement.classList.remove('xu-seamless-chat-open');
       document.body.classList.remove('xu-seamless-chat-open');
       syncBodyScrollLockState();
 
-      if (window.location.pathname === '/chat') {
+      if (useHistoryBack && window.history.state?.xuSeamlessChat) {
+        try {
+          window.history.back();
+        } catch {}
+      } else if (window.location.pathname === '/chat') {
         try {
           window.history.replaceState(null, '', '/dashboard');
         } catch {}
@@ -1466,9 +1478,9 @@ export function initDashboardUiEnhancements() {
       });
     };
 
-    // cegat semua tautan menuju /chat di dashboard agar dibuka secara seamless tanpa reload
-    document.addEventListener('click', (event) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    // cegat semua tautan /chat pada fase capture window agar mendahului listener splash screen
+    window.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
         return;
       }
       const anchorEl = event.target instanceof Element ? event.target.closest('a[href]') : null;
@@ -1478,9 +1490,11 @@ export function initDashboardUiEnhancements() {
       if (rawHref !== '/chat' && !rawHref.startsWith('/chat?')) return;
 
       event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
       const mode = rawHref.includes('tab=inbox') ? 'inbox' : 'community';
       window.openSeamlessChatOverlay(mode);
-    });
+    }, { capture: true });
 
     window.addEventListener('popstate', () => {
       const overlayEl = getEl('xuSeamlessChatOverlay');
@@ -1503,6 +1517,8 @@ export function initDashboardUiEnhancements() {
       if (event.origin !== window.location.origin) return;
       const msg = event.data || {};
       if (msg.type === 'xu:chat:ready') {
+        const frameEl = getEl('xuSeamlessChatFrame');
+        if (frameEl) frameEl.dataset.ready = 'true';
         syncParentStateToChatFrame();
       } else if (msg.type === 'xu:chat:close') {
         window.closeSeamlessChatOverlay(true);

@@ -1588,9 +1588,9 @@
         });
       }
 
-      // cegat semua tautan kembali ke dashboard agar menutup overlay tanpa reload dan tanpa keluar fullscreen
-      document.addEventListener('click', function (event) {
-        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      // cegat semua tautan kembali ke dashboard pada fase capture agar menutup overlay tanpa reload
+      window.addEventListener('click', function (event) {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
           return;
         }
         var anchorEl = event.target instanceof Element ? event.target.closest('a[href]') : null;
@@ -1599,6 +1599,8 @@
         if (rawHref !== '/dashboard') return;
 
         event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
         try {
           if (typeof window.parent.closeSeamlessChatOverlay === 'function') {
             window.parent.closeSeamlessChatOverlay(true);
@@ -1608,7 +1610,7 @@
         } catch (err) {
           window.top.location.href = '/dashboard';
         }
-      });
+      }, { capture: true });
 
       // terima sinyal sinkronisasi tema, fullscreen, dan filter awal dari dashboard
       window.addEventListener('message', function (event) {

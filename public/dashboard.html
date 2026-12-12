@@ -2444,6 +2444,11 @@
       border: 0;
       display: block;
       background-color: var(--bg-page);
+      opacity: 0;
+      transition: opacity 140ms ease-out;
+    }
+    #xuSeamlessChatFrame[data-ready="true"] {
+      opacity: 1;
     }
     html.xu-seamless-chat-open,
     body.xu-seamless-chat-open {
@@ -5126,13 +5131,13 @@
         <span class="bnav-label">Musik</span>
       </button>
 
-      <a id="navTabChat" href="/chat" title="Xu Core Community" class="min-h-[44px]">
+      <button id="navTabChat" type="button" onclick="openLiveChatFullscreen('community')" title="Xu Core Community" class="min-h-[44px]">
         <span class="bnav-icon-pill">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
           <span id="floatingChatUnreadBadge" class="hidden absolute -top-0.5 right-0 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-500 text-white text-[8px] font-mono-code font-bold flex items-center justify-center">0</span>
         </span>
         <span class="bnav-label">Chat</span>
-      </a>
+      </button>
     </nav>
   </div>
 
